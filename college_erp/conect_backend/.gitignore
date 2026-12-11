@@ -1,0 +1,17 @@
+node_modules
+# Keep environment variables out of version control
+.env
+
+/src/generated/prisma
+
+# Build output
+dist/
+
+# Runtime uploads (user data)
+uploads/
+
+# Secrets / tokens (never commit)
+token.txt
+
+# Test coverage
+coverage/

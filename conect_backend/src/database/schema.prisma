@@ -1,0 +1,112 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  TEACHER
+  PUBLIC
+  ADMIN
+  SUPER_ADMIN
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  role         Role
+  schoolId     String?
+  avatarUrl    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  school           School?   @relation(fields: [schoolId], references: [id])
+  posts            Post[]
+  sentMessages     Message[] @relation("SentMessages")
+  receivedMessages Message[] @relation("ReceivedMessages")
+
+  @@index([schoolId, role])
+}
+
+model School {
+  id      String  @id @default(uuid())
+  name    String
+  logoUrl String?
+
+  users  User[]
+  posts  Post[]
+  jobs   Job[]
+  events Event[]
+}
+
+model Post {
+  id        String   @id @default(uuid())
+  authorId  String
+  schoolId  String
+  content   String   @db.Text
+  mediaUrl  String?
+  claps     Int      @default(0)
+  type      String   @default("news")
+  createdAt DateTime @default(now())
+
+  author   User      @relation(fields: [authorId], references: [id])
+  school   School    @relation(fields: [schoolId], references: [id])
+  comments Comment[]
+
+  @@index([schoolId, createdAt(sort: Desc)])
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  postId    String
+  authorId  String
+  content   String
+  createdAt DateTime @default(now())
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+}
+
+model Job {
+  id          String  @id @default(uuid())
+  schoolId    String
+  title       String
+  description String  @db.Text
+  salaryMin   Int
+  salaryMax   Int
+  urgent      Boolean @default(false)
+
+  school School @relation(fields: [schoolId], references: [id])
+}
+
+model Event {
+  id          String   @id @default(uuid())
+  schoolId    String
+  title       String
+  description String   @db.Text
+  location    String
+  startAt     DateTime
+  endAt       DateTime
+
+  school School @relation(fields: [schoolId], references: [id])
+}
+
+model Message {
+  id         String    @id @default(uuid())
+  senderId   String
+  receiverId String
+  content    String    @db.Text
+  readAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  sender   User @relation("SentMessages", fields: [senderId], references: [id])
+  receiver User @relation("ReceivedMessages", fields: [receiverId], references: [id])
+
+  @@index([senderId, receiverId, createdAt])
+}

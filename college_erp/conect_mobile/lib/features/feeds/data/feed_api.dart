@@ -1,0 +1,278 @@
+import 'package:dio/dio.dart' show Dio, FormData, MultipartFile, Options;
+import 'dart:io';
+import 'dart:typed_data';
+import '../../../core/network/dio_client.dart';
+import '../../../core/network/community_client.dart';
+import 'feed_models.dart';
+
+class FeedApi {
+  FeedApi._();
+  static final FeedApi instance = FeedApi._();
+
+  Dio get _dio => DioClient.instance.client;
+  Dio get _communityDio => CommunityClient.instance.client;
+
+  (String, String) _profileParts(String value) {
+    final parts = value.split(':');
+    if (parts.length > 1 && (parts.first == 'SCHOOL' || parts.first == 'COLLEGE')) {
+      return (parts.first, parts.skip(1).join(':'));
+    }
+    return ('COLLEGE', value);
+  }
+
+  String _profilePath(String value, [String suffix = '']) {
+    final (source, id) = _profileParts(value);
+    return '/community/profiles/${Uri.encodeComponent(source)}/${Uri.encodeComponent(id)}$suffix';
+  }
+
+  Future<FeedListResponse> list({
+    int page = 1,
+    int take = 20,
+    bool breakingOnly = false,
+    bool following = false,
+    String? search,
+    String? category,
+    String? authorId,
+  }) async {
+    final (authorSource, normalizedAuthorId) = authorId == null
+        ? (null, null)
+        : _profileParts(authorId);
+    final res = await _communityDio.get(
+      '/community/feed',
+      queryParameters: {
+        'page': page,
+        'limit': take,
+        if (following) 'following': true,
+        if (category != null && category.isNotEmpty) 'category': category,
+        if (authorSource != null) 'authorSource': authorSource,
+        if (normalizedAuthorId != null && normalizedAuthorId.isNotEmpty)
+          'authorId': normalizedAuthorId,
+      },
+    );
+    return FeedListResponse.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  /// Follow / unfollow a user (Twitter/Instagram-style).
+  Future<Map<String, dynamic>> follow(String id, bool on) async {
+    final res = await _communityDio.post(_profilePath(id, '/follow'), data: {'on': on});
+    return (res.data as Map).cast<String, dynamic>();
+  }
+
+  Future<Map<String, dynamic>> clap(String id, bool on, {String source = 'COLLEGE'}) async {
+    if (source == 'SCHOOL') {
+      final res = await _communityDio.post(
+          '/community/feed/school/${Uri.encodeComponent(id)}/clap', data: {'on': on});
+      return (res.data as Map).cast<String, dynamic>();
+    }
+    final res = await _dio.post('/feed/$id/clap', data: {'on': on});
+    return (res.data as Map).cast<String, dynamic>();
+  }
+
+  Future<Map<String, dynamic>> repost(String id, bool on, {String source = 'COLLEGE'}) async {
+    if (source == 'SCHOOL') {
+      final res = await _communityDio.post(
+          '/community/feed/school/${Uri.encodeComponent(id)}/circulate', data: {'on': on});
+      return (res.data as Map).cast<String, dynamic>();
+    }
+    final res = await _dio.post('/feed/$id/repost', data: {'on': on});
+    return (res.data as Map).cast<String, dynamic>();
+  }
+
+  Future<List<FeedComment>> comments(String id, {String source = 'COLLEGE'}) async {
+    final res = source == 'SCHOOL'
+        ? await _communityDio.get('/community/feed/school/${Uri.encodeComponent(id)}/comments')
+        : await _dio.get('/feed/$id/comments');
+    return (res.data as List)
+        .map((e) => FeedComment.fromJson((e as Map).cast<String, dynamic>()))
+        .toList();
+  }
+
+  Future<FeedComment> addComment(String id,
+      {required String content, String? parentId, String source = 'COLLEGE'}) async {
+    final res = source == 'SCHOOL'
+        ? await _communityDio.post('/community/feed/school/${Uri.encodeComponent(id)}/comments', data: {
+            'content': content,
+            if (parentId != null) 'parentId': parentId,
+          })
+        : await _dio.post('/feed/$id/comments', data: {
+      'content': content,
+      if (parentId != null) 'parentId': parentId,
+    });
+    return FeedComment.fromJson((res.data as Map).cast<String, dynamic>());
+  }
+
+  Future<void> updateComment(String cid, String content, {String source = 'COLLEGE'}) async {
+    if (source == 'SCHOOL') {
+      await _communityDio.patch('/community/feed/comments/${Uri.encodeComponent(cid)}', data: {'content': content});
+    } else {
+      await _dio.patch('/feed/comments/$cid', data: {'content': content});
+    }
+  }
+
+  Future<void> removeComment(String cid, {String source = 'COLLEGE'}) async {
+    if (source == 'SCHOOL') {
+      await _communityDio.delete('/community/feed/comments/${Uri.encodeComponent(cid)}');
+    } else {
+      await _dio.delete('/feed/comments/$cid');
+    }
+  }
+
+  Future<void> report(String id, String reason) async {
+    await _dio.post('/feed/$id/reports', data: {'reason': reason});
+  }
+
+  Future<FeedProfile> getProfile(String id) async {
+    final res = await _communityDio.get(_profilePath(id));
+    return FeedProfile.fromJson((res.data as Map).cast<String, dynamic>());
+  }
+
+  Future<List<FeedProfile>> searchProfiles(String query) async {
+    final res = await _communityDio.get('/community/profiles',
+        queryParameters: {'search': query.trim()});
+    return (res.data as List)
+        .map((entry) => FeedProfile.fromJson((entry as Map).cast<String, dynamic>()))
+        .toList();
+  }
+
+  /// Followers of a profile (User or CollegeAdmin identities).
+  Future<List<FollowUser>> followers(String id) async {
+    final res = await _communityDio.get(_profilePath(id, '/followers'));
+    return (res.data as List)
+        .map((e) => FollowUser.fromJson((e as Map).cast<String, dynamic>()))
+        .toList();
+  }
+
+  /// Accounts a profile is following.
+  Future<List<FollowUser>> following(String id) async {
+    final res = await _communityDio.get(_profilePath(id, '/following'));
+    return (res.data as List)
+        .map((e) => FollowUser.fromJson((e as Map).cast<String, dynamic>()))
+        .toList();
+  }
+
+  Future<void> updateProfile(
+      {String? bio, String? coverUrl, String? avatarUrl}) async {
+    await _dio.patch('/feed/profiles/me', data: {
+      if (bio != null) 'bio': bio,
+      if (coverUrl != null) 'coverUrl': coverUrl,
+      if (avatarUrl != null) 'avatarUrl': avatarUrl,
+    });
+  }
+
+  /// Uploads a profile avatar image and returns the saved URL.
+  Future<String> uploadAvatar(Uint8List bytes, String filename) async {
+    final form = FormData.fromMap({
+      'file': MultipartFile.fromBytes(bytes, filename: _withExt(filename)),
+    });
+    // Force multipart (overrides the client's default JSON content-type).
+    final res = await _dio.post('/feed/profiles/avatar',
+        data: form, options: Options(contentType: null));
+    return (res.data as Map)['avatarUrl']?.toString() ?? '';
+  }
+
+  /// Uploads a profile cover/banner image and returns the saved URL.
+  Future<String> uploadCover(Uint8List bytes, String filename) async {
+    final form = FormData.fromMap({
+      'file': MultipartFile.fromBytes(bytes, filename: _withExt(filename)),
+    });
+    final res = await _dio.post('/feed/profiles/cover',
+        data: form, options: Options(contentType: null));
+    return (res.data as Map)['coverUrl']?.toString() ?? '';
+  }
+
+  /// Ensure the filename carries an allowed image extension (some pickers
+  /// return names without one, which the backend rejects).
+  String _withExt(String name) {
+    final lower = name.toLowerCase();
+    const allowed = ['.jpg', '.jpeg', '.png', '.gif', '.webp'];
+    if (allowed.any(lower.endsWith)) return name;
+    return '$name.jpg';
+  }
+
+  Future<List<FeedPost>> profilePosts(String id,
+      {String tab = 'posts', int page = 1}) async {
+    final (source, profileId) = _profileParts(id);
+    if (tab == 'replies' || tab == 'reposts') return const [];
+    final res = await _communityDio.get('/community/feed', queryParameters: {
+      'page': page,
+      'limit': 20,
+      'authorSource': source,
+      'authorId': profileId,
+    });
+    final raw = (res.data['posts'] as List?) ?? [];
+    final posts = raw
+        .map((e) => FeedPost.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+    return tab == 'media'
+        ? posts
+            .where((post) =>
+                (post.imageUrl?.isNotEmpty ?? false) ||
+                (post.videoUrl?.isNotEmpty ?? false))
+            .toList()
+        : posts;
+  }
+
+  Future<void> remove(String id) async {
+    await _dio.delete('/feed/$id');
+  }
+
+  Future<FeedPost> getOne(String id) async {
+    final res = await _dio.get('/feed/$id');
+    return FeedPost.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<FeedPost> create({
+    required String title,
+    String? content,
+    String? category,
+    String? imageUrl,
+    Uint8List? imageBytes,
+    String? imageFileName,
+    Uint8List? videoBytes,
+    String? videoFileName,
+    File? videoFile,        // stream from disk — preferred for video (no RAM load)
+    bool isBreaking = false,
+    String? publishedAt,
+  }) async {
+    // Build video part (stream from disk first; fall back to in-memory bytes).
+    final videoEntry = <String, dynamic>{};
+    if (videoFile != null) {
+      videoEntry['video'] = MultipartFile.fromFile(videoFile.path,
+          filename: videoFileName ?? videoFile.path.split('/').last);
+    } else if (videoBytes != null) {
+      videoEntry['video'] =
+          MultipartFile.fromBytes(videoBytes, filename: videoFileName ?? 'video.mp4');
+    }
+
+    final formData = FormData.fromMap({
+      'title': title,
+      if (content != null) 'content': content,
+      if (category != null && category.isNotEmpty) 'category': category,
+      if (imageUrl != null) 'imageUrl': imageUrl,
+      if (imageBytes != null)
+        'image': MultipartFile.fromBytes(imageBytes, filename: imageFileName ?? 'image.jpg'),
+      if (videoEntry.isNotEmpty) ...videoEntry,
+      if (isBreaking) 'isBreaking': true,
+      if (publishedAt != null) 'publishedAt': publishedAt,
+    });
+    final res = await _dio.post('/feed', data: formData);
+    return FeedPost.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<FeedPost> update(String id, {
+    String? title,
+    String? content,
+    String? imageUrl,
+    bool? isBreaking,
+    String? publishedAt,
+  }) async {
+    final data = <String, dynamic>{};
+    if (title != null) data['title'] = title;
+    if (content != null) data['content'] = content;
+    if (imageUrl != null) data['imageUrl'] = imageUrl;
+    if (isBreaking != null) data['isBreaking'] = isBreaking;
+    if (publishedAt != null) data['publishedAt'] = publishedAt;
+    final res = await _dio.patch('/feed/$id', data: data);
+    return FeedPost.fromJson(res.data as Map<String, dynamic>);
+  }
+}

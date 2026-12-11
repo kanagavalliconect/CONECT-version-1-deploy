@@ -1,0 +1,49 @@
+﻿  factory PostModel.fromJson(Map<String, dynamic> json) {
+    String resolveName() {
+      final a = json['author'];
+      if (a is Map && a['name'] != null) return a['name'].toString();
+      if (json['authorName'] != null) return json['authorName'].toString();
+      return 'Unknown';
+    }
+
+    String? resolveAvatar() {
+      final a = json['author'];
+      if (a is Map && a['avatarUrl'] != null) return a['avatarUrl'].toString();
+      if (json['authorAvatarUrl'] != null) return json['authorAvatarUrl'].toString();
+      return null;
+    }
+
+    String resolveRole() {
+      final a = json['author'];
+      if (a is Map && a['role'] != null) return a['role'].toString();
+      if (json['authorRole'] != null) return json['authorRole'].toString();
+      return 'STUDENT';
+    }
+
+    return PostModel(
+      id: json['id']?.toString() ?? '',
+      authorName: resolveName(),
+      authorAvatarUrl: resolveAvatar(),
+      authorRole: resolveRole(),
+      category: json['category']?.toString() ?? 'ALL',
+      title: json['title']?.toString(),
+      content: json['content']?.toString() ?? '',
+      hashtags: json['hashtags']?.toString(),
+      mediaUrl: json['mediaUrl']?.toString(),
+      reactionsCount: (json['reactionsCount'] as num?)?.toInt() ??
+          (json['reactions'] is List ? (json['reactions'] as List).length : 0),
+      commentsCount: (json['commentsCount'] as num?)?.toInt() ??
+          (json['comments'] as List ? (json['comments'] as List).length : 0),
+      myReaction: json['myReaction']?.toString(),
+      isSaved: json['isSaved'] == true,
+      schoolName: json['school'] is Map
+          ? (json['school']['name']?.toString() ?? '')
+          : (json['schoolName']?.toString() ?? ''),
+      audience: json['audience']?.toString() ?? 'INSTITUTION',
+      reportCount: (json['reportCount'] as num?)?.toInt() ?? 0,
+      status: json['status']?.toString(),
+      createdAt: json['createdAt'] != null
+          ? DateTime.parse(json['createdAt'].toString())
+          : DateTime.now(),
+    );
+  }

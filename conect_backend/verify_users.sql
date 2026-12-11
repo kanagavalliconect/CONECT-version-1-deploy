@@ -1,0 +1,1 @@
+SELECT email, role, LENGTH("passwordHash") AS hash_len, LEFT("passwordHash", 7) AS prefix FROM "User" ORDER BY role;

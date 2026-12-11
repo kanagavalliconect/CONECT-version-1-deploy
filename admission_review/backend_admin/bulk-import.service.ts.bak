@@ -1,0 +1,187 @@
+import { Injectable, BadRequestException, ConflictException } from '@nestjs/common';
+import { PrismaService } from '../../database/prisma.service';
+import { SchoolScopeService } from '../../common/guards/school-scope.service';
+import { JwtUser } from '../../common/interfaces/jwt-user.interface';
+import * as bcrypt from 'bcrypt';
+
+@Injectable()
+export class BulkImportService {
+  constructor(
+    private prisma: PrismaService,
+    private schoolScope: SchoolScopeService,
+  ) {}
+
+  async importStudents(user: JwtUser, rows: any[]) {
+    const { schoolId } = this.schoolScope.scope(user);
+    const results = { success: 0, failed: 0, skipped: 0, errors: [] as any[] };
+    const defaultPassword = await bcrypt.hash('Student@123', 10);
+
+    // Pre-fetch classes for this school to map names → IDs
+    const classes = await this.prisma.classRoom.findMany({
+      where: { schoolId },
+    });
+    const classMap = new Map<string, string>(); // "10-A" → id
+    classes.forEach((c) => classMap.set(`${c.name}-${c.section}`, c.id));
+
+    for (const row of rows) {
+      try {
+        const admissionNo = row.admissionNo?.toString().trim();
+        if (!admissionNo) {
+          throw new Error('Missing admissionNo');
+        }
+
+        // Duplicate check
+        const existing = await this.prisma.studentProfile.findFirst({
+          where: { schoolId, admissionNo },
+        });
+        if (existing) {
+          results.skipped++;
+          results.errors.push({ row: row._row, error: `Duplicate admission: ${admissionNo}` });
+          continue;
+        }
+
+        const email = row.email?.toString().trim().toLowerCase() || `${admissionNo}@temp.local`;
+        const name = `${row.firstName || ''} ${row.lastName || ''}`.trim() || 'Student';
+
+        // Create User + StudentProfile
+        await this.prisma.$transaction(async (tx) => {
+          const newUser = await tx.user.create({
+            data: {
+              email,
+              password: defaultPassword,
+              name,
+              role: 'STUDENT',
+              schoolId,
+            },
+          });
+
+          await tx.studentProfile.create({
+            data: {
+              schoolId,
+              userId: newUser.id,
+              admissionNo,
+              classRoomId: row.classSection ? classMap.get(row.classSection) ?? null : null,
+              rollNo: row.rollNo?.toString() || null,
+              dob: row.dob ? new Date(row.dob) : null,
+              gender: row.gender?.toString() || null,
+              bloodGroup: row.bloodGroup?.toString() || null,
+              address: row.address?.toString() || null,
+              guardianName: row.guardianName?.toString() || null,
+              guardianPhone: row.guardianPhone?.toString() || null,
+              guardianEmail: row.guardianEmail?.toString() || null,
+              status: 'ACTIVE',
+            },
+          });
+        });
+
+        results.success++;
+      } catch (e: any) {
+        results.failed++;
+        results.errors.push({ row: row._row, error: e.message });
+      }
+    }
+
+    // Audit
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: 'bulk_import.students',
+        targetType: 'StudentProfile',
+        targetId: 'bulk',
+        metadata: { total: rows.length, success: results.success, skipped: results.skipped, failed: results.failed },
+      },
+    });
+
+    return results;
+  }
+
+  async importTeachers(user: JwtUser, rows: any[]) {
+    const { schoolId } = this.schoolScope.scope(user);
+    const results = { success: 0, failed: 0, skipped: 0, errors: [] as any[] };
+    const defaultPassword = await bcrypt.hash('Teacher@123', 10);
+
+    const classes = await this.prisma.classRoom.findMany({
+      where: { schoolId },
+    });
+    const classMap = new Map<string, string>();
+    classes.forEach((c) => classMap.set(`${c.name}-${c.section}`, c.id));
+
+    for (const row of rows) {
+      try {
+        const employeeNo = row.employeeNo?.toString().trim();
+        if (!employeeNo) throw new Error('Missing employeeNo');
+
+        const existing = await this.prisma.teacherProfile.findFirst({
+          where: { schoolId, employeeNo },
+        });
+        if (existing) {
+          results.skipped++;
+          results.errors.push({ row: row._row, error: `Duplicate employee: ${employeeNo}` });
+          continue;
+        }
+
+        const email = row.email?.toString().trim().toLowerCase() || `${employeeNo}@temp.local`;
+        const name = `${row.firstName || ''} ${row.lastName || ''}`.trim() || 'Teacher';
+
+        
+
+        const subjects: string[] = row.subjects
+  ? row.subjects
+      .toString()
+      .split(',')
+      .map((s: string) => s.trim())
+      .filter(Boolean)
+  : [];
+
+// ✅ TypeScript-safe: extract, filter out undefined, then assert string[]
+const rawClassRoomId = row.classSection
+  ? classMap.get(row.classSection.toString().trim())
+  : undefined;
+const classRoomIds: string[] = rawClassRoomId ? [rawClassRoomId] : [];
+
+        await this.prisma.$transaction(async (tx) => {
+          const newUser = await tx.user.create({
+            data: {
+              email,
+              password: defaultPassword,
+              name,
+              role: 'TEACHER',
+              schoolId,
+            },
+          });
+
+          await tx.teacherProfile.create({
+            data: {
+              schoolId,
+              userId: newUser.id,
+              employeeNo,
+              qualification: row.qualification?.toString() || null,
+              specialization: row.specialization?.toString() || null,
+              joiningDate: row.joiningDate ? new Date(row.joiningDate) : null,
+              subjects,
+              classRoomIds,
+              status: 'ACTIVE',
+            },
+          });
+        });
+
+        results.success++;
+      } catch (e: any) {
+        results.failed++;
+        results.errors.push({ row: row._row, error: e.message });
+      }
+    }
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: 'bulk_import.teachers',
+        targetType: 'TeacherProfile',
+        targetId: 'bulk',
+        metadata: { total: rows.length, success: results.success, skipped: results.skipped, failed: results.failed },
+      },
+    });
+
+    return results;
+  }
+}

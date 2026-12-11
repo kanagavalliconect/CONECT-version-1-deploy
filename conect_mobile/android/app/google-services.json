@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "676856714935",
+    "project_id": "conect-app-9943e",
+    "storage_bucket": "conect-app-9943e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:676856714935:android:1e8f7cafff408819ae5f32",
+        "android_client_info": {
+          "package_name": "com.example.conect_mobile"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "676856714935-rc38cil4gs6uj3kao3tf332g8o24sa2p.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCjJAYxQtbwWF57SLF-_BuGUMbZL4VAz0o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "676856714935-rc38cil4gs6uj3kao3tf332g8o24sa2p.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

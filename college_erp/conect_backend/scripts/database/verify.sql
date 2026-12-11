@@ -1,0 +1,1 @@
+SELECT email, role, LENGTH("passwordHash") AS hash_len FROM "User" ORDER BY role;

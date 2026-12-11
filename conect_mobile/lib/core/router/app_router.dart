@@ -1,0 +1,1489 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+// ==========================================
+// ABOUT SCHOOL
+// ==========================================
+
+// ==========================================
+// ADMIN - EXAMS
+// ==========================================
+
+import '../../features/admin/presentation/pages/exams/admin_class_exam_review_page.dart';
+import '../../features/admin/presentation/pages/exams/exams_list_page.dart';
+import '../../features/admin/presentation/pages/exams/exam_form_page.dart';
+import '../../features/admin/presentation/pages/exams/exam_detail_page.dart';
+import '../../features/admin/presentation/pages/exams/exam_report_card_page.dart';
+import '../../features/admin/presentation/pages/exams/exam_analytics_page.dart';
+
+// ==========================================
+// STUDENT
+// ==========================================
+
+import '../../features/student/presentation/pages/student_dashboard_page.dart';
+import '../../features/student/presentation/pages/student_timetable_page.dart';
+import '../../features/campus/presentation/pages/student_exams_page.dart';
+
+// ==========================================
+// ANNOUNCEMENTS
+// ==========================================
+
+import '../../features/admin/presentation/pages/announcements/announcements_page.dart';
+import '../../features/announcements/presentation/pages/announcements_view_page.dart';
+
+// ========================================
+// ABOUT SCHOOL
+// ========================================
+
+// ==========================================
+// ADMIN - ADMISSIONS
+// ==========================================
+
+import '../../features/admissions/presentation/admission_dashboard_page.dart';
+import '../../features/admissions/presentation/admission_applications_page.dart';
+import '../../features/admissions/presentation/admission_form_page.dart';
+import '../../features/admissions/presentation/admission_details_page.dart';
+// ==========================================
+// PARENT
+// ==========================================
+
+import '../../features/parent/presentation/pages/parent_dashboard_page.dart';
+import '../../features/store/presentation/pages/store_page.dart';
+
+// ==========================================
+// TEACHER ATTENDANCE
+// ==========================================
+
+import '../../features/teacher_attendance/presentation/pages/teacher_attendance_page.dart';
+import '../../features/teacher_attendance/presentation/pages/teacher_attendance_history_page.dart';
+import '../../features/teacher_attendance/presentation/pages/teacher_self_attendance_page.dart';
+
+// ==========================================
+// DISCIPLINE
+// ==========================================
+
+import '../../features/discipline/presentation/pages/admin_discipline_reports_page.dart';
+import '../../features/discipline/presentation/pages/my_discipline_reports_page.dart';
+import '../../features/discipline/presentation/pages/teacher_discipline_report_page.dart';
+import '../../features/about_school/presentation/pages/about_school_page.dart';
+// ==========================================
+// TEACHER HOMEWORK AND CLASSES
+// ==========================================
+
+import '../../features/teacher/presentation/pages/class_teacher_exam_review_page.dart';
+import '../../features/homework/presentation/pages/teacher_classes_page.dart';
+import '../../features/homework/presentation/pages/teacher_homework_page.dart';
+import '../../features/homework/presentation/pages/teacher_homework_reviews_page.dart';
+import '../../features/homework/presentation/pages/teacher_subjects_page.dart';
+import '../../features/homework/presentation/pages/teacher_timetable_page.dart';
+import '../../features/homework/presentation/pages/teacher_class_students_page.dart';
+
+// ==========================================
+// ADMIN - FEES
+// ==========================================
+
+import '../../features/admin/presentation/pages/fees/fee_assignment_page.dart';
+import '../../features/admin/presentation/pages/fee_installments_page.dart';
+import '../../features/admin/presentation/pages/fees/fees_home_page.dart';
+import '../../features/admin/presentation/pages/fees/fees_list_page.dart';
+import '../../features/admin/presentation/pages/fees/fee_receipt_page.dart';
+import '../../features/admin/presentation/pages/fees/fees_analytics_page.dart';
+import '../../features/admin/presentation/pages/fees/fee_verification_page.dart';
+import '../../features/admin/presentation/pages/fees/class_fee_detail_page.dart';
+import '../../features/admin/presentation/pages/fees/transactions_report_page.dart';
+
+// ==========================================
+// ADMIN - STUDENTS
+// ==========================================
+
+import '../../features/admin/presentation/pages/students/bulk_import_students_page.dart';
+import '../../features/admin/presentation/pages/students/students_list_page.dart';
+import '../../features/admin/presentation/pages/students/student_form_page.dart';
+import '../../features/admin/presentation/pages/students/student_profile_page.dart';
+import '../../features/admin/presentation/pages/students/student_id_card_page.dart';
+
+// ==========================================
+// ADMIN - TEACHERS
+// ==========================================
+
+import '../../features/admin/presentation/pages/teachers/teachers_list_page.dart';
+import '../../features/admin/presentation/pages/teachers/teacher_replacement_page.dart';
+import '../../features/admin/presentation/pages/teachers/teacher_form_page.dart';
+import '../../features/admin/presentation/pages/teachers/teacher_profile_page.dart';
+import '../../features/admin/presentation/pages/teachers/teacher_id_card_page.dart';
+import '../../features/admin/presentation/pages/teachers/bulk_import_teachers_page.dart';
+
+// ==========================================
+// ADMIN - ATTENDANCE AND SUBJECTS
+// ==========================================
+
+import '../../features/admin/presentation/pages/subjects/subject_management_page.dart';
+import '../../features/admin/presentation/pages/attendance/attendance_home_page.dart';
+import '../../features/admin/presentation/pages/attendance/teacher_attendance_dashboard_page.dart';
+import '../../features/admin/presentation/pages/attendance/daily_attendance_page.dart';
+import '../../features/admin/presentation/pages/attendance/monthly_attendance_page.dart';
+import '../../features/admin/presentation/pages/attendance/attendance_corrections_page.dart';
+import '../../features/admin/presentation/pages/attendance/class_attendance_detail_page.dart';
+import '../../features/admin/presentation/pages/attendance/substitute_assignments_page.dart';
+
+// ==========================================
+// ADMIN - TEACHER PERFORMANCE
+// ==========================================
+
+import '../../features/admin/presentation/pages/teacher_performance/teacher_performance_home_page.dart';
+import '../../features/admin/presentation/pages/teacher_performance/teacher_performance_detail_page.dart';
+import '../../features/admin/presentation/pages/teacher_performance/class_result_analysis_page.dart';
+
+// ==========================================
+// ADMIN - FEED AND MODERATION
+// ==========================================
+
+import '../../features/admin/presentation/pages/super_admin/moderation_platform_page.dart';
+import '../../features/admin/presentation/pages/feed_admin/moderation_dashboard_page.dart';
+import '../../features/admin/presentation/pages/feed_admin/moderation_report_detail_page.dart';
+import '../../features/admin/presentation/pages/feed_admin/feed_admin_home_page.dart';
+import '../../features/admin/presentation/pages/feed_admin/feed_admin_posts_page.dart';
+import '../../features/admin/presentation/pages/feed_admin/feed_admin_notification_page.dart';
+
+// ==========================================
+// ADMIN - SETTINGS
+// ==========================================
+
+import '../../features/admin/presentation/pages/settings/settings_home_page.dart';
+import '../../features/admin/presentation/pages/settings/institution_profile_page.dart';
+import '../../features/admin/presentation/pages/settings/academic_year_page.dart';
+import '../../features/admin/presentation/pages/settings/user_management_page.dart';
+import '../../features/admin/presentation/pages/settings/audit_log_page.dart';
+import '../../features/admin/presentation/pages/settings/notification_preferences_page.dart';
+
+// ==========================================
+// ADMIN - OTHER
+// ==========================================
+
+import '../../features/admin/presentation/pages/admin_home_page.dart';
+import '../../features/admin/presentation/pages/admin_analytics_page.dart';
+import '../../features/admin/presentation/pages/timetable/timetable_page.dart';
+import '../../features/admin/presentation/pages/charts_fullscreen_page.dart';
+import '../../features/admin/presentation/pages/classes/classes_management_page.dart';
+import '../../features/admin/presentation/pages/alerts_center_page.dart';
+import '../../features/admin/presentation/pages/reports_centre_page.dart';
+
+// ==========================================
+// AUTHENTICATION
+// ==========================================
+
+import '../../features/auth/presentation/providers/auth_provider.dart';
+import '../../features/auth/presentation/pages/splash_page.dart';
+import '../../features/auth/presentation/pages/login_page.dart';
+import '../../features/auth/presentation/pages/forgot_password_page.dart';
+import '../../features/auth/presentation/pages/public_register_page.dart';
+
+// ==========================================
+// SHARED ADMIN
+// ==========================================
+
+import '../../shared/widgets/admin/admin_scaffold.dart';
+import 'super_admin_router.dart';
+import '../../features/profile/presentation/pages/profile_page.dart'
+    as shared_profile;
+
+// ==========================================
+// CAMPUS
+// ==========================================
+
+import '../../features/campus/presentation/pages/homework_page.dart';
+import '../../features/campus/presentation/pages/dashboard_page.dart';
+import '../../features/campus/presentation/pages/fees_page.dart';
+import '../../features/campus/presentation/pages/attendance_page.dart';
+import '../../features/campus/presentation/pages/bus_tracking_page.dart';
+import '../../features/campus/presentation/pages/report_card_page.dart';
+import '../../features/campus/presentation/pages/digital_id_page.dart';
+import '../../features/campus/presentation/pages/campus_twin_page.dart';
+import '../../features/campus/presentation/pages/principal_radar_page.dart';
+
+// ==========================================
+// SOCIAL CHAT
+// ==========================================
+
+import '../../features/social_chat/presentation/pages/social_chat_home_page.dart';
+import '../../features/social_chat/presentation/pages/social_user_search_page.dart';
+import '../../features/social_chat/presentation/pages/social_conversation_page.dart';
+
+// ==========================================
+// SHELL
+// ==========================================
+
+import '../../features/shell/presentation/shell_page.dart';
+
+// ==========================================
+// FEEDS
+// ==========================================
+
+import '../../features/feeds/presentation/pages/feed_page.dart';
+import '../../features/feeds/presentation/pages/create_post_page.dart';
+import '../../features/feeds/presentation/pages/saved_posts_page.dart';
+import '../../features/feeds/presentation/pages/shared_post_page.dart';
+
+// ==========================================
+// CAREERS
+// ==========================================
+
+import '../../features/careers/presentation/pages/careers_page.dart';
+import '../../features/careers/presentation/pages/job_details_page.dart';
+import '../../features/careers/presentation/pages/job_application_page.dart';
+import '../../features/careers/presentation/pages/create_job_page.dart'
+    show CreateJobPage;
+
+// ==========================================
+// EVENTS
+// ==========================================
+
+import '../../features/events/presentation/pages/events_page.dart';
+import '../../features/events/presentation/pages/event_detail_page.dart';
+import '../../features/events/presentation/pages/create_event_page.dart';
+
+// ==========================================
+// GAMES
+// ==========================================
+
+import '../../features/games/presentation/pages/games_page.dart';
+
+// ==========================================
+// CHAT
+// ==========================================
+
+import '../../features/chat/presentation/pages/chat_list_page.dart';
+import '../../features/chat/presentation/pages/chat_detail_page.dart';
+
+// ==========================================
+// AI STUDIO
+// ==========================================
+
+import '../../features/ai_studio/presentation/pages/ai_studio_page.dart';
+
+// ==========================================
+// TEACHER EXAMS
+// ==========================================
+
+import '../../features/teacher_exams/presentation/pages/teacher_exams_page.dart';
+import '../../features/teacher_exams/presentation/pages/teacher_exam_detail_page.dart';
+
+// ==========================================
+// TEACHER
+// ==========================================
+
+import '../../features/teacher/presentation/pages/teacher_dashboard_page.dart';
+import '../../features/teacher/presentation/pages/teacher_settings_page.dart';
+import '../../features/teacher/presentation/pages/teacher_profile_page.dart'
+    as teacher_profile;
+import '../../features/teacher_attendance/presentation/pages/teacher_substitute_attendance_page.dart';
+
+// ==========================================
+// ROUTER PROVIDER
+// ==========================================
+
+final routerProvider = Provider<GoRouter>((ref) {
+  return GoRouter(
+    initialLocation: '/splash',
+
+    // ==========================================
+    // ROLE-BASED ROUTING
+    // ==========================================
+
+    redirect: (context, state) {
+      final authState = ref.read(authProvider);
+      final user = authState.user;
+      final path = state.uri.path;
+
+      // ------------------------------------------
+      // NOT LOGGED IN
+      // ------------------------------------------
+
+      if (user == null) {
+        const publicRoutes = [
+          '/splash',
+          '/login',
+          '/forgot',
+          '/public-register',
+        ];
+
+        if (!publicRoutes.contains(path)) {
+          return Uri(
+            path: '/login',
+            queryParameters: {'redirect': state.uri.toString()},
+          ).toString();
+        }
+
+        return null;
+      }
+
+      final role = user.role.toUpperCase();
+
+      // ABOUT SCHOOL — ADMIN, TEACHER AND STUDENT ONLY
+      if (path == '/about-school' &&
+          !['ADMIN', 'TEACHER', 'STUDENT'].contains(role)) {
+        switch (role) {
+          case 'SUPER_ADMIN':
+            return '/admin/dashboard';
+          case 'PARENT':
+            return '/parent/dashboard';
+          case 'COLLEGE_ADMIN':
+          case 'COLLEGE_FACULTY':
+          case 'COLLEGE_STUDENT':
+            return '/campus';
+          default:
+            return '/login';
+        }
+      }
+
+      // ==========================================
+// ADMISSION MANAGEMENT - ADMIN ONLY
+// ==========================================
+
+// ADMISSION MANAGEMENT - ADMIN ONLY
+      if (path.startsWith('/admin/admissions') &&
+          role != 'ADMIN' &&
+          role != 'COLLEGE_ADMIN') {
+        switch (role) {
+          case 'SUPER_ADMIN':
+            return '/admin/dashboard';
+          case 'PARENT':
+            return '/parent/dashboard';
+          case 'TEACHER':
+            return '/teacher/dashboard';
+          case 'STUDENT':
+          case 'COLLEGE_STUDENT':
+            return '/student/dashboard';
+          default:
+            return '/login';
+        }
+      }
+
+      // ------------------------------------------
+      // PARENT
+      // ------------------------------------------
+
+      if (role == 'PARENT') {
+        const parentAllowedRoutes = [
+          '/parent',
+          '/campus',
+          '/homework',
+          '/report-card',
+          '/fees',
+          '/attendance',
+          '/bus',
+          '/digital-id',
+          '/chat',
+          '/events',
+          '/feeds',
+          '/saved',
+          '/profile',
+          '/social-chat',
+          '/login',
+          '/splash',
+          '/forgot',
+          '/announcements',
+          '/posts',
+        ];
+
+        final allowed = parentAllowedRoutes.any(
+          (route) => path == route || path.startsWith('$route/'),
+        );
+
+        if (!allowed) {
+          return '/parent/dashboard';
+        }
+
+        return null;
+      }
+
+      // ------------------------------------------
+      // SUPER ADMIN
+      // ------------------------------------------
+
+      if (role == 'SUPER_ADMIN') {
+        if (path == '/admin/announcements') {
+          return '/admin/dashboard';
+        }
+
+        const superAdminAllowedRoutes = [
+          '/admin',
+          '/campus',
+          '/feeds',
+          '/events',
+          '/careers',
+          '/saved',
+          '/login',
+          '/splash',
+          '/forgot',
+          '/public-register',
+          '/profile',
+          '/social-chat',
+          '/posts',
+        ];
+
+        final allowed = superAdminAllowedRoutes.any(
+          (route) => path == route || path.startsWith('$route/'),
+        );
+
+        if (!allowed) {
+          return '/admin/dashboard';
+        }
+
+        return null;
+      }
+
+      return null;
+    },
+
+    // ==========================================
+    // APPLICATION ROUTES
+    // ==========================================
+
+    routes: [
+      // ========================================
+      // SUPER ADMIN ROUTES
+      // ========================================
+
+      superAdminRoutes,
+
+      // ========================================
+      // INSTITUTION ANNOUNCEMENTS - RECEIVING
+      // ========================================
+
+      GoRoute(
+        path: '/announcements',
+        name: 'announcements',
+        builder: (_, __) => const AnnouncementsViewPage(),
+      ),
+
+      // ========================================
+// ABOUT SCHOOL
+// ========================================
+
+      GoRoute(
+        path: '/about-school',
+        name: 'about-school',
+        builder: (_, __) => const AboutSchoolPage(),
+      ),
+
+      // ========================================
+      // ADMIN ROUTES
+      // ========================================
+
+      ShellRoute(
+        builder: (_, __, child) {
+          return AdminScaffold(child: child);
+        },
+        routes: [
+          GoRoute(
+            path: '/admin/alerts',
+            builder: (_, __) => const AlertsCenterPage(),
+          ),
+          GoRoute(
+            path: '/admin/reports-centre',
+            builder: (_, __) => const ReportsCentrePage(),
+          ),
+          // ====================================
+          // ADMIN ANNOUNCEMENTS
+          // ====================================
+
+          GoRoute(
+            path: '/admin/announcements',
+            name: 'admin-announcements',
+            builder: (_, __) => const AnnouncementsPage(),
+          ),
+
+          // ====================================
+          // SUBJECT MANAGEMENT
+          // ====================================
+
+          GoRoute(
+            path: '/admin/subjects',
+            builder: (_, __) => const SubjectManagementPage(),
+          ),
+
+          // ====================================
+          // CLASS EXAM REVIEW
+          // ====================================
+
+          GoRoute(
+            path: '/admin/exam-review',
+            builder: (_, __) => const AdminClassExamReviewPage(),
+            routes: [
+              GoRoute(
+                path: ':examId',
+                builder: (_, state) => AdminExamReviewDetailPage(
+                  examId: state.pathParameters['examId']!,
+                ),
+              ),
+            ],
+          ),
+
+          // ====================================
+          // ADMIN HOMEWORK
+          // ====================================
+
+          GoRoute(
+            path: '/admin/homework',
+            builder: (_, __) => const HomeworkPage(),
+          ),
+
+          // ====================================
+          // ADMIN TIMETABLE
+          // ====================================
+
+          GoRoute(
+            path: '/admin/timetable',
+            builder: (_, __) => const TimetablePage(),
+          ),
+
+          // ====================================
+          // ADMIN HOME
+          // ====================================
+
+          GoRoute(
+            path: '/admin/home',
+            builder: (_, __) => const AdminHomePage(),
+          ),
+
+          GoRoute(
+            path: '/admin/store',
+            builder: (_, __) => const StorePage(role: 'ADMIN'),
+          ),
+
+          // ====================================
+          // STUDENTS
+          // ====================================
+
+          // ====================================
+// ADMISSION MANAGEMENT
+// ====================================
+
+          GoRoute(
+            path: '/admin/admissions',
+            name: 'admission-dashboard',
+            builder: (_, __) => const AdmissionDashboardPage(),
+            routes: [
+              GoRoute(
+                path: 'applications',
+                name: 'admission-applications',
+                builder: (_, __) => const AdmissionApplicationsPage(),
+              ),
+              GoRoute(
+                path: 'form',
+                name: 'admission-form',
+                builder: (_, __) => const AdmissionFormPage(),
+              ),
+              GoRoute(
+                path: ':id',
+                name: 'admission-details',
+                builder: (_, state) => AdmissionDetailsPage(
+                  admissionId: state.pathParameters['id']!,
+                ),
+              ),
+            ],
+          ),
+
+          GoRoute(
+            path: '/admin/students',
+            builder: (_, __) => const StudentsListPage(),
+            routes: [
+              GoRoute(
+                path: 'create',
+                builder: (_, __) => const StudentFormPage(),
+              ),
+              GoRoute(
+                path: 'bulk-import',
+                builder: (_, __) => const BulkImportStudentsPage(),
+              ),
+              GoRoute(
+                path: ':id',
+                builder: (_, state) => StudentProfilePage(
+                  studentId: state.pathParameters['id']!,
+                ),
+                routes: [
+                  GoRoute(
+                    path: 'edit',
+                    builder: (_, state) => StudentFormPage(
+                      studentId: state.pathParameters['id']!,
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'id-card',
+                    builder: (_, state) => StudentIdCardPage(
+                      studentId: state.pathParameters['id']!,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+
+          // ====================================
+          // TEACHERS
+          // ====================================
+
+          GoRoute(
+            path: '/admin/teachers',
+            builder: (_, __) => const TeachersListPage(),
+            routes: [
+              GoRoute(
+                path: 'replacement',
+                builder: (_, __) => const TeacherReplacementPage(),
+              ),
+              GoRoute(
+                path: 'create',
+                builder: (_, __) => const TeacherFormPage(),
+              ),
+              GoRoute(
+                path: 'bulk-import',
+                builder: (_, __) => const BulkImportTeachersPage(),
+              ),
+              GoRoute(
+                path: ':id',
+                builder: (_, state) => TeacherProfilePage(
+                  teacherId: state.pathParameters['id']!,
+                ),
+                routes: [
+                  GoRoute(
+                    path: 'edit',
+                    builder: (_, state) => TeacherFormPage(
+                      teacherId: state.pathParameters['id']!,
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'id-card',
+                    builder: (_, state) => TeacherIdCardPage(
+                      teacherId: state.pathParameters['id']!,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+
+          // ====================================
+          // FEES
+          // ====================================
+
+          GoRoute(
+            path: '/admin/fees',
+            builder: (_, __) => const FeesHomePage(),
+            routes: [
+              GoRoute(
+                path: 'assign',
+                builder: (_, __) => const FeeAssignmentPage(),
+              ),
+              GoRoute(
+                path: 'list',
+                builder: (_, __) => const FeesListPage(),
+              ),
+              GoRoute(
+                path: 'analytics',
+                builder: (_, __) => const FeesAnalyticsPage(),
+              ),
+              GoRoute(
+                path: 'transactions',
+                builder: (_, __) => const TransactionsReportPage(),
+              ),
+              GoRoute(
+                path: 'verification',
+                builder: (_, __) => const FeeVerificationPage(),
+              ),
+              GoRoute(
+                path: 'by-class/:classRoomId',
+                builder: (_, state) => ClassFeeDetailPage(
+                  classRoomId: state.pathParameters['classRoomId']!,
+                  className: state.uri.queryParameters['label'] ?? 'Class',
+                ),
+              ),
+              GoRoute(
+                path: ':id',
+                builder: (_, state) => FeeReceiptPage(
+                  feeId: state.pathParameters['id']!,
+                ),
+                routes: [
+                  GoRoute(
+                    path: 'installments',
+                    builder: (_, state) => FeeInstallmentsPage(
+                      feeId: state.pathParameters['id']!,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+
+          // ====================================
+          // ATTENDANCE
+          // ====================================
+
+          GoRoute(
+            path: '/admin/attendance',
+            builder: (_, __) => const AttendanceHomePage(),
+            routes: [
+              GoRoute(
+                path: 'teachers',
+                builder: (_, __) => const TeacherAttendanceDashboardPage(),
+              ),
+              GoRoute(
+                path: 'daily',
+                builder: (_, state) => DailyAttendancePage(
+                  initialClassRoomId: state.uri.queryParameters['classRoomId'],
+                ),
+              ),
+              GoRoute(
+                path: 'monthly',
+                builder: (_, __) => const MonthlyAttendancePage(),
+              ),
+              GoRoute(
+                path: 'corrections',
+                builder: (_, __) => const AttendanceCorrectionsPage(),
+              ),
+              GoRoute(
+                path: 'substitutes',
+                builder: (_, __) => const SubstituteAssignmentsPage(),
+              ),
+              GoRoute(
+                path: 'class/:classRoomId',
+                builder: (_, state) => ClassAttendanceDetailPage(
+                  classRoomId: state.pathParameters['classRoomId']!,
+                  date: state.uri.queryParameters['date'] ??
+                      DateTime.now().toIso8601String().split('T').first,
+                  initialFilter: state.uri.queryParameters['filter'] ?? 'ALL',
+                ),
+              ),
+            ],
+          ),
+
+          // ====================================
+          // CLASSES
+          // ====================================
+
+          GoRoute(
+            path: '/admin/classes',
+            builder: (_, __) => const ClassesManagementPage(),
+          ),
+
+          // ====================================
+          // EXAMS
+          // ====================================
+
+          GoRoute(
+            path: '/admin/exams',
+            builder: (_, __) => const ExamsListPage(),
+            routes: [
+              GoRoute(
+                path: 'create',
+                builder: (_, __) => const ExamFormPage(),
+              ),
+              GoRoute(
+                path: ':id',
+                builder: (_, state) => ExamDetailPage(
+                  examId: state.pathParameters['id']!,
+                ),
+                routes: [
+                  GoRoute(
+                    path: 'analytics',
+                    builder: (_, state) => ExamAnalyticsPage(
+                      examId: state.pathParameters['id']!,
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'report-card/:studentProfileId',
+                    builder: (_, state) => ExamReportCardPage(
+                      examId: state.pathParameters['id']!,
+                      studentProfileId:
+                          state.pathParameters['studentProfileId']!,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+
+          // ====================================
+          // TEACHER PERFORMANCE
+          // ====================================
+
+          GoRoute(
+            path: '/admin/teacher-performance',
+            builder: (_, __) => const TeacherPerformanceHomePage(),
+            routes: [
+              GoRoute(
+                path: 'class-results',
+                builder: (_, __) => const ClassResultAnalysisPage(),
+              ),
+              GoRoute(
+                path: 'monthly',
+                builder: (_, __) => const ClassResultAnalysisPage(),
+              ),
+              GoRoute(
+                path: ':id',
+                builder: (_, state) => TeacherPerformanceDetailPage(
+                  teacherId: state.pathParameters['id']!,
+                ),
+              ),
+            ],
+          ),
+
+          // ====================================
+          // MODERATION
+          // ====================================
+
+          GoRoute(
+            path: '/admin/moderation',
+            builder: (_, __) => const ModerationDashboardPage(),
+          ),
+
+          GoRoute(
+            path: '/admin/moderation/reports/:id',
+            builder: (_, state) => ModerationReportDetailPage(
+              reportId: state.pathParameters['id']!,
+            ),
+          ),
+
+          // ====================================
+          // FEED ADMIN
+          // ==========================================
+
+          GoRoute(
+            path: '/admin/feed',
+            builder: (_, __) => const FeedAdminHomePage(),
+            routes: [
+              GoRoute(
+                path: 'posts',
+                builder: (_, __) => const FeedAdminPostsPage(),
+              ),
+              GoRoute(
+                path: 'reports',
+                builder: (_, __) => const FeedAdminNotificationPage(),
+              ),
+              GoRoute(
+                path: 'comments',
+                builder: (_, __) => const FeedAdminNotificationPage(),
+              ),
+              GoRoute(
+                path: 'notify',
+                builder: (_, __) => const FeedAdminNotificationPage(),
+              ),
+            ],
+          ),
+
+          // ====================================
+          // SETTINGS
+          // ====================================
+
+          GoRoute(
+            path: '/admin/account',
+            builder: (_, __) => const SettingsHomePage(),
+            routes: [
+              GoRoute(
+                path: 'institution',
+                builder: (_, __) => const InstitutionProfilePage(),
+              ),
+              GoRoute(
+                path: 'academic-year',
+                builder: (_, __) => const AcademicYearPage(),
+              ),
+              GoRoute(
+                path: 'users',
+                builder: (_, __) => const UserManagementPage(),
+              ),
+              GoRoute(
+                path: 'audit-log',
+                builder: (_, __) => const AuditLogPage(),
+              ),
+              GoRoute(
+                path: 'notifications',
+                builder: (_, __) => const NotificationPreferencesPage(),
+              ),
+            ],
+          ),
+        ],
+      ),
+
+      // ========================================
+      // SUPER ADMIN ADDITIONAL ROUTES
+      // ========================================
+
+      GoRoute(
+        path: '/admin/super/moderation',
+        builder: (_, __) => const ModerationPlatformPage(),
+      ),
+
+      // ========================================
+      // AUTH ROUTES
+      // ========================================
+
+      GoRoute(
+        path: '/splash',
+        builder: (_, __) => const SplashPage(),
+      ),
+
+      GoRoute(
+        path: '/login',
+        builder: (_, __) => const LoginPage(),
+      ),
+
+      GoRoute(
+        path: '/forgot',
+        builder: (_, state) => ForgotPasswordPage(
+          role: state.extra?.toString() ?? 'STUDENT',
+        ),
+      ),
+
+      GoRoute(
+        path: '/public-register',
+        builder: (_, __) => const PublicRegisterPage(),
+      ),
+
+      GoRoute(
+        path: '/posts/:postId',
+        builder: (_, state) => SharedPostPage(
+          postId: state.pathParameters['postId']!,
+        ),
+      ),
+
+      // ========================================
+      // EVENT DETAIL AND CREATE
+      // ========================================
+
+      GoRoute(
+        path: '/events/create',
+        builder: (_, __) => const CreateEventPage(),
+      ),
+
+      GoRoute(
+        path: '/events/:id',
+        builder: (_, state) => EventDetailPage(
+          eventId: state.pathParameters['id']!,
+        ),
+      ),
+
+      // ========================================
+      // MAIN APPLICATION SHELL
+      // ========================================
+
+      StatefulShellRoute.indexedStack(
+        builder: (_, __, shell) {
+          return ShellPage(shell: shell);
+        },
+        branches: [
+          // ======================================
+          // BRANCH 0: FEEDS
+          // ======================================
+
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/feeds',
+                builder: (_, __) => const FeedPage(),
+                routes: [
+                  GoRoute(
+                    path: 'create',
+                    builder: (_, __) => const CreatePostPage(),
+                  ),
+                ],
+              ),
+            ],
+          ),
+
+          // ======================================
+          // BRANCH 1: CAREERS
+          // ======================================
+
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/careers',
+                builder: (_, __) => const CareersPage(),
+              ),
+            ],
+          ),
+
+          // ======================================
+          // BRANCH 2: CAMPUS
+          // ======================================
+
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/campus',
+                builder: (_, __) => const DashboardPage(),
+              ),
+            ],
+          ),
+
+          // ======================================
+          // BRANCH 3: EVENTS
+          // ======================================
+
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/events',
+                builder: (_, __) => const EventsPage(),
+              ),
+            ],
+          ),
+
+          // ======================================
+          // BRANCH 4: GAMES
+          // ======================================
+
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/games',
+                builder: (_, __) => const GamesPage(),
+              ),
+            ],
+          ),
+
+          // ======================================
+          // BRANCH 5: STUDENT, PARENT, TEACHER
+          // ======================================
+
+          StatefulShellBranch(
+            routes: [
+              // ----------------------------------
+              // STUDENT DASHBOARD
+              // ----------------------------------
+
+              GoRoute(
+                path: '/student/dashboard',
+                builder: (_, __) => const StudentDashboardPage(),
+              ),
+
+              GoRoute(
+                path: '/student/store',
+                builder: (_, __) => const StorePage(role: 'STUDENT'),
+              ),
+
+              GoRoute(
+                path: '/student/timetable',
+                builder: (_, __) => const StudentTimetablePage(),
+              ),
+
+              // ----------------------------------
+              // PARENT REPORT CARD
+              // ----------------------------------
+
+              GoRoute(
+                path: '/parent/report-card',
+                name: 'parent-report-card',
+                builder: (_, __) => const ReportCardPage(),
+              ),
+
+              // ----------------------------------
+              // STUDENT DISCIPLINE
+              // ----------------------------------
+
+              GoRoute(
+                path: '/student/discipline',
+                builder: (_, __) => const MyDisciplineReportsPage(),
+              ),
+
+              // ----------------------------------
+              // PARENT DISCIPLINE
+              // ----------------------------------
+
+              GoRoute(
+                path: '/parent/discipline',
+                builder: (_, __) => const MyDisciplineReportsPage(),
+              ),
+
+              // ----------------------------------
+              // STUDENT EXAMS
+              // ----------------------------------
+
+              GoRoute(
+                path: '/student/exams',
+                name: 'student-exams',
+                builder: (_, __) => const StudentExamsPage(),
+              ),
+
+              // ----------------------------------
+              // PARENT DASHBOARD
+              // ----------------------------------
+
+              GoRoute(
+                path: '/parent/dashboard',
+                name: 'parent-dashboard',
+                builder: (_, __) => const ParentDashboardPage(),
+              ),
+
+              GoRoute(
+                path: '/parent/store',
+                builder: (_, __) => const StorePage(role: 'PARENT'),
+              ),
+
+              // ----------------------------------
+              // TEACHER DISCIPLINE
+              // ----------------------------------
+
+              GoRoute(
+                path: '/teacher/discipline',
+                builder: (_, __) => const TeacherDisciplineReportPage(),
+              ),
+
+              // ----------------------------------
+              // TEACHER ATTENDANCE
+              // ----------------------------------
+
+              GoRoute(
+                path: '/teacher/attendance',
+                builder: (_, __) => const TeacherAttendancePage(),
+                routes: [
+                  GoRoute(
+                    path: 'history',
+                    builder: (_, __) => const TeacherAttendanceHistoryPage(),
+                  ),
+                ],
+              ),
+              GoRoute(
+                path: '/teacher/my-attendance',
+                builder: (_, __) => const TeacherSelfAttendancePage(),
+              ),
+              GoRoute(
+                path: '/teacher/substitute-attendance',
+                builder: (_, __) => const TeacherSubstituteAttendancePage(),
+                routes: [
+                  GoRoute(
+                    path: ':assignmentId',
+                    builder: (_, state) => TeacherSubstituteClassAttendancePage(
+                      assignmentId: state.pathParameters['assignmentId']!,
+                    ),
+                  ),
+                ],
+              ),
+
+              // ----------------------------------
+              // SHARED PROFILE
+              // ----------------------------------
+
+              GoRoute(
+                path: '/profile',
+                builder: (context, state) => const shared_profile.ProfilePage(),
+                routes: [
+                  GoRoute(
+                    path: ':userId',
+                    builder: (context, state) => shared_profile.ProfilePage(
+                      userId: state.pathParameters['userId'],
+                    ),
+                  ),
+                ],
+              ),
+
+              // ----------------------------------
+              // TEACHER PROFILE
+              // ----------------------------------
+
+              GoRoute(
+                path: '/teacher/profile',
+                builder: (_, __) => const teacher_profile.TeacherProfilePage(),
+              ),
+
+              // ----------------------------------
+              // TEACHER DASHBOARD
+              // ----------------------------------
+
+              GoRoute(
+                path: '/teacher/dashboard',
+                builder: (_, __) => const TeacherDashboardPage(),
+              ),
+
+              // ----------------------------------
+              // TEACHER SETTINGS
+              // ----------------------------------
+
+              GoRoute(
+                path: '/teacher/settings',
+                builder: (_, __) => const TeacherSettingsPage(),
+              ),
+
+              // ----------------------------------
+              // TEACHER EXAMS
+              // ----------------------------------
+
+              GoRoute(
+                path: '/teacher/exams',
+                builder: (_, __) => const TeacherExamsPage(),
+                routes: [
+                  GoRoute(
+                    path: ':examId',
+                    builder: (context, state) {
+                      return TeacherExamDetailPage(
+                        examId: state.pathParameters['examId']!,
+                      );
+                    },
+                    routes: [
+                      GoRoute(
+                        path: 'review',
+                        builder: (context, state) {
+                          return ClassTeacherExamReviewPage(
+                            examId: state.pathParameters['examId']!,
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+
+              // ----------------------------------
+              // TEACHER SUBJECTS
+              // ----------------------------------
+
+              GoRoute(
+                path: '/teacher/subjects',
+                builder: (_, __) => const TeacherSubjectsPage(),
+              ),
+
+              // ----------------------------------
+              // TEACHER TIMETABLE
+              // ----------------------------------
+
+              GoRoute(
+                path: '/teacher/timetable',
+                builder: (_, __) => const TeacherTimetablePage(),
+              ),
+
+              // ----------------------------------
+              // TEACHER CLASSES
+              // ----------------------------------
+
+              GoRoute(
+                path: '/teacher/classes',
+                builder: (_, __) => const TeacherClassesPage(),
+                routes: [
+                  GoRoute(
+                    path: ':classRoomId/students',
+                    builder: (context, state) {
+                      return TeacherClassStudentsPage(
+                        classRoomId: state.pathParameters['classRoomId']!,
+                      );
+                    },
+                  ),
+                ],
+              ),
+
+              // ----------------------------------
+              // TEACHER HOMEWORK
+              // ----------------------------------
+
+              GoRoute(
+                path: '/teacher/homework',
+                builder: (_, __) => const TeacherHomeworkPage(),
+                routes: [
+                  GoRoute(
+                    path: 'reviews',
+                    builder: (_, __) => const TeacherHomeworkReviewsPage(),
+                  ),
+                ],
+              ),
+
+              GoRoute(
+                path: '/teacher/store',
+                builder: (_, __) => const StorePage(role: 'TEACHER'),
+              ),
+            ],
+          ),
+        ],
+      ),
+
+      // ========================================
+      // OTHER ROUTES
+      // ========================================
+
+      // ----------------------------------------
+      // SAVED POSTS
+      // ----------------------------------------
+
+      GoRoute(
+        path: '/saved',
+        builder: (_, __) => const SavedPostsPage(),
+      ),
+
+      // ----------------------------------------
+      // CREATE JOB
+      // ----------------------------------------
+
+      GoRoute(
+        path: '/careers/create',
+        builder: (_, __) => const CreateJobPage(),
+      ),
+
+      // ----------------------------------------
+      // PRINCIPAL RADAR
+      // ----------------------------------------
+
+      GoRoute(
+        path: '/principal-radar',
+        builder: (_, __) => const PrincipalRadarPage(),
+      ),
+
+      // ----------------------------------------
+      // AI STUDIO
+      // ----------------------------------------
+
+      GoRoute(
+        path: '/ai-studio',
+        builder: (_, __) => const AiStudioPage(),
+      ),
+
+      // ========================================
+      // SOCIAL CHAT
+      // ========================================
+
+      GoRoute(
+        path: '/social-chat',
+        builder: (_, __) => const SocialChatHomePage(),
+      ),
+
+      GoRoute(
+        path: '/social-chat/search',
+        builder: (_, __) => const SocialUserSearchPage(),
+      ),
+
+      GoRoute(
+        path: '/social-chat/:partnerId',
+        builder: (_, state) => SocialConversationPage(
+          partnerId: state.pathParameters['partnerId']!,
+        ),
+      ),
+
+      // ========================================
+      // CHAT
+      // ========================================
+
+      GoRoute(
+        path: '/chat',
+        builder: (_, __) => const ChatListPage(),
+      ),
+
+      GoRoute(
+        path: '/chat/:id',
+        builder: (_, state) => ChatDetailPage(
+          partnerId: state.pathParameters['id']!,
+          partnerName: state.uri.queryParameters['name'] ?? 'Chat',
+        ),
+      ),
+
+      // ========================================
+      // FEES
+      // ========================================
+
+      GoRoute(
+        path: '/fees',
+        builder: (_, __) => const FeesPage(),
+      ),
+
+      // ========================================
+      // ADMIN ANALYTICS
+      // ========================================
+
+      GoRoute(
+        path: '/admin/analytics',
+        builder: (_, __) => const AdminAnalyticsPage(),
+      ),
+
+      // ========================================
+      // STUDENT ATTENDANCE
+      // ========================================
+
+      GoRoute(
+        path: '/attendance',
+        builder: (_, __) => const AttendancePage(),
+      ),
+
+      // ========================================
+      // HOMEWORK
+      // ========================================
+
+      GoRoute(
+        path: '/homework',
+        builder: (_, __) => const HomeworkPage(),
+      ),
+
+      // ========================================
+      // CAREER DETAILS
+      // ========================================
+
+      GoRoute(
+        path: '/careers/:id',
+        builder: (_, state) => JobDetailsPage(
+          jobId: state.pathParameters['id']!,
+        ),
+      ),
+
+      // ========================================
+      // CAREER APPLICATION
+      // ========================================
+
+      GoRoute(
+        path: '/careers/:id/apply',
+        builder: (_, state) => JobApplicationPage(
+          jobId: state.pathParameters['id']!,
+        ),
+      ),
+
+      // ========================================
+      // BUS TRACKING
+      // ========================================
+
+      GoRoute(
+        path: '/bus',
+        builder: (_, __) => const BusTrackingPage(),
+      ),
+
+      // ========================================
+      // REPORT CARD
+      // ========================================
+
+      GoRoute(
+        path: '/report-card',
+        builder: (_, __) => const ReportCardPage(),
+      ),
+
+      // ========================================
+      // DIGITAL ID
+      // ========================================
+
+      GoRoute(
+        path: '/digital-id',
+        builder: (_, __) => const DigitalIdPage(),
+      ),
+
+      // ========================================
+      // CAMPUS TWIN
+      // ========================================
+
+      GoRoute(
+        path: '/campus-twin',
+        builder: (_, __) => const CampusTwinPage(),
+      ),
+
+      // ========================================
+      // ADMIN DISCIPLINE
+      // ========================================
+
+      GoRoute(
+        path: '/admin/discipline',
+        builder: (_, __) => const AdminDisciplineReportsPage(),
+      ),
+
+      // ========================================
+      // FULLSCREEN CHARTS
+      // ========================================
+
+      GoRoute(
+        path: '/admin/charts',
+        builder: (_, state) => ChartsFullscreenPage(
+          initial: state.uri.queryParameters['chart'] ?? 'attendance',
+        ),
+      ),
+    ],
+  );
+});

@@ -1,0 +1,3787 @@
+
+
+========== src\modules\admin\exams.controller.ts ==========
+
+import {
+  Body, Controller, Get, Param, Post, Put, Patch, Query, UseGuards,
+} from '@nestjs/common';
+import { ExamsService } from './exams.service';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { JwtUser } from '../../common/interfaces/jwt-user.interface';
+
+@Controller('admin/exams')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('ADMIN', 'SUPER_ADMIN')
+export class ExamsController {
+  constructor(private exams: ExamsService) {}
+
+  @Get()
+  list(@CurrentUser() u: JwtUser) {
+    return this.exams.list(u);
+  }
+
+  @Post()
+  create(@CurrentUser() u: JwtUser, @Body() body: any) {
+    return this.exams.create(u, body);
+  }
+
+  @Get(':id')
+  detail(@CurrentUser() u: JwtUser, @Param('id') id: string) {
+    return this.exams.detail(u, id);
+  }
+
+  @Put(':id')
+  update(@CurrentUser() u: JwtUser, @Param('id') id: string, @Body() body: any) {
+    return this.exams.update(u, id, body);
+  }
+
+  
+
+  @Post(':id/marks')
+  enterMarks(@CurrentUser() u: JwtUser, @Param('id') id: string, @Body() body: any) {
+    return this.exams.enterMarks(u, id, body);
+  }
+
+
+@Post(':id/subjects/:subjectId/verify')
+verifySubject(
+  @CurrentUser() u: JwtUser,
+  @Param('id') id: string,
+  @Param('subjectId') subjectId: string,
+) {
+  return this.exams.verifySubject(u, id, subjectId);
+}
+
+
+  @Patch(':id/subjects/:subjectId/teacher')
+  assignSubjectTeacher(
+    @CurrentUser() u: JwtUser,
+    @Param('id') id: string,
+    @Param('subjectId') subjectId: string,
+    @Body() body: { teacherId: string | null },
+  ) {
+    return this.exams.assignSubjectTeacher(
+      u,
+      id,
+      subjectId,
+      body,
+    );
+  }
+
+
+@Post(':id/subjects/:subjectId/return')
+returnSubject(
+  @CurrentUser() u: JwtUser,
+  @Param('id') id: string,
+  @Param('subjectId') subjectId: string,
+  @Body() body: { reason?: string },
+) {
+  return this.exams.returnSubject(u, id, subjectId, body);
+}
+
+@Get(':id/review')
+adminExamReview(
+  @CurrentUser() u: JwtUser,
+  @Param('id') id: string,
+) {
+  return this.exams.adminExamReview(u, id);
+}
+
+  @Post(':id/subjects')
+configureSubjects(
+  @CurrentUser() u: JwtUser,
+  @Param('id') id: string,
+  @Body() body: any,
+) {
+  return this.exams.configureSubjects(u, id, body);
+}
+
+  @Post(':id/publish')
+  publish(@CurrentUser() u: JwtUser, @Param('id') id: string) {
+    return this.exams.publish(u, id);
+  }
+
+  @Post(':id/unpublish')
+  unpublish(@CurrentUser() u: JwtUser, @Param('id') id: string) {
+    return this.exams.unpublish(u, id);
+  }
+
+  @Get(':id/analytics')
+  analytics(@CurrentUser() u: JwtUser, @Param('id') id: string) {
+    return this.exams.analytics(u, id);
+  }
+
+  @Get(':id/report-card/:studentProfileId')
+  reportCard(
+    @CurrentUser() u: JwtUser,
+    @Param('id') id: string,
+    @Param('studentProfileId') studentProfileId: string,
+  ) {
+    return this.exams.reportCard(u, id, studentProfileId);
+  }
+}
+
+
+========== src\modules\admin\exams.service.ts ==========
+
+
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
+
+import { PrismaService } from '../../database/prisma.service';
+import { SchoolScopeService } from '../../common/guards/school-scope.service';
+import { JwtUser } from '../../common/interfaces/jwt-user.interface';
+
+@Injectable()
+export class ExamsService {
+  constructor(
+    private prisma: PrismaService,
+    private schoolScope: SchoolScopeService,
+  ) {}
+
+  // --------------------------------------------------
+  // LIST EXAMS
+  // --------------------------------------------------
+
+  async list(user: JwtUser) {
+    const { schoolId } = this.schoolScope.scope(user);
+
+    const items = await this.prisma.exam.findMany({
+      where: { schoolId },
+      orderBy: { startDate: 'desc' },
+      include: {
+        classRoom: {
+          select: {
+            name: true,
+            section: true,
+          },
+        },
+        examSubjects: {
+          select: {
+            id: true,
+            subjectName: true,
+            status: true,
+            teacherId: true,
+          },
+        },
+      },
+    });
+
+    return items.map((exam) => ({
+      id: exam.id,
+      name: exam.name,
+      category: exam.category,
+      classRoomId: exam.classRoomId,
+      classLabel: `${exam.classRoom.name}-${exam.classRoom.section}`,
+      startDate: exam.startDate.toISOString(),
+      endDate: exam.endDate.toISOString(),
+      maxMarks: exam.maxMarks,
+      passMarks: exam.passMarks,
+      published: exam.published,
+      workflowStatus: exam.workflowStatus,
+      totalSubjects: exam.examSubjects.length,
+      verifiedSubjects: exam.examSubjects.filter(
+        (subject) => subject.status === 'VERIFIED',
+      ).length,
+    }));
+  }
+
+  // --------------------------------------------------
+  // CREATE EXAM
+  // --------------------------------------------------
+
+  async create(user: JwtUser, body: any) {
+    const { schoolId } = this.schoolScope.scope(user);
+
+    if (!body.name || !body.classRoomId || !body.startDate || !body.endDate) {
+      throw new BadRequestException('Required exam details are missing');
+    }
+
+    const startDate = new Date(body.startDate);
+    const endDate = new Date(body.endDate);
+
+    if (
+      Number.isNaN(startDate.getTime()) ||
+      Number.isNaN(endDate.getTime()) ||
+      endDate < startDate
+    ) {
+      throw new BadRequestException('Invalid exam dates');
+    }
+
+    const classroom = await this.prisma.classRoom.findFirst({
+      where: {
+        id: body.classRoomId,
+        schoolId,
+      },
+    });
+
+    if (!classroom) {
+      throw new BadRequestException('Invalid classroom');
+    }
+
+    const created = await this.prisma.exam.create({
+      data: {
+        schoolId,
+        name: body.name.trim(),
+        category: body.category ?? 'MID_TERM',
+        classRoomId: body.classRoomId,
+        startDate,
+        endDate,
+        maxMarks: body.maxMarks ?? 100,
+        passMarks: body.passMarks ?? 33,
+        workflowStatus: 'DRAFT',
+      },
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: 'exam.created',
+        targetType: 'Exam',
+        targetId: created.id,
+        metadata: {
+          name: created.name,
+        },
+      },
+    });
+
+    return {
+      id: created.id,
+      message: 'Exam created successfully',
+    };
+  }
+
+
+  // --------------------------------------------------
+  // ASSIGN OR CHANGE TEACHER FOR ONE EXAM SUBJECT
+  // --------------------------------------------------
+
+  async assignSubjectTeacher(
+    user: JwtUser,
+    examId: string,
+    subjectId: string,
+    body: { teacherId: string | null },
+  ) {
+    const { schoolId } = this.schoolScope.scope(user);
+
+    const exam = await this.prisma.exam.findFirst({
+      where: {
+        id: examId,
+        schoolId,
+      },
+    });
+
+    if (!exam) {
+      throw new NotFoundException('Exam not found');
+    }
+
+    if (exam.published) {
+      throw new BadRequestException(
+        'Cannot change teacher after publishing the exam',
+      );
+    }
+
+    if (!body || !Object.prototype.hasOwnProperty.call(body, 'teacherId')) {
+      throw new BadRequestException('Teacher selection is required');
+    }
+
+    const subject = await this.prisma.examSubject.findFirst({
+      where: {
+        id: subjectId,
+        examId,
+      },
+    });
+
+    if (!subject) {
+      throw new NotFoundException('Exam subject not found');
+    }
+
+    const existingMarks = await this.prisma.examMark.count({
+      where: { examId },
+    });
+
+    if (existingMarks > 0) {
+      throw new BadRequestException(
+        'Cannot change teacher after marks have been entered',
+      );
+    }
+
+    if (body.teacherId !== null) {
+      const teacher = await this.prisma.user.findFirst({
+        where: {
+          id: body.teacherId,
+          schoolId,
+          role: 'TEACHER',
+          status: 'ACTIVE',
+        },
+      });
+
+      if (!teacher) {
+        throw new BadRequestException(
+          'Selected teacher is invalid or inactive',
+        );
+      }
+    }
+
+    const updatedSubject = await this.prisma.examSubject.update({
+      where: { id: subjectId },
+      data: {
+        teacherId: body.teacherId,
+      },
+      include: {
+        teacher: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+      },
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: 'exam.subject_teacher_assigned',
+        targetType: 'ExamSubject',
+        targetId: subjectId,
+        metadata: {
+          examId,
+          subjectName: subject.subjectName,
+          teacherId: body.teacherId,
+        },
+      },
+    });
+
+    return {
+      success: true,
+      message: body.teacherId
+        ? 'Teacher assigned successfully'
+        : 'Teacher assignment removed successfully',
+      subject: updatedSubject,
+    };
+  }
+
+
+  // --------------------------------------------------
+  // CONFIGURE EXAM SUBJECTS AND TEACHERS
+  // --------------------------------------------------
+
+  async configureSubjects(
+    user: JwtUser,
+    examId: string,
+    body: {
+      subjects: Array<{
+        subjectName: string;
+        maxMarks?: number;
+        passMarks?: number;
+        teacherId?: string;
+      }>;
+    },
+  ) {
+    const { schoolId } = this.schoolScope.scope(user);
+
+    const exam = await this.prisma.exam.findFirst({
+      where: {
+        id: examId,
+        schoolId,
+      },
+    });
+
+    if (!exam) {
+      throw new NotFoundException('Exam not found');
+    }
+
+    if (exam.published) {
+      throw new BadRequestException(
+        'Cannot change subjects after publishing the exam',
+      );
+    }
+
+    if (
+      !Array.isArray(body?.subjects) ||
+      body.subjects.length === 0
+    ) {
+      throw new BadRequestException('At least one subject is required');
+    }
+
+    const existingMarks = await this.prisma.examMark.count({
+      where: { examId },
+    });
+
+    if (existingMarks > 0) {
+      throw new BadRequestException(
+        'Cannot reconfigure subjects after marks have been entered',
+      );
+    }
+
+    const names = body.subjects.map((subject) =>
+      subject.subjectName?.trim(),
+    );
+
+    if (
+      names.some((name) => !name) ||
+      new Set(names).size !== names.length
+    ) {
+      throw new BadRequestException(
+        'Subject names must be valid and unique',
+      );
+    }
+
+    for (const subject of body.subjects) {
+      const maxMarks = subject.maxMarks ?? exam.maxMarks;
+      const passMarks = subject.passMarks ?? exam.passMarks;
+
+      if (
+        !Number.isInteger(maxMarks) ||
+        maxMarks <= 0 ||
+        !Number.isInteger(passMarks) ||
+        passMarks < 0 ||
+        passMarks > maxMarks
+      ) {
+        throw new BadRequestException(
+          `Invalid marks configuration for ${subject.subjectName}`,
+        );
+      }
+
+      if (subject.teacherId) {
+        const teacher = await this.prisma.user.findFirst({
+          where: {
+            id: subject.teacherId,
+            schoolId,
+            role: 'TEACHER',
+            status: 'ACTIVE',
+          },
+        });
+
+        if (!teacher) {
+          throw new BadRequestException(
+            `Invalid teacher for ${subject.subjectName}`,
+          );
+        }
+      }
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.examSubject.deleteMany({
+        where: { examId },
+      });
+
+      await tx.examSubject.createMany({
+        data: body.subjects.map((subject) => ({
+          examId,
+          subjectName: subject.subjectName.trim(),
+          maxMarks: subject.maxMarks ?? exam.maxMarks,
+          passMarks: subject.passMarks ?? exam.passMarks,
+          teacherId: subject.teacherId ?? null,
+          status: 'DRAFT',
+        })),
+      });
+
+      await tx.exam.update({
+        where: { id: examId },
+        data: {
+          workflowStatus: 'DRAFT',
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorId: user.id,
+          action: 'exam.subjects_configured',
+          targetType: 'Exam',
+          targetId: examId,
+          metadata: {
+            subjects: names,
+          },
+        },
+      });
+    });
+
+    return {
+      success: true,
+      message: 'Exam subjects configured successfully',
+      count: body.subjects.length,
+    };
+  }
+
+  // --------------------------------------------------
+  // UPDATE EXAM
+  // --------------------------------------------------
+
+  async update(user: JwtUser, id: string, body: any) {
+    const { schoolId } = this.schoolScope.scope(user);
+
+    const exam = await this.prisma.exam.findFirst({
+      where: {
+        id,
+        schoolId,
+      },
+    });
+
+    if (!exam) {
+      throw new NotFoundException('Exam not found');
+    }
+
+    if (exam.published) {
+      throw new BadRequestException(
+        'Cannot update a published exam',
+      );
+    }
+
+    if (body.classRoomId) {
+      const classroom = await this.prisma.classRoom.findFirst({
+        where: {
+          id: body.classRoomId,
+          schoolId,
+        },
+      });
+
+      if (!classroom) {
+        throw new BadRequestException('Invalid classroom');
+      }
+    }
+
+    const data: any = {};
+
+    if (body.name !== undefined) {
+      data.name = body.name;
+    }
+
+    if (body.category !== undefined) {
+      data.category = body.category;
+    }
+
+    if (body.classRoomId !== undefined) {
+      data.classRoomId = body.classRoomId;
+    }
+
+    if (body.startDate !== undefined) {
+      data.startDate = new Date(body.startDate);
+    }
+
+    if (body.endDate !== undefined) {
+      data.endDate = new Date(body.endDate);
+    }
+
+    if (body.maxMarks !== undefined) {
+      data.maxMarks = body.maxMarks;
+    }
+
+    if (body.passMarks !== undefined) {
+      data.passMarks = body.passMarks;
+    }
+
+    return this.prisma.exam.update({
+      where: { id },
+      data,
+    });
+  }
+
+  // --------------------------------------------------
+  // EXAM DETAILS
+  // --------------------------------------------------
+
+  async detail(user: JwtUser, id: string) {
+  const { schoolId } = this.schoolScope.scope(user);
+
+  const exam = await this.prisma.exam.findFirst({
+    where: { id, schoolId },
+    include: {
+      classRoom: true,
+      examSubjects: {
+        include: {
+          teacher: {
+            select: { id: true, name: true, email: true },
+          },
+          verifier: {
+            select: { id: true, name: true },
+          },
+        },
+        orderBy: { subjectName: 'asc' },
+      },
+    },
+  });
+
+  if (!exam) {
+    throw new NotFoundException('Exam not found');
+  }
+
+  const [students, marks] = await Promise.all([
+    this.prisma.studentProfile.findMany({
+      where: {
+        schoolId,
+        classRoomId: exam.classRoomId,
+        status: 'ACTIVE',
+      },
+      include: {
+        user: {
+          select: { id: true, name: true },
+        },
+      },
+      orderBy: {
+        user: { name: 'asc' },
+      },
+    }),
+
+    this.prisma.examMark.findMany({
+      where: { examId: id },
+      orderBy: [
+        { subject: 'asc' },
+        { student: { user: { name: 'asc' } } },
+      ],
+    }),
+  ]);
+
+  const subjects = exam.examSubjects.map((subject) => ({
+    id: subject.id,
+    subjectName: subject.subjectName,
+    maxMarks: subject.maxMarks,
+    passMarks: subject.passMarks,
+    teacherId: subject.teacherId,
+    teacher: subject.teacher,
+    status: subject.status,
+    submittedAt: subject.submittedAt,
+    verifiedBy: subject.verifiedBy,
+    verifier: subject.verifier,
+    verifiedAt: subject.verifiedAt,
+  }));
+
+  const studentsWithMarks = students.map((student) => {
+    const studentMarks: Record<string, number> = {};
+
+    for (const mark of marks) {
+      if (mark.studentId === student.id) {
+        studentMarks[mark.subject] = mark.marksObtained;
+      }
+    }
+
+    return {
+      studentProfileId: student.id,
+      name: student.user.name,
+      admissionNo: student.admissionNo,
+      rollNo: student.rollNo,
+      marks: studentMarks,
+    };
+  });
+
+  return {
+    id: exam.id,
+    name: exam.name,
+    category: exam.category,
+    classRoomId: exam.classRoomId,
+    classLabel: `${exam.classRoom.name}-${exam.classRoom.section}`,
+    academicYear: exam.academicYear,
+    startDate: exam.startDate.toISOString(),
+    endDate: exam.endDate.toISOString(),
+    maxMarks: exam.maxMarks,
+    passMarks: exam.passMarks,
+    published: exam.published,
+    workflowStatus: exam.workflowStatus,
+    subjects,
+    subjectNames: subjects.map((subject) => subject.subjectName),
+    students: studentsWithMarks,
+  };
+}
+
+
+
+  // --------------------------------------------------
+  // ADMIN CLASS EXAM REVIEW
+  // --------------------------------------------------
+
+  async adminExamReview(user: JwtUser, examId: string) {
+    const { schoolId } = this.schoolScope.scope(user);
+
+    const exam = await this.prisma.exam.findFirst({
+      where: {
+        id: examId,
+        schoolId,
+      },
+      include: {
+        classRoom: true,
+        examSubjects: {
+          include: {
+            teacher: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              },
+            },
+            verifier: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
+          },
+          orderBy: {
+            subjectName: 'asc',
+          },
+        },
+      },
+    });
+
+    if (!exam) {
+      throw new NotFoundException('Exam not found');
+    }
+
+    const [students, marks] = await Promise.all([
+      this.prisma.studentProfile.findMany({
+        where: {
+          schoolId,
+          classRoomId: exam.classRoomId,
+          status: 'ACTIVE',
+        },
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
+        },
+        orderBy: {
+          user: {
+            name: 'asc',
+          },
+        },
+      }),
+
+      this.prisma.examMark.findMany({
+        where: {
+          examId,
+        },
+      }),
+    ]);
+
+    const subjects = exam.examSubjects.map((subject) => ({
+      id: subject.id,
+      subjectName: subject.subjectName,
+      maxMarks: subject.maxMarks,
+      passMarks: subject.passMarks,
+      teacherId: subject.teacherId,
+      teacher: subject.teacher,
+      status: subject.status,
+      submittedAt: subject.submittedAt,
+      verifiedBy: subject.verifiedBy,
+      verifier: subject.verifier,
+      verifiedAt: subject.verifiedAt,
+
+      marks: marks
+        .filter((mark) => mark.subject === subject.subjectName)
+        .map((mark) => ({
+          studentProfileId: mark.studentId,
+          marksObtained: mark.marksObtained,
+          maxMarks: mark.maxMarks,
+          grade: mark.grade,
+          remarks: mark.remarks,
+        })),
+    }));
+
+    const studentsWithMarks = students.map((student) => ({
+      studentProfileId: student.id,
+      name: student.user.name,
+      rollNo: student.rollNo,
+      admissionNo: student.admissionNo,
+    }));
+
+    return {
+      exam: {
+        id: exam.id,
+        name: exam.name,
+        category: exam.category,
+        classRoomId: exam.classRoomId,
+        classLabel: `${exam.classRoom.name}-${exam.classRoom.section}`,
+        startDate: exam.startDate.toISOString(),
+        endDate: exam.endDate.toISOString(),
+        maxMarks: exam.maxMarks,
+        passMarks: exam.passMarks,
+        published: exam.published,
+        workflowStatus: exam.workflowStatus,
+      },
+      subjects,
+      students: studentsWithMarks,
+    };
+  }
+
+  
+
+  // --------------------------------------------------
+  // ADMIN MARKS ENTRY
+  // --------------------------------------------------
+
+  async enterMarks(
+    user: JwtUser,
+    examId: string,
+    body: { marks: any[] },
+  ) {
+    const { schoolId } = this.schoolScope.scope(user);
+
+    const exam = await this.prisma.exam.findFirst({
+      where: {
+        id: examId,
+        schoolId,
+      },
+      include: {
+        examSubjects: true,
+      },
+    });
+
+    if (!exam) {
+      throw new NotFoundException('Exam not found');
+    }
+
+    if (exam.published) {
+      throw new BadRequestException(
+        'Cannot modify marks after publication',
+      );
+    }
+
+    if (!Array.isArray(body?.marks) || body.marks.length === 0) {
+      throw new BadRequestException('Marks are required');
+    }
+
+    let count = 0;
+
+    await this.prisma.$transaction(async (tx) => {
+      for (const mark of body.marks) {
+        const configuredSubject = exam.examSubjects.find(
+          (subject) =>
+            subject.subjectName === mark.subject,
+        );
+
+        if (!configuredSubject) {
+          throw new BadRequestException(
+            `Subject ${mark.subject} is not configured for this exam`,
+          );
+        }
+
+        if (
+          !Number.isFinite(Number(mark.marksObtained)) ||
+          Number(mark.marksObtained) < 0 ||
+          Number(mark.marksObtained) > configuredSubject.maxMarks
+        ) {
+          throw new BadRequestException(
+            `Invalid marks for ${mark.subject}`,
+          );
+        }
+
+        const student = await tx.studentProfile.findFirst({
+          where: {
+            id: mark.studentProfileId,
+            schoolId,
+            classRoomId: exam.classRoomId,
+            status: 'ACTIVE',
+          },
+        });
+
+        if (!student) {
+          throw new BadRequestException(
+            'Invalid or inactive student for this exam',
+          );
+        }
+
+        await tx.examMark.upsert({
+          where: {
+            examId_studentId_subject: {
+              examId,
+              studentId: mark.studentProfileId,
+              subject: mark.subject,
+            },
+          },
+          create: {
+            examId,
+            studentId: mark.studentProfileId,
+            subject: mark.subject,
+            marksObtained: Number(mark.marksObtained),
+            maxMarks: configuredSubject.maxMarks,
+            grade: mark.grade ?? null,
+            remarks: mark.remarks ?? null,
+          },
+          update: {
+            marksObtained: Number(mark.marksObtained),
+            maxMarks: configuredSubject.maxMarks,
+            grade: mark.grade ?? null,
+            remarks: mark.remarks ?? null,
+          },
+        });
+
+        count++;
+      }
+
+      await tx.auditLog.create({
+        data: {
+          actorId: user.id,
+          action: 'exam.marks_entered',
+          targetType: 'Exam',
+          targetId: examId,
+          metadata: { count },
+        },
+      });
+    });
+
+    return {
+      success: true,
+      count,
+    };
+  }
+
+
+async verifySubject(user: JwtUser, examId: string, subjectId: string) {
+  const exam = await this.prisma.exam.findFirst({
+    where: {
+      id: examId,
+      schoolId: user.schoolId,
+    },
+    include: {
+      examSubjects: true,
+    },
+  });
+
+  if (!exam) {
+    throw new NotFoundException('Exam not found');
+  }
+
+  if (exam.published) {
+    throw new BadRequestException(
+      'Published exam cannot be modified',
+    );
+  }
+
+  const subject = exam.examSubjects.find(
+    (item) => item.id === subjectId,
+  );
+
+  if (!subject) {
+    throw new NotFoundException('Exam subject not found');
+  }
+
+  if (!subject.teacherId) {
+    throw new BadRequestException(
+      'Assign a teacher before verifying this subject',
+    );
+  }
+
+  if (subject.status !== 'SUBMITTED') {
+    throw new BadRequestException(
+      'This subject has not been submitted by the teacher',
+    );
+  }
+
+  const students = await this.prisma.studentProfile.findMany({
+  where: {
+    schoolId: user.schoolId,
+    classRoomId: exam.classRoomId,
+  },
+  select: {
+    id: true,
+  },
+});
+
+ 
+
+  if (students.length === 0) {
+    throw new BadRequestException(
+      'No active students found for this class',
+    );
+  }
+
+  const marks = await this.prisma.examMark.findMany({
+    where: {
+      examId: exam.id,
+      subject: subject.subjectName,
+      studentId: {
+        in: students.map((student) => student.id),
+      },
+    },
+    select: {
+      studentId: true,
+      marksObtained: true,
+      maxMarks: true,
+    },
+  });
+
+  if (marks.length !== students.length) {
+    throw new BadRequestException(
+      'Marks are missing for one or more students',
+    );
+  }
+
+  const marksByStudent = new Map(
+    marks.map((mark) => [mark.studentId, mark]),
+  );
+
+  for (const student of students) {
+    const mark = marksByStudent.get(student.id);
+
+    if (!mark) {
+      throw new BadRequestException(
+        'Marks are missing for one or more students',
+      );
+    }
+
+    if (
+      !Number.isFinite(Number(mark.marksObtained)) ||
+      Number(mark.marksObtained) < 0 ||
+      Number(mark.marksObtained) > subject.maxMarks
+    ) {
+      throw new BadRequestException(
+        `Invalid marks found for subject ${subject.subjectName}`,
+      );
+    }
+
+    if (Number(mark.maxMarks) !== subject.maxMarks) {
+      throw new BadRequestException(
+        `Maximum marks mismatch for subject ${subject.subjectName}`,
+      );
+    }
+  }
+
+  return this.prisma.examSubject.update({
+    where: {
+      id: subject.id,
+    },
+    data: {
+      status: 'VERIFIED',
+      verifiedBy: user.id,
+      verifiedAt: new Date(),
+    },
+  });
+}
+
+
+  
+  // --------------------------------------------------
+  // RETURN SUBJECT TO TEACHER
+  // --------------------------------------------------
+
+  async returnSubject(
+    user: JwtUser,
+    examId: string,
+    subjectId: string,
+    body: { reason?: string },
+  ) {
+    const { schoolId } = this.schoolScope.scope(user);
+
+    const subject = await this.prisma.examSubject.findFirst({
+      where: {
+        id: subjectId,
+        examId,
+        exam: {
+          schoolId,
+          published: false,
+        },
+      },
+    });
+
+    if (!subject) {
+      throw new NotFoundException('Exam subject not found');
+    }
+
+    const updated = await this.prisma.examSubject.update({
+      where: {
+        id: subjectId,
+      },
+      data: {
+        status: 'RETURNED',
+        submittedAt: null,
+        verifiedBy: null,
+        verifiedAt: null,
+      },
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: 'exam.subject_returned',
+        targetType: 'ExamSubject',
+        targetId: subjectId,
+        metadata: {
+          examId,
+          reason: body?.reason ?? null,
+        },
+      },
+    });
+
+    return {
+      success: true,
+      message: 'Subject returned to teacher',
+      subject: updated,
+    };
+  }
+
+  // --------------------------------------------------
+  // PUBLISH EXAM
+  // --------------------------------------------------
+
+  async publish(user: JwtUser, id: string) {
+    const { schoolId } = this.schoolScope.scope(user);
+
+    const exam = await this.prisma.exam.findFirst({
+      where: {
+        id,
+        schoolId,
+      },
+      include: {
+        examSubjects: true,
+      },
+    });
+
+    if (!exam) {
+      throw new NotFoundException('Exam not found');
+    }
+
+    if (exam.published) {
+      throw new BadRequestException('Exam is already published');
+    }
+
+    if (exam.examSubjects.length === 0) {
+      throw new BadRequestException(
+        'Configure exam subjects before publishing',
+      );
+    }
+
+    const unverifiedSubjects = exam.examSubjects.filter(
+      (subject) => subject.status !== 'VERIFIED',
+    );
+
+    if (unverifiedSubjects.length > 0) {
+      throw new BadRequestException(
+        `${unverifiedSubjects.length} subject(s) are not verified`,
+      );
+    }
+
+    const students = await this.prisma.studentProfile.findMany({
+      where: {
+        schoolId,
+        classRoomId: exam.classRoomId,
+        status: 'ACTIVE',
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (students.length === 0) {
+      throw new BadRequestException(
+        'No active students found for this class',
+      );
+    }
+
+    const expectedMarks = students.length * exam.examSubjects.length;
+
+    const actualMarks = await this.prisma.examMark.count({
+      where: {
+        examId: id,
+        studentId: {
+          in: students.map((student) => student.id),
+        },
+        subject: {
+          in: exam.examSubjects.map(
+            (subject) => subject.subjectName,
+          ),
+        },
+      },
+    });
+
+    if (actualMarks !== expectedMarks) {
+      throw new BadRequestException(
+        `Cannot publish. ${expectedMarks - actualMarks} mark record(s) are missing`,
+      );
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.exam.update({
+        where: { id },
+        data: {
+          published: true,
+          workflowStatus: 'PUBLISHED',
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorId: user.id,
+          action: 'exam.published',
+          targetType: 'Exam',
+          targetId: id,
+          metadata: {
+            totalStudents: students.length,
+            totalSubjects: exam.examSubjects.length,
+          },
+        },
+      });
+    });
+
+    return {
+      success: true,
+      message: 'Exam published successfully',
+    };
+  }
+
+  // --------------------------------------------------
+  // UNPUBLISH EXAM
+  // --------------------------------------------------
+
+  async unpublish(user: JwtUser, id: string) {
+    const { schoolId } = this.schoolScope.scope(user);
+
+    const exam = await this.prisma.exam.findFirst({
+      where: {
+        id,
+        schoolId,
+      },
+    });
+
+    if (!exam) {
+      throw new NotFoundException('Exam not found');
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.exam.update({
+        where: { id },
+        data: {
+          published: false,
+          workflowStatus: 'DRAFT',
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorId: user.id,
+          action: 'exam.unpublished',
+          targetType: 'Exam',
+          targetId: id,
+        },
+      });
+    });
+
+    return {
+      success: true,
+      message: 'Exam unpublished successfully',
+    };
+  }
+
+  // --------------------------------------------------
+  // ANALYTICS
+  // --------------------------------------------------
+
+  async analytics(user: JwtUser, id: string) {
+    const { schoolId } = this.schoolScope.scope(user);
+
+    const exam = await this.prisma.exam.findFirst({
+      where: {
+        id,
+        schoolId,
+      },
+      include: {
+        classRoom: true,
+      },
+    });
+
+    if (!exam) {
+      throw new NotFoundException('Exam not found');
+    }
+
+    const marks = await this.prisma.examMark.findMany({
+      where: {
+        examId: id,
+      },
+    });
+
+    if (marks.length === 0) {
+      return {
+        exam: {
+          id: exam.id,
+          name: exam.name,
+          classLabel: `${exam.classRoom.name}-${exam.classRoom.section}`,
+        },
+        totalStudents: 0,
+        averagePercent: 0,
+        passPercent: 0,
+        gradeDistribution: {},
+        subjectAverages: [],
+      };
+    }
+
+    const totalMarks = marks.reduce(
+      (sum, mark) => sum + mark.marksObtained,
+      0,
+    );
+
+    const totalMax = marks.reduce(
+      (sum, mark) => sum + mark.maxMarks,
+      0,
+    );
+
+    const averagePercent =
+      totalMax > 0
+        ? Math.round((totalMarks / totalMax) * 100)
+        : 0;
+
+    const byStudent = new Map<
+      string,
+      { total: number; max: number }
+    >();
+
+    for (const mark of marks) {
+      const current = byStudent.get(mark.studentId) ?? {
+        total: 0,
+        max: 0,
+      };
+
+      current.total += mark.marksObtained;
+      current.max += mark.maxMarks;
+
+      byStudent.set(mark.studentId, current);
+    }
+
+    let passed = 0;
+
+    const gradeDist: Record<string, number> = {
+      A: 0,
+      B: 0,
+      C: 0,
+      D: 0,
+      F: 0,
+    };
+
+    for (const value of byStudent.values()) {
+      const percent =
+        value.max > 0
+          ? (value.total / value.max) * 100
+          : 0;
+
+      if (percent >= exam.passMarks) passed++;
+
+      if (percent >= 90) gradeDist.A++;
+      else if (percent >= 75) gradeDist.B++;
+      else if (percent >= 60) gradeDist.C++;
+      else if (percent >= exam.passMarks) gradeDist.D++;
+      else gradeDist.F++;
+    }
+
+    const passPercent =
+      byStudent.size > 0
+        ? Math.round((passed / byStudent.size) * 100)
+        : 0;
+
+    const bySubject = new Map<
+      string,
+      { total: number; max: number; count: number }
+    >();
+
+    for (const mark of marks) {
+      const current = bySubject.get(mark.subject) ?? {
+        total: 0,
+        max: 0,
+        count: 0,
+      };
+
+      current.total += mark.marksObtained;
+      current.max += mark.maxMarks;
+      current.count++;
+
+      bySubject.set(mark.subject, current);
+    }
+
+    const subjectAverages = Array.from(
+      bySubject.entries(),
+    )
+      .map(([subject, value]) => ({
+        subject,
+        averagePercent:
+          value.max > 0
+            ? Math.round((value.total / value.max) * 100)
+            : 0,
+      }))
+      .sort(
+        (a, b) => b.averagePercent - a.averagePercent,
+      );
+
+    return {
+      exam: {
+        id: exam.id,
+        name: exam.name,
+        classLabel: `${exam.classRoom.name}-${exam.classRoom.section}`,
+      },
+      totalStudents: byStudent.size,
+      averagePercent,
+      passPercent,
+      gradeDistribution: gradeDist,
+      subjectAverages,
+    };
+  }
+
+  // --------------------------------------------------
+  // INDIVIDUAL REPORT CARD
+  // --------------------------------------------------
+
+  async reportCard(
+    user: JwtUser,
+    examId: string,
+    studentProfileId: string,
+  ) {
+    const { schoolId } = this.schoolScope.scope(user);
+
+    const exam = await this.prisma.exam.findFirst({
+      where: {
+        id: examId,
+        schoolId,
+        published: true,
+      },
+      include: {
+        classRoom: true,
+      },
+    });
+
+    if (!exam) {
+      throw new NotFoundException(
+        'Published exam not found',
+      );
+    }
+
+    const student = await this.prisma.studentProfile.findFirst({
+      where: {
+        id: studentProfileId,
+        schoolId,
+        classRoomId: exam.classRoomId,
+      },
+      include: {
+        user: true,
+        classRoom: true,
+      },
+    });
+
+    if (!student) {
+      throw new NotFoundException('Student not found');
+    }
+
+    const marks = await this.prisma.examMark.findMany({
+      where: {
+        examId,
+        studentId: studentProfileId,
+      },
+      orderBy: {
+        subject: 'asc',
+      },
+    });
+
+    const totalObtained = marks.reduce(
+      (sum, mark) => sum + mark.marksObtained,
+      0,
+    );
+
+    const totalMax = marks.reduce(
+      (sum, mark) => sum + mark.maxMarks,
+      0,
+    );
+
+    const percent =
+      totalMax > 0
+        ? Math.round((totalObtained / totalMax) * 100)
+        : 0;
+
+    const grade =
+      percent >= 90
+        ? 'A+'
+        : percent >= 80
+          ? 'A'
+          : percent >= 70
+            ? 'B+'
+            : percent >= 60
+              ? 'B'
+              : percent >= exam.passMarks
+                ? 'C'
+                : 'F';
+
+    return {
+      exam: {
+        id: exam.id,
+        name: exam.name,
+        category: exam.category,
+        classLabel: `${exam.classRoom.name}-${exam.classRoom.section}`,
+        startDate: exam.startDate.toISOString(),
+        endDate: exam.endDate.toISOString(),
+        passMarks: exam.passMarks,
+      },
+      student: {
+        id: student.id,
+        name: student.user.name,
+        rollNo: student.rollNo,
+        admissionNo: student.admissionNo,
+        classLabel: student.classRoom
+          ? `${student.classRoom.name}-${student.classRoom.section}`
+          : '',
+      },
+      subjects: marks.map((mark) => ({
+        subject: mark.subject,
+        marksObtained: mark.marksObtained,
+        maxMarks: mark.maxMarks,
+        grade: mark.grade,
+        percent:
+          mark.maxMarks > 0
+            ? Math.round(
+                (mark.marksObtained / mark.maxMarks) * 100,
+              )
+            : 0,
+      })),
+      totalObtained,
+      totalMax,
+      percent,
+      grade,
+      result:
+        percent >= exam.passMarks ? 'PASS' : 'FAIL',
+    };
+  }
+}
+
+
+========== src\modules\teacher\teacher.controller.ts ==========
+
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+
+import { TeacherService } from './teacher.service';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { JwtUser } from '../../common/interfaces/jwt-user.interface';
+
+@Controller('teacher')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('TEACHER')
+export class TeacherController {
+  constructor(private readonly teacherService: TeacherService) {}
+
+  @Get('dashboard')
+  dashboard(@CurrentUser() user: JwtUser) {
+    return this.teacherService.dashboard(user);
+  }
+
+
+@Post('exams/:examId/subjects/:subjectId/submit')
+submitExamSubject(
+  @CurrentUser() user: JwtUser,
+  @Param('examId') examId: string,
+  @Param('subjectId') subjectId: string,
+) {
+  return this.teacherService.submitExamSubject(
+    user,
+    examId,
+    subjectId,
+  );
+}
+
+
+  @Get('profile')
+  profile(@CurrentUser() user: JwtUser) {
+    return this.teacherService.profile(user);
+  }
+
+  @Get('classes')
+  classes(@CurrentUser() user: JwtUser) {
+    return this.teacherService.classes(user);
+  }
+
+  @Get('subjects')
+  subjects(@CurrentUser() user: JwtUser) {
+    return this.teacherService.subjects(user);
+  }
+
+  @Get('timetable')
+  timetable(
+    @CurrentUser() user: JwtUser,
+    @Query('dayOfWeek') dayOfWeek?: string,
+  ) {
+    return this.teacherService.timetable(user, dayOfWeek);
+  }
+
+  @Get('homework')
+  homework(@CurrentUser() user: JwtUser) {
+    return this.teacherService.homework(user);
+  }
+
+  @Post('homework')
+  createHomework(
+    @CurrentUser() user: JwtUser,
+    @Body() body: any,
+  ) {
+    return this.teacherService.createHomework(user, body);
+  }
+
+  @Patch('homework/:id')
+  updateHomework(
+    @CurrentUser() user: JwtUser,
+    @Param('id') id: string,
+    @Body() body: any,
+  ) {
+    return this.teacherService.updateHomework(user, id, body);
+  }
+
+  @Delete('homework/:id')
+  deleteHomework(
+    @CurrentUser() user: JwtUser,
+    @Param('id') id: string,
+  ) {
+    return this.teacherService.deleteHomework(user, id);
+  }
+
+  @Get('homework/:id/submissions')
+  submissions(
+    @CurrentUser() user: JwtUser,
+    @Param('id') id: string,
+  ) {
+    return this.teacherService.submissions(user, id);
+  }
+
+  @Patch('submissions/:id/review')
+  reviewSubmission(
+    @CurrentUser() user: JwtUser,
+    @Param('id') id: string,
+    @Body() body: any,
+  ) {
+    return this.teacherService.reviewSubmission(user, id, body);
+  }
+
+  @Get('attendance')
+  attendance(
+    @CurrentUser() user: JwtUser,
+    @Query('classRoomId') classRoomId: string,
+    @Query('date') date: string,
+  ) {
+    return this.teacherService.getAttendance(user, classRoomId, date);
+  }
+
+  @Post('attendance')
+  markAttendance(
+    @CurrentUser() user: JwtUser,
+    @Body() body: any,
+  ) {
+    return this.teacherService.markAttendance(user, body);
+  }
+
+  @Get('attendance/history')
+  attendanceHistory(
+    @CurrentUser() user: JwtUser,
+    @Query('classRoomId') classRoomId: string,
+    @Query('month') month: string,
+  ) {
+    return this.teacherService.attendanceHistory(
+      user,
+      classRoomId,
+      month,
+    );
+  }
+
+  @Get('classes/:classRoomId/students')
+classStudents(
+  @CurrentUser() user: JwtUser,
+  @Param('classRoomId') classRoomId: string,
+) {
+  return this.teacherService.classStudents(user, classRoomId);
+}
+
+
+  @Get('exams/:examId/review')
+  classTeacherExamReview(
+    @CurrentUser() user: JwtUser,
+    @Param('examId') examId: string,
+  ) {
+    return this.teacherService.classTeacherExamReview(
+      user,
+      examId,
+    );
+  }
+
+  @Post('exams/:examId/subjects/:subjectId/verify')
+  classTeacherVerifySubject(
+    @CurrentUser() user: JwtUser,
+    @Param('examId') examId: string,
+    @Param('subjectId') subjectId: string,
+  ) {
+    return this.teacherService.classTeacherVerifySubject(
+      user,
+      examId,
+      subjectId,
+    );
+  }
+
+  @Post('exams/:examId/subjects/:subjectId/return')
+  classTeacherReturnSubject(
+    @CurrentUser() user: JwtUser,
+    @Param('examId') examId: string,
+    @Param('subjectId') subjectId: string,
+    @Body() body: { reason?: string },
+  ) {
+    return this.teacherService.classTeacherReturnSubject(
+      user,
+      examId,
+      subjectId,
+      body,
+    );
+  }
+
+
+
+  @Get('exams/:examId')
+  examDetail(
+    @CurrentUser() user: JwtUser,
+    @Param('examId') examId: string,
+  ) {
+    return this.teacherService.examDetail(user, examId);
+  }
+
+  @Post('exams/:examId/marks')
+  enterExamMarks(
+    @CurrentUser() user: JwtUser,
+    @Param('examId') examId: string,
+    @Body() body: any,
+  ) {
+    return this.teacherService.enterExamMarks(user, examId, body);
+  }
+
+
+
+  @Get('exams')
+  exams(@CurrentUser() user: JwtUser) {
+    return this.teacherService.exams(user);
+  }
+}
+
+
+========== src\modules\teacher\teacher.service.ts ==========
+
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+
+import { PrismaService } from '../../database/prisma.service';
+import { SchoolScopeService } from '../../common/guards/school-scope.service';
+import { JwtUser } from '../../common/interfaces/jwt-user.interface';
+import { AttendanceStatus } from '@prisma/client';
+
+@Injectable()
+export class TeacherService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly schoolScope: SchoolScopeService,
+  ) {}
+
+  private async getTeacher(user: JwtUser) {
+    if (user.role !== 'TEACHER') {
+      throw new ForbiddenException('Teacher access only');
+    }
+
+    const { schoolId } = this.schoolScope.scope(user);
+
+    const teacher = await this.prisma.teacherProfile.findFirst({
+      where: {
+        userId: user.id,
+        schoolId,
+        status: 'ACTIVE',
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+      },
+    });
+
+    if (!teacher) {
+      throw new NotFoundException('Active teacher profile not found');
+    }
+
+    return teacher;
+  }
+
+  private async getAssignedClass(
+    user: JwtUser,
+    classRoomId: string,
+  ) {
+    const teacher = await this.getTeacher(user);
+
+    if (!teacher.classRoomIds.includes(classRoomId)) {
+      throw new ForbiddenException(
+        'You are not assigned to this class',
+      );
+    }
+
+    const classroom = await this.prisma.classRoom.findFirst({
+      where: {
+        id: classRoomId,
+        schoolId: teacher.schoolId,
+      },
+    });
+
+    if (!classroom) {
+      throw new NotFoundException('Classroom not found');
+    }
+
+    return { teacher, classroom };
+  }
+
+  async profile(user: JwtUser) {
+    const teacher = await this.getTeacher(user);
+
+    return {
+      id: teacher.id,
+      userId: teacher.userId,
+      name: teacher.user.name,
+      email: teacher.user.email,
+      employeeNo: teacher.employeeNo,
+      qualification: teacher.qualification,
+      specialization: teacher.specialization,
+      joiningDate: teacher.joiningDate,
+      subjects: teacher.subjects,
+      classRoomIds: teacher.classRoomIds,
+      status: teacher.status,
+    };
+  }
+
+  async classes(user: JwtUser) {
+    const teacher = await this.getTeacher(user);
+
+    const classes = await this.prisma.classRoom.findMany({
+      where: {
+        id: { in: teacher.classRoomIds },
+        schoolId: teacher.schoolId,
+      },
+      include: {
+        students: {
+          where: { status: 'ACTIVE' },
+          select: { id: true },
+        },
+      },
+      orderBy: [{ name: 'asc' }, { section: 'asc' }],
+    });
+
+    return classes.map((item) => ({
+      id: item.id,
+      name: item.name,
+      section: item.section,
+      academicYear: item.academicYear,
+      studentCount: item.students.length,
+    }));
+  }
+
+
+async subjects(user: JwtUser) {
+  const teacher = await this.getTeacher(user);
+
+  const timetableEntries = await this.prisma.timetable.findMany({
+    where: {
+      schoolId: teacher.schoolId,
+      teacherId: user.id,
+      classRoomId: { in: teacher.classRoomIds },
+    },
+    select: {
+      subject: true,
+      classRoom: {
+        select: {
+          id: true,
+          name: true,
+          section: true,
+          academicYear: true,
+        },
+      },
+    },
+  });
+
+  const subjectMap = new Map<
+    string,
+    {
+      name: string;
+      classes: {
+        id: string;
+        name: string;
+        section: string;
+        academicYear: string;
+      }[];
+    }
+  >();
+
+  // Include subjects assigned in the teacher profile.
+  for (const subject of teacher.subjects) {
+    subjectMap.set(subject, {
+      name: subject,
+      classes: [],
+    });
+  }
+
+  // Add class assignments from the timetable.
+  for (const entry of timetableEntries) {
+    const subject = entry.subject;
+
+    if (!subjectMap.has(subject)) {
+      subjectMap.set(subject, {
+        name: subject,
+        classes: [],
+      });
+    }
+
+    const assignment = subjectMap.get(subject)!;
+
+    if (!assignment.classes.some(
+      (classRoom) => classRoom.id === entry.classRoom.id,
+    )) {
+      assignment.classes.push({
+        id: entry.classRoom.id,
+        name: entry.classRoom.name,
+        section: entry.classRoom.section,
+        academicYear: entry.classRoom.academicYear,
+      });
+    }
+  }
+
+  return {
+    // Keep this as strings for existing homework dropdowns.
+    subjects: Array.from(subjectMap.keys()),
+
+    // Detailed information for the My Subjects screen.
+    subjectAssignments: Array.from(subjectMap.values()),
+    totalSubjects: subjectMap.size,
+  };
+}
+
+
+ 
+  async timetable(user: JwtUser, dayOfWeek?: string) {
+    const teacher = await this.getTeacher(user);
+
+    const day = dayOfWeek !== undefined
+      ? Number(dayOfWeek)
+      : undefined;
+
+    if (
+      day !== undefined &&
+      (!Number.isInteger(day) || day < 1 || day > 7)
+    ) {
+      throw new BadRequestException('dayOfWeek must be between 1 and 7');
+    }
+
+    return this.prisma.timetable.findMany({
+      where: {
+        schoolId: teacher.schoolId,
+        teacherId: user.id,
+        classRoomId: { in: teacher.classRoomIds },
+        ...(day !== undefined && { dayOfWeek: day }),
+      },
+      include: {
+        classRoom: {
+          select: {
+            id: true,
+            name: true,
+            section: true,
+          },
+        },
+      },
+      orderBy: [
+        { dayOfWeek: 'asc' },
+        { period: 'asc' },
+      ],
+    });
+  }
+
+  async dashboard(user: JwtUser) {
+    const teacher = await this.getTeacher(user);
+
+    const [
+      classes,
+      timetablePeriods,
+      assignments,
+      pendingReviews,
+      exams,
+    ] = await Promise.all([
+      this.prisma.classRoom.count({
+        where: {
+          id: { in: teacher.classRoomIds },
+          schoolId: teacher.schoolId,
+        },
+      }),
+
+      this.prisma.timetable.count({
+        where: {
+          schoolId: teacher.schoolId,
+          teacherId: user.id,
+        },
+      }),
+
+      this.prisma.homeworkAssignment.count({
+        where: {
+          schoolId: teacher.schoolId,
+          teacherId: user.id,
+        },
+      }),
+
+      this.prisma.homeworkSubmission.count({
+        where: {
+          assignment: {
+            schoolId: teacher.schoolId,
+            teacherId: user.id,
+          },
+          status: 'SUBMITTED',
+        },
+      }),
+
+      this.prisma.exam.count({
+        where: {
+          schoolId: teacher.schoolId,
+          classRoomId: { in: teacher.classRoomIds },
+        },
+      }),
+    ]);
+
+    return {
+      teacher: {
+        name: teacher.user.name,
+        employeeNo: teacher.employeeNo,
+      },
+      summary: {
+        totalClasses: classes,
+        totalSubjects: teacher.subjects.length,
+        timetablePeriods,
+        totalHomework: assignments,
+        pendingReviews,
+        totalExams: exams,
+      },
+    };
+  }
+
+  async homework(user: JwtUser) {
+    const teacher = await this.getTeacher(user);
+
+    return this.prisma.homeworkAssignment.findMany({
+      where: {
+        schoolId: teacher.schoolId,
+        teacherId: user.id,
+        classRoomId: { in: teacher.classRoomIds },
+      },
+      include: {
+        classRoom: {
+          select: {
+            name: true,
+            section: true,
+          },
+        },
+        _count: {
+          select: { submissions: true },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async createHomework(user: JwtUser, body: any) {
+    const { teacher, classroom } = await this.getAssignedClass(
+      user,
+      body.classRoomId,
+    );
+
+    if (
+      !body.title?.trim() ||
+      !body.subject?.trim() ||
+      !body.description?.trim() ||
+      !body.dueDate
+    ) {
+      throw new BadRequestException(
+        'Title, subject, description and dueDate are required',
+      );
+    }
+
+    if (
+      teacher.subjects.length > 0 &&
+      !teacher.subjects.includes(body.subject)
+    ) {
+      throw new ForbiddenException(
+        'You are not assigned to this subject',
+      );
+    }
+
+    const dueDate = new Date(body.dueDate);
+
+    if (Number.isNaN(dueDate.getTime())) {
+      throw new BadRequestException('Invalid dueDate');
+    }
+
+    return this.prisma.homeworkAssignment.create({
+      data: {
+        schoolId: teacher.schoolId,
+        teacherId: user.id,
+        classRoomId: classroom.id,
+        title: body.title.trim(),
+        subject: body.subject.trim(),
+        description: body.description.trim(),
+        dueDate,
+        attachmentUrl: body.attachmentUrl ?? null,
+        attachmentName: body.attachmentName ?? null,
+      },
+    });
+  }
+
+  async updateHomework(
+    user: JwtUser,
+    id: string,
+    body: any,
+  ) {
+    const teacher = await this.getTeacher(user);
+
+    const assignment =
+      await this.prisma.homeworkAssignment.findFirst({
+        where: {
+          id,
+          schoolId: teacher.schoolId,
+          teacherId: user.id,
+          classRoomId: { in: teacher.classRoomIds },
+        },
+      });
+
+    if (!assignment) {
+      throw new NotFoundException('Homework assignment not found');
+    }
+
+    if (
+      body.subject &&
+      teacher.subjects.length > 0 &&
+      !teacher.subjects.includes(body.subject)
+    ) {
+      throw new ForbiddenException(
+        'You are not assigned to this subject',
+      );
+    }
+
+    const dueDate = body.dueDate
+      ? new Date(body.dueDate)
+      : undefined;
+
+    if (dueDate && Number.isNaN(dueDate.getTime())) {
+      throw new BadRequestException('Invalid dueDate');
+    }
+
+    return this.prisma.homeworkAssignment.update({
+      where: { id },
+      data: {
+        ...(body.title !== undefined && { title: body.title }),
+        ...(body.subject !== undefined && { subject: body.subject }),
+        ...(body.description !== undefined && {
+          description: body.description,
+        }),
+        ...(dueDate && { dueDate }),
+        ...(body.attachmentUrl !== undefined && {
+          attachmentUrl: body.attachmentUrl,
+        }),
+        ...(body.attachmentName !== undefined && {
+          attachmentName: body.attachmentName,
+        }),
+      },
+    });
+  }
+
+  async deleteHomework(user: JwtUser, id: string) {
+    const teacher = await this.getTeacher(user);
+
+    const assignment =
+      await this.prisma.homeworkAssignment.findFirst({
+        where: {
+          id,
+          schoolId: teacher.schoolId,
+          teacherId: user.id,
+          classRoomId: { in: teacher.classRoomIds },
+        },
+      });
+
+    if (!assignment) {
+      throw new NotFoundException('Homework assignment not found');
+    }
+
+    return this.prisma.homeworkAssignment.delete({
+      where: { id },
+    });
+  }
+
+  async submissions(user: JwtUser, assignmentId: string) {
+    const teacher = await this.getTeacher(user);
+
+    const assignment =
+      await this.prisma.homeworkAssignment.findFirst({
+        where: {
+          id: assignmentId,
+          schoolId: teacher.schoolId,
+          teacherId: user.id,
+          classRoomId: { in: teacher.classRoomIds },
+        },
+      });
+
+    if (!assignment) {
+      throw new NotFoundException('Homework assignment not found');
+    }
+
+    return this.prisma.homeworkSubmission.findMany({
+  where: { assignmentId },
+  include: {
+    student: {
+      select: {
+        id: true,
+        name: true,
+        email: true,
+      },
+    },
+    attachments: true,
+  },
+  orderBy: {
+    submittedAt: 'desc',
+  },
+});
+
+  }
+
+
+async submitExamSubject(
+  user: JwtUser,
+  examId: string,
+  subjectId: string,
+) {
+  const teacher = await this.prisma.user.findFirst({
+    where: {
+      id: user.id,
+      role: 'TEACHER',
+      status: 'ACTIVE',
+    },
+    select: {
+      id: true,
+      schoolId: true,
+    },
+  });
+
+  if (!teacher) {
+    throw new NotFoundException('Teacher not found');
+  }
+
+  const subject = await this.prisma.examSubject.findFirst({
+    where: {
+      id: subjectId,
+      examId,
+      teacherId: user.id,
+      exam: {
+        schoolId: teacher.schoolId,
+        published: false,
+      },
+    },
+    include: {
+      exam: true,
+    },
+  });
+
+  if (!subject) {
+    throw new NotFoundException(
+      'Assigned exam subject not found',
+    );
+  }
+
+  if (
+    subject.status === 'SUBMITTED' ||
+    subject.status === 'VERIFIED'
+  ) {
+    throw new BadRequestException(
+      'This subject has already been submitted',
+    );
+  }
+
+  const students = await this.prisma.studentProfile.findMany({
+    where: {
+      schoolId: teacher.schoolId,
+      classRoomId: subject.exam.classRoomId,
+      status: 'ACTIVE',
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  if (students.length === 0) {
+    throw new BadRequestException(
+      'No active students found in this class',
+    );
+  }
+
+  const studentIds = students.map((student) => student.id);
+
+  const marks = await this.prisma.examMark.findMany({
+    where: {
+      examId,
+      subject: subject.subjectName,
+      studentId: {
+        in: studentIds,
+      },
+    },
+    select: {
+      studentId: true,
+      marksObtained: true,
+      maxMarks: true,
+    },
+  });
+
+  if (marks.length !== students.length) {
+    throw new BadRequestException(
+      `Marks are missing for ${students.length - marks.length} student(s)`,
+    );
+  }
+
+  const invalidMarks = marks.some(
+    (mark) =>
+      mark.marksObtained < 0 ||
+      mark.marksObtained > subject.maxMarks ||
+      mark.maxMarks !== subject.maxMarks,
+  );
+
+  if (invalidMarks) {
+    throw new BadRequestException(
+      'Some marks are outside the configured limits',
+    );
+  }
+
+  await this.prisma.$transaction(async (tx) => {
+    await tx.examSubject.update({
+      where: {
+        id: subjectId,
+      },
+      data: {
+        status: 'SUBMITTED',
+        submittedAt: new Date(),
+        verifiedBy: null,
+        verifiedAt: null,
+      },
+    });
+
+    await tx.exam.update({
+      where: {
+        id: examId,
+      },
+      data: {
+        workflowStatus: 'IN_PROGRESS',
+      },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: 'teacher.exam_subject_submitted',
+        targetType: 'ExamSubject',
+        targetId: subjectId,
+        metadata: {
+          examId,
+          subjectName: subject.subjectName,
+          marksCount: marks.length,
+        },
+      },
+    });
+  });
+
+  return {
+    success: true,
+    message: 'Subject marks submitted for class teacher verification',
+    subjectId,
+    subjectName: subject.subjectName,
+    submittedCount: marks.length,
+  };
+}
+
+
+  async getAttendance(
+    user: JwtUser,
+    classRoomId: string,
+    dateStr: string,
+  ) {
+    const { teacher, classroom } = await this.getAssignedClass(
+      user,
+      classRoomId,
+    );
+
+    if (!dateStr) {
+      throw new BadRequestException('date is required (YYYY-MM-DD)');
+    }
+
+    const date = new Date(`${dateStr}T00:00:00.000Z`);
+
+    if (Number.isNaN(date.getTime())) {
+      throw new BadRequestException('Invalid date');
+    }
+
+    const nextDate = new Date(date);
+    nextDate.setUTCDate(nextDate.getUTCDate() + 1);
+
+    const students = await this.prisma.studentProfile.findMany({
+      where: {
+        schoolId: teacher.schoolId,
+        classRoomId: classroom.id,
+        status: 'ACTIVE',
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+      },
+      orderBy: { rollNo: 'asc' },
+    });
+
+    const attendance = await this.prisma.attendance.findMany({
+      where: {
+        schoolId: teacher.schoolId,
+        studentId: { in: students.map((s) => s.userId) },
+        date: { gte: date, lt: nextDate },
+      },
+    });
+
+    const attendanceMap = new Map(
+      attendance.map((item) => [item.studentId, item]),
+    );
+
+    return {
+      classRoom: {
+        id: classroom.id,
+        name: classroom.name,
+        section: classroom.section,
+      },
+      date: dateStr,
+      totalStudents: students.length,
+      students: students.map((student) => {
+        const record = attendanceMap.get(student.userId);
+
+        return {
+          studentId: student.userId,
+          studentProfileId: student.id,
+          name: student.user.name,
+          email: student.user.email,
+          rollNo: student.rollNo,
+          status: record?.status ?? null,
+          attendanceId: record?.id ?? null,
+        };
+      }),
+    };
+  }
+
+  async markAttendance(user: JwtUser, body: any) {
+    const { teacher, classroom } = await this.getAssignedClass(
+      user,
+      body.classRoomId,
+    );
+
+    if (!body.date || !Array.isArray(body.records)) {
+      throw new BadRequestException(
+        'date and records array are required',
+      );
+    }
+
+    if (body.records.length === 0) {
+      throw new BadRequestException('At least one attendance record is required');
+    }
+
+    const date = new Date(`${body.date}T00:00:00.000Z`);
+
+    if (Number.isNaN(date.getTime())) {
+      throw new BadRequestException('Invalid date');
+    }
+
+    const nextDate = new Date(date);
+    nextDate.setUTCDate(nextDate.getUTCDate() + 1);
+
+    const validStatuses = Object.values(AttendanceStatus);
+
+    for (const record of body.records) {
+      if (
+        !record.studentId ||
+        !validStatuses.includes(record.status)
+      ) {
+        throw new BadRequestException(
+          'Each record needs a valid studentId and attendance status',
+        );
+      }
+    }
+
+    const studentIds: string[] = [
+        ...new Set<string>(
+        body.records.map((record: { studentId: string }) => record.studentId),
+        ),
+    ];
+
+    
+
+    const students = await this.prisma.studentProfile.findMany({
+      where: {
+        schoolId: teacher.schoolId,
+        classRoomId: classroom.id,
+        status: 'ACTIVE',
+        userId: { in: studentIds },
+      },
+      select: { userId: true },
+    });
+
+    if (students.length !== studentIds.length) {
+      throw new ForbiddenException(
+        'One or more students do not belong to your assigned class',
+      );
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const results: Awaited<
+        ReturnType<typeof tx.attendance.create>
+      >[] = [];
+
+      for (const record of body.records) {
+        const existing = await tx.attendance.findFirst({
+          where: {
+            schoolId: teacher.schoolId,
+            studentId: record.studentId,
+            date: { gte: date, lt: nextDate },
+          },
+        });
+
+        if (existing) {
+          const updated = await tx.attendance.update({
+            where: { id: existing.id },
+            data: { status: record.status },
+          });
+          results.push(updated);
+        } else {
+          const created = await tx.attendance.create({
+            data: {
+              schoolId: teacher.schoolId,
+              studentId: record.studentId,
+              date,
+              status: record.status,
+            },
+          });
+          results.push(created);
+        }
+      }
+
+      return {
+        message: 'Attendance saved successfully',
+        classRoomId: classroom.id,
+        date: body.date,
+        updatedCount: results.length,
+        records: results,
+      };
+    });
+  }
+
+  async attendanceHistory(
+    user: JwtUser,
+    classRoomId: string,
+    monthStr: string,
+  ) {
+    const { teacher, classroom } = await this.getAssignedClass(
+      user,
+      classRoomId,
+    );
+
+    if (!/^\d{4}-\d{2}$/.test(monthStr || '')) {
+      throw new BadRequestException('month must use YYYY-MM format');
+    }
+
+    const [year, month] = monthStr.split('-').map(Number);
+
+    if (month < 1 || month > 12) {
+      throw new BadRequestException('Invalid month');
+    }
+
+    const start = new Date(Date.UTC(year, month - 1, 1));
+    const end = new Date(Date.UTC(year, month, 1));
+
+    const students = await this.prisma.studentProfile.findMany({
+      where: {
+        schoolId: teacher.schoolId,
+        classRoomId: classroom.id,
+        status: 'ACTIVE',
+      },
+      include: {
+        user: {
+          select: { id: true, name: true },
+        },
+      },
+      orderBy: { rollNo: 'asc' },
+    });
+
+    const records = await this.prisma.attendance.findMany({
+      where: {
+        schoolId: teacher.schoolId,
+        studentId: { in: students.map((s) => s.userId) },
+        date: { gte: start, lt: end },
+      },
+      orderBy: { date: 'asc' },
+    });
+
+    return {
+      classRoom: {
+        id: classroom.id,
+        name: classroom.name,
+        section: classroom.section,
+      },
+      month: monthStr,
+      students: students.map((student) => {
+        const studentRecords = records.filter(
+          (record) => record.studentId === student.userId,
+        );
+
+        return {
+          studentId: student.userId,
+          name: student.user.name,
+          rollNo: student.rollNo,
+          totalRecords: studentRecords.length,
+          present: studentRecords.filter(
+            (r) => r.status === 'PRESENT',
+          ).length,
+          absent: studentRecords.filter(
+            (r) => r.status === 'ABSENT',
+          ).length,
+          late: studentRecords.filter(
+            (r) => r.status === 'LATE',
+          ).length,
+          halfDay: studentRecords.filter(
+            (r) => r.status === 'HALF_DAY',
+          ).length,
+          leave: studentRecords.filter(
+            (r) => r.status === 'LEAVE',
+          ).length,
+          records: studentRecords,
+        };
+      }),
+    };
+  }
+
+
+async exams(user: JwtUser) {
+  const teacher = await this.getTeacher(user);
+
+  return this.prisma.exam.findMany({
+    where: {
+      schoolId: teacher.schoolId,
+      OR: [
+        {
+          classRoomId: {
+            in: teacher.classRoomIds,
+          },
+        },
+        {
+          classRoom: {
+            classTeacherId: user.id,
+          },
+        },
+      ],
+    },
+    include: {
+      classRoom: {
+        select: {
+          id: true,
+          name: true,
+          section: true,
+        },
+      },
+      examSubjects: {
+        select: {
+          id: true,
+          subjectName: true,
+          teacherId: true,
+          status: true,
+        },
+        orderBy: {
+          subjectName: 'asc',
+        },
+      },
+      _count: {
+        select: {
+          marks: true,
+        },
+      },
+    },
+    orderBy: {
+      startDate: 'desc',
+    },
+  });
+}
+
+
+  // ==========================================
+  // ADMIN EXAM REVIEW WORKFLOW
+  // School Admin can review any class in their school.
+  // ==========================================
+
+  private getAdminSchoolId(user: JwtUser): string {
+    if (user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN') {
+      throw new ForbiddenException('Admin access only');
+    }
+
+    const { schoolId } = this.schoolScope.scope(user);
+
+    if (!schoolId) {
+      throw new ForbiddenException(
+        'No active school context found for this admin',
+      );
+    }
+
+    return schoolId;
+  }
+
+  async adminExamReview(user: JwtUser, examId: string) {
+    const schoolId = this.getAdminSchoolId(user);
+
+    const exam = await this.prisma.exam.findFirst({
+      where: {
+        id: examId,
+        schoolId,
+      },
+      include: {
+        classRoom: true,
+        examSubjects: {
+          orderBy: {
+            subjectName: 'asc',
+          },
+        },
+      },
+    });
+
+    if (!exam) {
+      throw new NotFoundException('Exam not found in your school');
+    }
+
+    const students = await this.prisma.studentProfile.findMany({
+      where: {
+        schoolId,
+        classRoomId: exam.classRoomId,
+        status: 'ACTIVE',
+      },
+      include: {
+        user: {
+          select: {
+            name: true,
+          },
+        },
+      },
+      orderBy: {
+        rollNo: 'asc',
+      },
+    });
+
+    const marks = await this.prisma.examMark.findMany({
+      where: {
+        examId,
+        studentId: {
+          in: students.map((student) => student.id),
+        },
+      },
+    });
+
+    return {
+      exam: {
+        id: exam.id,
+        name: exam.name,
+        category: exam.category,
+        classRoomId: exam.classRoomId,
+        classLabel: `${exam.classRoom.name} - ${exam.classRoom.section}`,
+        startDate: exam.startDate,
+        endDate: exam.endDate,
+        published: exam.published,
+        workflowStatus: exam.workflowStatus,
+      },
+
+      subjects: exam.examSubjects.map((subject) => ({
+        id: subject.id,
+        subjectName: subject.subjectName,
+        teacherId: subject.teacherId,
+        maxMarks: subject.maxMarks,
+        passMarks: subject.passMarks,
+        status: subject.status,
+        submittedAt: subject.submittedAt,
+        verifiedAt: subject.verifiedAt,
+
+        marks: marks
+          .filter((mark) => mark.subject === subject.subjectName)
+          .map((mark) => ({
+            studentProfileId: mark.studentId,
+            marksObtained: mark.marksObtained,
+            maxMarks: mark.maxMarks,
+            grade: mark.grade,
+            remarks: mark.remarks,
+          })),
+      })),
+
+      students: students.map((student) => ({
+        studentProfileId: student.id,
+        name: student.user.name,
+        rollNo: student.rollNo,
+        admissionNo: student.admissionNo,
+      })),
+    };
+  }
+
+  async adminVerifyExamSubject(
+    user: JwtUser,
+    examId: string,
+    subjectId: string,
+  ) {
+    const schoolId = this.getAdminSchoolId(user);
+
+    const subject = await this.prisma.examSubject.findFirst({
+      where: {
+        id: subjectId,
+        examId,
+        status: 'SUBMITTED',
+        exam: {
+          schoolId,
+          published: false,
+        },
+      },
+      include: {
+        exam: true,
+      },
+    });
+
+    if (!subject) {
+      throw new NotFoundException(
+        'Submitted subject not found in your school',
+      );
+    }
+
+    const students = await this.prisma.studentProfile.findMany({
+      where: {
+        schoolId,
+        classRoomId: subject.exam.classRoomId,
+        status: 'ACTIVE',
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (students.length === 0) {
+      throw new BadRequestException('No active students found');
+    }
+
+    const marks = await this.prisma.examMark.findMany({
+      where: {
+        examId,
+        subject: subject.subjectName,
+        studentId: {
+          in: students.map((student) => student.id),
+        },
+      },
+    });
+
+    if (
+      marks.length !== students.length ||
+      marks.some(
+        (mark) =>
+          mark.marksObtained < 0 ||
+          mark.marksObtained > subject.maxMarks ||
+          mark.maxMarks !== subject.maxMarks,
+      )
+    ) {
+      throw new BadRequestException(
+        'Cannot verify: marks are missing or invalid',
+      );
+    }
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.examSubject.update({
+        where: {
+          id: subjectId,
+        },
+        data: {
+          status: 'VERIFIED',
+          verifiedBy: user.id,
+          verifiedAt: new Date(),
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorId: user.id,
+          action: 'exam.subject_verified_by_admin',
+          targetType: 'ExamSubject',
+          targetId: subjectId,
+          metadata: {
+            examId,
+            subjectName: subject.subjectName,
+          },
+        },
+      });
+
+      return updated;
+    });
+
+    return {
+      success: true,
+      message: 'Subject verified successfully by admin',
+      subject: result,
+    };
+  }
+
+  async adminReturnExamSubject(
+    user: JwtUser,
+    examId: string,
+    subjectId: string,
+    body: { reason?: string },
+  ) {
+    const schoolId = this.getAdminSchoolId(user);
+
+    const reason = String(body?.reason ?? '').trim();
+
+    if (!reason) {
+      throw new BadRequestException(
+        'A return reason is required',
+      );
+    }
+
+    const subject = await this.prisma.examSubject.findFirst({
+      where: {
+        id: subjectId,
+        examId,
+        status: 'SUBMITTED',
+        exam: {
+          schoolId,
+          published: false,
+        },
+      },
+    });
+
+    if (!subject) {
+      throw new NotFoundException(
+        'Submitted subject not found in your school',
+      );
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const result = await tx.examSubject.update({
+        where: {
+          id: subjectId,
+        },
+        data: {
+          status: 'RETURNED',
+          submittedAt: null,
+          verifiedBy: null,
+          verifiedAt: null,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorId: user.id,
+          action: 'exam.subject_returned_by_admin',
+          targetType: 'ExamSubject',
+          targetId: subjectId,
+          metadata: {
+            examId,
+            subjectName: subject.subjectName,
+            reason,
+          },
+        },
+      });
+
+      return result;
+    });
+
+    return {
+      success: true,
+      message: 'Subject returned to teacher successfully',
+      reason,
+      subject: updated,
+    };
+  }
+
+ 
+
+async classTeacherExamReview(user: JwtUser, examId: string) {
+  if (user.role !== 'TEACHER') {
+    throw new ForbiddenException('Teacher access only');
+  }
+
+  const { schoolId } = this.schoolScope.scope(user);
+
+  const exam = await this.prisma.exam.findFirst({
+    where: {
+      id: examId,
+      schoolId,
+      classRoom: {
+        classTeacherId: user.id,
+      },
+    },
+    include: {
+      classRoom: true,
+      examSubjects: {
+        orderBy: { subjectName: 'asc' },
+      },
+    },
+  });
+
+  if (!exam) {
+    throw new NotFoundException(
+      'Exam not found or you are not the class teacher',
+    );
+  }
+
+  const students = await this.prisma.studentProfile.findMany({
+    where: {
+      schoolId,
+      classRoomId: exam.classRoomId,
+      status: 'ACTIVE',
+    },
+    include: {
+      user: {
+        select: { name: true },
+      },
+    },
+    orderBy: { rollNo: 'asc' },
+  });
+
+  const marks = await this.prisma.examMark.findMany({
+    where: {
+      examId,
+      studentId: { in: students.map((s) => s.id) },
+    },
+  });
+
+  return {
+    exam: {
+      id: exam.id,
+      name: exam.name,
+      category: exam.category,
+      classRoomId: exam.classRoomId,
+      classLabel: `${exam.classRoom.name} - ${exam.classRoom.section}`,
+      startDate: exam.startDate,
+      endDate: exam.endDate,
+      published: exam.published,
+      workflowStatus: exam.workflowStatus,
+    },
+    subjects: exam.examSubjects.map((subject) => ({
+      id: subject.id,
+      subjectName: subject.subjectName,
+      teacherId: subject.teacherId,
+      maxMarks: subject.maxMarks,
+      passMarks: subject.passMarks,
+      status: subject.status,
+      submittedAt: subject.submittedAt,
+      verifiedAt: subject.verifiedAt,
+      marks: marks
+        .filter((m) => m.subject === subject.subjectName)
+        .map((m) => ({
+          studentProfileId: m.studentId,
+          marksObtained: m.marksObtained,
+          maxMarks: m.maxMarks,
+          grade: m.grade,
+          remarks: m.remarks,
+        })),
+    })),
+    students: students.map((student) => ({
+      studentProfileId: student.id,
+      name: student.user.name,
+      rollNo: student.rollNo,
+      admissionNo: student.admissionNo,
+    })),
+  };
+}
+
+async classTeacherVerifySubject(
+  user: JwtUser,
+  examId: string,
+  subjectId: string,
+) {
+  if (user.role !== 'TEACHER') {
+    throw new ForbiddenException('Teacher access only');
+  }
+
+  const { schoolId } = this.schoolScope.scope(user);
+
+  const subject = await this.prisma.examSubject.findFirst({
+    where: {
+      id: subjectId,
+      examId,
+      status: 'SUBMITTED',
+      exam: {
+        schoolId,
+        published: false,
+        classRoom: {
+          classTeacherId: user.id,
+        },
+      },
+    },
+    include: {
+      exam: true,
+    },
+  });
+
+  if (!subject) {
+    throw new NotFoundException(
+      'Submitted subject not found or class-teacher access denied',
+    );
+  }
+
+  const students = await this.prisma.studentProfile.findMany({
+    where: {
+      schoolId,
+      classRoomId: subject.exam.classRoomId,
+      status: 'ACTIVE',
+    },
+    select: { id: true },
+  });
+
+  if (students.length === 0) {
+    throw new BadRequestException('No active students found');
+  }
+
+  const marks = await this.prisma.examMark.findMany({
+    where: {
+      examId,
+      subject: subject.subjectName,
+      studentId: { in: students.map((s) => s.id) },
+    },
+  });
+
+  if (
+    marks.length !== students.length ||
+    marks.some(
+      (mark) =>
+        mark.marksObtained < 0 ||
+        mark.marksObtained > subject.maxMarks ||
+        mark.maxMarks !== subject.maxMarks,
+    )
+  ) {
+    throw new BadRequestException(
+      'Cannot verify: marks are missing or invalid',
+    );
+  }
+
+  const updated = await this.prisma.$transaction(async (tx) => {
+    const result = await tx.examSubject.update({
+      where: { id: subjectId },
+      data: {
+        status: 'VERIFIED',
+        verifiedBy: user.id,
+        verifiedAt: new Date(),
+      },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: 'exam.subject_verified_by_class_teacher',
+        targetType: 'ExamSubject',
+        targetId: subjectId,
+        metadata: {
+          examId,
+          subjectName: subject.subjectName,
+        },
+      },
+    });
+
+    return result;
+  });
+
+  return {
+    success: true,
+    message: 'Subject verified successfully',
+    subject: updated,
+  };
+}
+
+async classTeacherReturnSubject(
+  user: JwtUser,
+  examId: string,
+  subjectId: string,
+  body: { reason?: string },
+) {
+  if (user.role !== 'TEACHER') {
+    throw new ForbiddenException('Teacher access only');
+  }
+
+  const reason = String(body?.reason ?? '').trim();
+
+  if (!reason) {
+    throw new BadRequestException(
+      'A return reason is required',
+    );
+  }
+
+  const { schoolId } = this.schoolScope.scope(user);
+
+  const subject = await this.prisma.examSubject.findFirst({
+    where: {
+      id: subjectId,
+      examId,
+      status: 'SUBMITTED',
+      exam: {
+        schoolId,
+        published: false,
+        classRoom: {
+          classTeacherId: user.id,
+        },
+      },
+    },
+  });
+
+  if (!subject) {
+    throw new NotFoundException(
+      'Submitted subject not found or class-teacher access denied',
+    );
+  }
+
+  const updated = await this.prisma.$transaction(async (tx) => {
+    const result = await tx.examSubject.update({
+      where: { id: subjectId },
+      data: {
+        status: 'RETURNED',
+        submittedAt: null,
+        verifiedBy: null,
+        verifiedAt: null,
+      },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: 'exam.subject_returned_by_class_teacher',
+        targetType: 'ExamSubject',
+        targetId: subjectId,
+        metadata: {
+          examId,
+          subjectName: subject.subjectName,
+          reason,
+        },
+      },
+    });
+
+    return result;
+  });
+
+  return {
+    success: true,
+    message: 'Subject returned to teacher',
+    reason,
+    subject: updated,
+  };
+}
+
+
+
+async examDetail(user: JwtUser, examId: string) {
+  const teacher = await this.getTeacher(user);
+
+  const exam = await this.prisma.exam.findFirst({
+    where: {
+      id: examId,
+      schoolId: teacher.schoolId,
+      classRoomId: {
+        in: teacher.classRoomIds,
+      },
+    },
+    include: {
+      classRoom: {
+        select: {
+          id: true,
+          name: true,
+          section: true,
+          academicYear: true,
+        },
+      },
+      examSubjects: {
+        where: {
+          teacherId: user.id,
+        },
+        include: {
+          verifier: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
+        },
+        orderBy: {
+          subjectName: 'asc',
+        },
+      },
+    },
+  });
+
+  if (!exam) {
+    throw new NotFoundException(
+      'Exam not found or not assigned to you',
+    );
+  }
+
+  const assignedSubjects = exam.examSubjects;
+
+  const subjectNames = assignedSubjects.map(
+    (subject) => subject.subjectName,
+  );
+
+  const students = await this.prisma.studentProfile.findMany({
+    where: {
+      schoolId: teacher.schoolId,
+      classRoomId: exam.classRoomId,
+      status: 'ACTIVE',
+    },
+    include: {
+      user: {
+        select: {
+          name: true,
+        },
+      },
+    },
+    orderBy: {
+      rollNo: 'asc',
+    },
+  });
+
+  const existingMarks =
+    subjectNames.length > 0
+      ? await this.prisma.examMark.findMany({
+          where: {
+            examId: exam.id,
+            subject: {
+              in: subjectNames,
+            },
+            studentId: {
+              in: students.map((student) => student.id),
+            },
+          },
+        })
+      : [];
+
+  const marksByStudent = new Map<
+    string,
+    Record<string, number>
+  >();
+
+  for (const mark of existingMarks) {
+    const studentMarks =
+      marksByStudent.get(mark.studentId) ?? {};
+
+    studentMarks[mark.subject] = mark.marksObtained;
+
+    marksByStudent.set(mark.studentId, studentMarks);
+  }
+
+  return {
+    id: exam.id,
+    name: exam.name,
+    category: exam.category,
+    classRoomId: exam.classRoomId,
+
+    classLabel: exam.classRoom.section
+      ? `${exam.classRoom.name} - ${exam.classRoom.section}`
+      : exam.classRoom.name,
+
+    academicYear: exam.classRoom.academicYear,
+
+    startDate: exam.startDate.toISOString(),
+    endDate: exam.endDate.toISOString(),
+
+    maxMarks: exam.maxMarks,
+    passMarks: exam.passMarks,
+
+    published: exam.published,
+    workflowStatus: exam.workflowStatus,
+
+    // Keep subject names as strings for the existing Flutter page.
+    subjects: subjectNames,
+
+    // Detailed information for the teacher exam screen.
+    subjectDetails: assignedSubjects.map((subject) => ({
+      id: subject.id,
+      subjectName: subject.subjectName,
+      maxMarks: subject.maxMarks,
+      passMarks: subject.passMarks,
+      status: subject.status,
+      submittedAt: subject.submittedAt,
+      verifiedBy: subject.verifiedBy,
+      verifierName: subject.verifier?.name ?? null,
+      verifiedAt: subject.verifiedAt,
+      canEdit:
+        !exam.published &&
+        subject.status !== 'SUBMITTED' &&
+        subject.status !== 'VERIFIED',
+      canSubmit:
+        !exam.published &&
+        subject.status !== 'SUBMITTED' &&
+        subject.status !== 'VERIFIED',
+    })),
+
+    students: students.map((student) => ({
+      studentProfileId: student.id,
+      name: student.user.name,
+      rollNo: student.rollNo,
+      admissionNo: student.admissionNo,
+      marks: marksByStudent.get(student.id) ?? {},
+    })),
+  };
+}
+
+
+
+  
+
+async enterExamMarks(
+  user: JwtUser,
+  examId: string,
+  body: { marks: any[] },
+) {
+  const teacher = await this.prisma.user.findFirst({
+    where: {
+      id: user.id,
+      role: 'TEACHER',
+      status: 'ACTIVE',
+    },
+    select: {
+      id: true,
+      schoolId: true,
+    },
+  });
+
+  if (!teacher) {
+    throw new NotFoundException('Teacher not found');
+  }
+
+  if (!Array.isArray(body?.marks) || body.marks.length === 0) {
+    throw new BadRequestException('Marks are required');
+  }
+
+  const exam = await this.prisma.exam.findFirst({
+    where: {
+      id: examId,
+      schoolId: teacher.schoolId,
+      published: false,
+    },
+    include: {
+      examSubjects: true,
+    },
+  });
+
+  if (!exam) {
+    throw new NotFoundException('Exam not found or already published');
+  }
+
+  const subjectNames = body.marks.map((mark) =>
+    String(mark.subject ?? '').trim(),
+  );
+
+  if (subjectNames.some((name) => !name)) {
+    throw new BadRequestException('Subject name is required');
+  }
+
+  const uniqueSubjects = [...new Set(subjectNames)];
+
+  if (uniqueSubjects.length !== 1) {
+    throw new BadRequestException(
+      'Enter marks for one subject at a time',
+    );
+  }
+
+  const subjectName = uniqueSubjects[0];
+
+  const configuredSubject = exam.examSubjects.find(
+    (subject) =>
+      subject.subjectName === subjectName &&
+      subject.teacherId === user.id,
+  );
+
+  if (!configuredSubject) {
+    throw new BadRequestException(
+      'You are not assigned to this exam subject',
+    );
+  }
+
+  if (
+    configuredSubject.status === 'SUBMITTED' ||
+    configuredSubject.status === 'VERIFIED'
+  ) {
+    throw new BadRequestException(
+      'Marks are locked because this subject has been submitted',
+    );
+  }
+
+  const studentIds = body.marks.map((mark) =>
+    String(mark.studentProfileId ?? ''),
+  );
+
+  if (
+    studentIds.some((id) => !id) ||
+    new Set(studentIds).size !== studentIds.length
+  ) {
+    throw new BadRequestException(
+      'Student IDs must be valid and unique',
+    );
+  }
+
+  const students = await this.prisma.studentProfile.findMany({
+    where: {
+      id: { in: studentIds },
+      schoolId: teacher.schoolId,
+      classRoomId: exam.classRoomId,
+      status: 'ACTIVE',
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  if (students.length !== studentIds.length) {
+    throw new BadRequestException(
+      'One or more students are invalid or do not belong to this class',
+    );
+  }
+
+  for (const mark of body.marks) {
+    const obtained = Number(mark.marksObtained);
+
+    if (
+      !Number.isFinite(obtained) ||
+      obtained < 0 ||
+      obtained > configuredSubject.maxMarks
+    ) {
+      throw new BadRequestException(
+        `Invalid marks for student ${mark.studentProfileId}`,
+      );
+    }
+  }
+
+  await this.prisma.$transaction(async (tx) => {
+    for (const mark of body.marks) {
+      await tx.examMark.upsert({
+        where: {
+          examId_studentId_subject: {
+            examId,
+            studentId: mark.studentProfileId,
+            subject: subjectName,
+          },
+        },
+        create: {
+          examId,
+          studentId: mark.studentProfileId,
+          subject: subjectName,
+          marksObtained: Number(mark.marksObtained),
+          maxMarks: configuredSubject.maxMarks,
+          grade: mark.grade ?? null,
+          remarks: mark.remarks ?? null,
+        },
+        update: {
+          marksObtained: Number(mark.marksObtained),
+          maxMarks: configuredSubject.maxMarks,
+          grade: mark.grade ?? null,
+          remarks: mark.remarks ?? null,
+        },
+      });
+    }
+
+    await tx.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: 'teacher.exam_marks_entered',
+        targetType: 'Exam',
+        targetId: examId,
+        metadata: {
+          subject: subjectName,
+          count: body.marks.length,
+        },
+      },
+    });
+  });
+
+  return {
+    success: true,
+    message: 'Exam marks saved successfully',
+    examId,
+    subject: subjectName,
+    updatedCount: body.marks.length,
+  };
+}
+
+
+
+  // TEACHER: Get students belonging to an assigned class
+async classStudents(user: JwtUser, classRoomId: string) {
+  const { teacher, classroom } = await this.getAssignedClass(
+    user,
+    classRoomId,
+  );
+
+  const students = await this.prisma.studentProfile.findMany({
+    where: {
+      schoolId: teacher.schoolId,
+      classRoomId: classroom.id,
+      status: 'ACTIVE',
+    },
+    include: {
+      user: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+        },
+      },
+    },
+    orderBy: {
+      rollNo: 'asc',
+    },
+  });
+
+  return {
+    classRoom: {
+      id: classroom.id,
+      name: classroom.name,
+      section: classroom.section,
+      academicYear: classroom.academicYear,
+    },
+    totalStudents: students.length,
+    students: students.map((student) => ({
+      id: student.id,
+      studentId: student.userId,
+      name: student.user.name,
+      email: student.user.email,
+      rollNo: student.rollNo,
+      status: student.status,
+    })),
+  };
+}
+
+
+  async reviewSubmission(
+    user: JwtUser,
+    submissionId: string,
+    body: any,
+  ) {
+    const teacher = await this.getTeacher(user);
+
+    const submission =
+      await this.prisma.homeworkSubmission.findFirst({
+        where: {
+          id: submissionId,
+          assignment: {
+            schoolId: teacher.schoolId,
+            teacherId: user.id,
+            classRoomId: { in: teacher.classRoomIds },
+          },
+        },
+      });
+
+    if (!submission) {
+      throw new NotFoundException('Submission not found');
+    }
+
+    const marks = Number(body.marks);
+
+    if (!Number.isFinite(marks) || marks < 0) {
+      throw new BadRequestException('Valid marks are required');
+    }
+
+    return this.prisma.homeworkSubmission.update({
+      where: { id: submissionId },
+      data: {
+        marks,
+        feedback: body.feedback ?? null,
+        status: 'REVIEWED',
+        reviewedById: user.id,
+        reviewedAt: new Date(),
+      },
+    });
+  }
+}
+
+
+========== src\modules\teacher\admin-exam-review.controller.ts ==========
+
+
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+
+import { TeacherService } from './teacher.service';
+
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { JwtUser } from '../../common/interfaces/jwt-user.interface';
+
+@Controller('admin/exams')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('ADMIN', 'SUPER_ADMIN')
+export class AdminExamReviewController {
+  constructor(
+    private readonly teacherService: TeacherService,
+  ) {}
+
+  // Admin consolidated exam review
+  @Get(':examId/review')
+  review(
+    @CurrentUser() user: JwtUser,
+    @Param('examId') examId: string,
+  ) {
+    return this.teacherService.adminExamReview(
+      user,
+      examId,
+    );
+  }
+
+  // Admin verifies a submitted subject
+  @Post(':examId/subjects/:subjectId/verify')
+  verifySubject(
+    @CurrentUser() user: JwtUser,
+    @Param('examId') examId: string,
+    @Param('subjectId') subjectId: string,
+  ) {
+    return this.teacherService.adminVerifyExamSubject(
+      user,
+      examId,
+      subjectId,
+    );
+  }
+
+  // Admin returns a submitted subject with a reason
+  @Post(':examId/subjects/:subjectId/return')
+  returnSubject(
+    @CurrentUser() user: JwtUser,
+    @Param('examId') examId: string,
+    @Param('subjectId') subjectId: string,
+    @Body() body: { reason?: string },
+  ) {
+    return this.teacherService.adminReturnExamSubject(
+      user,
+      examId,
+      subjectId,
+      body,
+    );
+  }
+}

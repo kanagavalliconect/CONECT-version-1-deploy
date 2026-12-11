@@ -1,0 +1,697 @@
+﻿import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../providers/admin_analytics_provider.dart';
+import '../../../../core/theme/theme_tokens.dart';
+import '../../../../shared/widgets/admin/admin_ui.dart';
+
+class AdminHomePage extends ConsumerStatefulWidget {
+  const AdminHomePage({super.key});
+
+  @override
+  ConsumerState<AdminHomePage> createState() => _AdminHomePageState();
+}
+
+class _AdminHomePageState extends ConsumerState<AdminHomePage> {
+  String _range = 'today';
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(themeTokensProvider);
+    final async = ref.watch(dashboardV2Provider(_range));
+
+    return AdminPage(
+      onRefresh: () async => ref.invalidate(dashboardV2Provider(_range)),
+      // ✅ SINGLE HEADER (maroon, from your design system)
+      header: AdminPageHeader(
+        title: 'Dashboard',
+        subtitle: 'Institution performance overview',
+        includeHome: false,
+      ),
+      children: [
+        _RangeChips(
+          selected: _range,
+          onChanged: (v) => setState(() => _range = v),
+          t: t,
+        ),
+        const SizedBox(height: 16),
+        async.when(
+          loading: () => const AdminSkeletonStatCard(),
+          error: (e, _) => AdminErrorState(
+            message: e.toString(),
+            onRetry: () => ref.invalidate(dashboardV2Provider(_range)),
+          ),
+          data: (d) => _DashboardBody(data: d, t: t),
+        ),
+      ],
+    );
+  }
+}
+
+class _RangeChips extends StatelessWidget {
+  final String selected;
+  final ValueChanged<String> onChanged;
+  final ThemeTokens t;
+  const _RangeChips({
+    required this.selected,
+    required this.onChanged,
+    required this.t,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const ranges = {
+      'today': 'Today',
+      'yesterday': 'Yesterday',
+      'week': 'This Week',
+      'month': 'This Month',
+    };
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: ranges.entries.map((e) {
+          final active = selected == e.key;
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: GestureDetector(
+              onTap: () => onChanged(e.key),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                decoration: BoxDecoration(
+                  color: active ? t.primary : t.surface,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(
+                    color: active ? t.primary : t.border,
+                  ),
+                ),
+                child: Text(
+                  e.value,
+                  style: TextStyle(
+                    color: active ? Colors.white : t.textPrimary,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+}
+
+class _DashboardBody extends StatelessWidget {
+  final Map<String, dynamic> data;
+  final ThemeTokens t;
+  const _DashboardBody({required this.data, required this.t});
+
+  @override
+  Widget build(BuildContext context) {
+    final welcome = (data['welcome'] as Map?)?.cast<String, dynamic>() ?? {};
+    final students = (data['students'] as Map?)?.cast<String, dynamic>() ?? {};
+    final teachers = (data['teachers'] as Map?)?.cast<String, dynamic>() ?? {};
+    final attendance =
+        (data['attendance'] as Map?)?.cast<String, dynamic>() ?? {};
+    final studentAtt =
+        (attendance['students'] as Map?)?.cast<String, dynamic>() ?? {};
+    final teacherAtt =
+        (attendance['teachers'] as Map?)?.cast<String, dynamic>() ?? {};
+    final fees = (data['fees'] as Map?)?.cast<String, dynamic>() ?? {};
+    final alerts = (data['alerts'] as Map?)?.cast<String, dynamic>() ?? {};
+    final meta = (data['meta'] as Map?)?.cast<String, dynamic>() ?? {};
+    final exams = (data['upcomingExams'] as List?) ?? [];
+
+    final adminName = welcome['adminName'] ?? 'Admin';
+    final institution = welcome['institutionName'] ?? 'Your Institution';
+    final academicYear = welcome['academicYear'] ?? '—';
+    final todayLabel = welcome['todayLabel'] ?? '';
+    final logo = welcome['institutionLogoUrl'] as String?;
+
+    final totalStudents = (students['total'] ?? 0) as int;
+    final collected = (fees['collected'] ?? 0) as int;
+    final pending = (fees['pending'] ?? 0) as int;
+    final overdue = (fees['overdue'] ?? 0) as int;
+    final expected = collected + pending + overdue;
+    final collectionPct =
+        expected > 0 ? ((collected / expected) * 100).round() : 0;
+
+    final studentTrend = (studentAtt['trend'] ?? 0) as int;
+    final generatedAt = meta['generatedAt'] as String?;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // ── Welcome strip — SAME MAROON, no second gradient header ──
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: t.primary,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: logo != null
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.network(logo, fit: BoxFit.cover),
+                      )
+                    : Icon(Icons.school_rounded, color: t.primary, size: 28),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Welcome, $adminName',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$institution · AY $academicYear',
+                      style: TextStyle(
+                        color: Colors.white.withOpacity(0.85),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    if (todayLabel.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        todayLabel,
+                        style: TextStyle(
+                          color: Colors.white.withOpacity(0.75),
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        // ── Institution strength ──
+        _SectionTitle('Institution Strength', t: t),
+        AdminStatGrid(children: [
+          AdminStatCard(
+            title: 'Total Students',
+            value: '$totalStudents',
+            icon: Icons.school_outlined,
+            tone: AdminTone.primary,
+          ),
+          AdminStatCard(
+            title: 'Boys / Girls',
+            value: '${students['boys'] ?? 0} / ${students['girls'] ?? 0}',
+            icon: Icons.people_outline,
+            tone: AdminTone.info,
+          ),
+          AdminStatCard(
+            title: 'New Admissions',
+            value: '${students['newAdmissions'] ?? 0}',
+            icon: Icons.person_add_alt_1,
+            tone: AdminTone.success,
+          ),
+          AdminStatCard(
+            title: 'Teachers',
+            value: '${teachers['active'] ?? 0}/${teachers['total'] ?? 0}',
+            icon: Icons.person_outline,
+            tone: AdminTone.warning,
+          ),
+        ]),
+
+        // ── Attendance ──
+        _SectionTitle('Attendance', t: t),
+        Row(
+          children: [
+            Expanded(
+              child: _AttCard(
+                label: 'Students Present',
+                value: '${studentAtt['present'] ?? 0}',
+                subtitle: '${studentAtt['presentPercent'] ?? 0}%',
+                trend: studentTrend,
+                icon: Icons.check_circle_outline,
+                tone: t.success,
+                t: t,
+                onTap: () => context.push('/admin/attendance/daily?filter=PRESENT&date=${DateTime.now().toIso8601String().split('T').first}'),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _AttCard(
+                label: 'Students Absent',
+                value: '${studentAtt['absent'] ?? 0}',
+                subtitle: 'Late ${studentAtt['late'] ?? 0} · Leave ${studentAtt['onLeave'] ?? 0}',
+                icon: Icons.cancel_outlined,
+                tone: t.danger,
+                t: t,
+                onTap: () => context.push('/admin/attendance/daily?filter=ABSENT&date=${DateTime.now().toIso8601String().split('T').first}'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _AttCard(
+                label: 'Teachers Present',
+                value: '${teacherAtt['present'] ?? 0}',
+                subtitle: '${teacherAtt['presentPercent'] ?? 0}%',
+                icon: Icons.co_present_outlined,
+                tone: t.success,
+                t: t,
+                onTap: () => context.push('/admin/attendance?tab=teachers&filter=PRESENT'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _AttCard(
+                label: 'Teachers Unmarked',
+                value: '${teacherAtt['unmarked'] ?? 0}',
+                subtitle: 'Leave ${teacherAtt['onLeave'] ?? 0}',
+                icon: Icons.person_off_outlined,
+                tone: t.danger,
+                t: t,
+                onTap: () => context.push('/admin/attendance'),
+              ),
+            ),
+          ],
+        ),
+
+        // ── Fees ──
+        _SectionTitle('Fee Collection', t: t),
+        InkWell(
+  borderRadius: BorderRadius.circular(16),
+  onTap: () => context.push('/admin/fees/analytics'),
+  child: Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: t.surface,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: t.border),
+    ),
+    
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+  child: InkWell(
+    onTap: () => context.push('/admin/fees/list?status=OVERDUE'),
+    child: _FeeChip('Overdue', overdue, t.danger, t),
+  ),
+),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '₹${_fmt(collected)} collected',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            color: t.primary,
+                          ),
+                        ),
+                        Text(
+                          'of ₹${_fmt(expected)} expected',
+                          style: TextStyle(fontSize: 12, color: t.textMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    '$collectionPct%',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w900,
+                      color: t.success,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: LinearProgressIndicator(
+                  value: collectionPct / 100,
+                  minHeight: 12,
+                  backgroundColor: t.surfaceAlt,
+                  valueColor: AlwaysStoppedAnimation(t.primary),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(child: _FeeChip('Pending', pending, t.warning, t)),
+                  const SizedBox(width: 8),
+                  Expanded(child: _FeeChip('Overdue', overdue, t.danger, t)),
+                ],
+              ),
+            ],
+          ),
+        ),
+
+        // ── Smart alerts (real counts) ──
+        if ((alerts['pendingReports'] ?? 0) > 0 ||
+            (alerts['unmarkedTeacherAttendance'] ?? 0) > 0 ||
+            (alerts['overdueFeesCount'] ?? 0) > 0) ...[
+          _SectionTitle('Needs Your Attention', t: t),
+          if ((alerts['overdueFeesCount'] ?? 0) > 0)
+            _AlertTile(
+              title: '${alerts['overdueFeesCount']} fee records overdue',
+              description: 'Follow up on outstanding payments',
+              tone: t.danger,
+              onTap: () => context.push('/admin/fees'),
+              t: t,
+            ),
+          if ((alerts['unmarkedTeacherAttendance'] ?? 0) > 0)
+            _AlertTile(
+              title: '${alerts['unmarkedTeacherAttendance']} teacher attendance unmarked',
+              description: 'Mark today\'s teacher attendance',
+              tone: t.warning,
+              onTap: () => context.push('/admin/attendance'),
+              t: t,
+            ),
+          if ((alerts['pendingReports'] ?? 0) > 0)
+            _AlertTile(
+              title: '${alerts['pendingReports']} feed reports pending',
+              description: 'Review reported posts',
+              tone: t.warning,
+              onTap: () => context.push('/admin/moderation'),
+              t: t,
+            ),
+        ],
+
+        // ── Upcoming exams ──
+        if (exams.isNotEmpty) ...[
+          _SectionTitle('Upcoming Exams', t: t),
+          ...exams.map((e) {
+            final exam = (e as Map).cast<String, dynamic>();
+            return Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: t.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: t.border),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.assignment_outlined, color: t.accent, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          exam['name'] ?? '',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                            color: t.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          'Class ${exam['classLabel'] ?? ''}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: t.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    (exam['startDate'] as String?)?.split('T').first ?? '',
+                    style: TextStyle(fontSize: 11, color: t.textMuted),
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
+
+        if (generatedAt != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            'Updated ${_fmtTime(generatedAt)}',
+            style: TextStyle(fontSize: 10, color: t.textMuted),
+          ),
+        ],
+      ],
+    );
+  }
+
+  String _fmt(dynamic v) {
+    final n = (v as num?)?.toInt() ?? 0;
+    if (n >= 10000000) return '${(n / 10000000).toStringAsFixed(1)}Cr';
+    if (n >= 100000) return '${(n / 100000).toStringAsFixed(1)}L';
+    if (n >= 1000) return '${(n / 1000).toStringAsFixed(1)}K';
+    return n.toString();
+  }
+
+  String _fmtTime(String iso) {
+    try {
+      final d = DateTime.parse(iso).toLocal();
+      return '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    } catch (_) {
+      return '';
+    }
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  final String label;
+  final ThemeTokens t;
+  const _SectionTitle(this.label, {required this.t});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 20, bottom: 10),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            color: t.textPrimary,
+          ),
+        ),
+      );
+}
+
+class _AttCard extends StatelessWidget {
+  final String label;
+  final String value;
+  final String subtitle;
+  final int? trend;
+  final IconData icon;
+  final Color tone;
+  final ThemeTokens t;
+  final VoidCallback? onTap;
+  const _AttCard({
+    required this.label,
+    required this.value,
+    required this.subtitle,
+    required this.icon,
+    required this.tone,
+    required this.t,
+    this.trend,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: t.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: t.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, color: tone, size: 20),
+                const Spacer(),
+                if (subtitle.isNotEmpty)
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: tone,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w900,
+                color: tone,
+              ),
+            ),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                color: t.textMuted,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (trend != null && trend != 0) ...[
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Icon(
+                    trend! > 0 ? Icons.trending_up : Icons.trending_down,
+                    size: 12,
+                    color: trend! > 0 ? t.success : t.danger,
+                  ),
+                  const SizedBox(width: 3),
+                  Text(
+                    '${trend!.abs()}% vs prev',
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: trend! > 0 ? t.success : t.danger,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FeeChip extends StatelessWidget {
+  final String label;
+  final int amount;
+  final Color color;
+  final ThemeTokens t;
+  const _FeeChip(this.label, this.amount, this.color, this.t);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '₹${amount >= 100000 ? '${(amount / 100000).toStringAsFixed(1)}L' : amount >= 1000 ? '${(amount / 1000).toStringAsFixed(1)}K' : amount}',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
+          ),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10,
+              color: t.textMuted,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AlertTile extends StatelessWidget {
+  final String title;
+  final String description;
+  final Color tone;
+  final VoidCallback onTap;
+  final ThemeTokens t;
+  const _AlertTile({
+    required this.title,
+    required this.description,
+    required this.tone,
+    required this.onTap,
+    required this.t,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: tone.withOpacity(0.06),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: tone.withOpacity(0.3)),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              Container(
+                width: 6,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: tone,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: t.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      description,
+                      style: TextStyle(fontSize: 11, color: t.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, color: t.textMuted, size: 18),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

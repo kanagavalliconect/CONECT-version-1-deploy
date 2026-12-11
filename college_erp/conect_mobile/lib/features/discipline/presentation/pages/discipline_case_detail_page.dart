@@ -1,0 +1,609 @@
+import 'package:flutter/material.dart';
+
+import '../../../../core/network/dio_client.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../shared/widgets/cached_image.dart';
+import '../../data/discipline_models.dart';
+import '../../data/discipline_repository.dart';
+
+class DisciplineCaseDetailPage extends StatefulWidget {
+  final String caseId;
+  final String? collegeId;
+  final bool canApprove;
+  final bool canAppeal;
+  const DisciplineCaseDetailPage({
+    super.key,
+    required this.caseId,
+    this.collegeId,
+    this.canApprove = false,
+    this.canAppeal = false,
+  });
+
+  @override
+  State<DisciplineCaseDetailPage> createState() =>
+      _DisciplineCaseDetailPageState();
+}
+
+class _DisciplineCaseDetailPageState extends State<DisciplineCaseDetailPage> {
+  DisciplineCase? _c;
+  bool _loading = true;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final c = await disciplineRepositoryProvider
+          .getOne(widget.caseId, overrideCollegeId: widget.collegeId);
+      if (mounted) setState(() {
+        _c = c;
+        _loading = false;
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() => _loading = false);
+        _snack('Error: $e');
+      }
+    }
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    setState(() => _busy = true);
+    try {
+      await action();
+      await _load();
+    } catch (e) {
+      if (mounted) _snack('Error: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _snack(String m) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+
+  Future<void> _review() async {
+    final c = _c!;
+    final decision = await _choiceSheet('Review decision',
+        ['APPROVE', 'REJECT', 'REQUEST_INFO']);
+    if (decision == null) return;
+    final remarks = await _prompt('Remarks (optional)');
+    if (remarks == null) return;
+    await _run(() => disciplineRepositoryProvider.review(
+        c.id, decision, remarks.isEmpty ? null : remarks,
+        overrideCollegeId: widget.collegeId));
+  }
+
+  Future<void> _action() async {
+    final c = _c!;
+    final type = await _choiceSheet('Action type',
+        ['WARNING', 'SUSPENSION', 'FINE', 'EXPULSION', 'COUNSELING', 'OTHER']);
+    if (type == null) return;
+    final details = await _prompt('Details');
+    if (details == null) return;
+    int? days;
+    double? fine;
+    if (type == 'SUSPENSION') {
+      final d = await _promptNumber('Duration (days)');
+      if (d == null) return;
+      days = int.tryParse(d);
+    }
+    if (type == 'FINE') {
+      final f = await _promptNumber('Fine amount');
+      if (f == null) return;
+      fine = double.tryParse(f);
+    }
+    await _run(() => disciplineRepositoryProvider.addAction(c.id, {
+          'type': type,
+          if (details.isNotEmpty) 'details': details,
+          if (days != null) 'durationDays': days,
+          if (fine != null) 'fineAmount': fine,
+        }, overrideCollegeId: widget.collegeId));
+  }
+
+  Future<void> _close() async {
+    final c = _c!;
+    await _run(() => disciplineRepositoryProvider
+        .close(c.id, overrideCollegeId: widget.collegeId));
+  }
+
+  Future<void> _appeal() async {
+    final c = _c!;
+    final reason = await _prompt('Reason for appeal');
+    if (reason == null || reason.isEmpty) return;
+    await _run(() => disciplineRepositoryProvider
+        .appeal(c.id, reason, overrideCollegeId: widget.collegeId));
+  }
+
+  Future<String?> _choiceSheet(String title, List<String> opts) {
+    return showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (_) => Container(
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: const EdgeInsets.fromLTRB(8, 12, 8, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+                width: 44,
+                height: 5,
+                decoration: BoxDecoration(
+                    color: AppColors.border,
+                    borderRadius: BorderRadius.circular(3))),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text(title,
+                  style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary)),
+            ),
+            ...opts.map((o) => ListTile(
+                  title: Text(o,
+                      style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary)),
+                  onTap: () => Navigator.pop(context, o),
+                )),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<String?> _prompt(String label) async {
+    final ctrl = TextEditingController();
+    final res = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(label,
+            style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary)),
+        content: TextField(
+          controller: ctrl,
+          maxLines: 3,
+          decoration: InputDecoration(
+            hintText: 'Type here',
+            border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: AppColors.border)),
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: AppColors.textOnPrimary),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+    return res;
+  }
+
+  Future<String?> _promptNumber(String label) async {
+    final ctrl = TextEditingController();
+    final res = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(label,
+            style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary)),
+        content: TextField(
+          controller: ctrl,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            hintText: 'Number',
+            border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: AppColors.border)),
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: AppColors.textOnPrimary),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+    return res;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        backgroundColor: AppColors.primary,
+        foregroundColor: AppColors.textOnPrimary,
+        title: const Text('Case Detail',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+      ),
+      body: _loading
+          ? const Center(
+              child: CircularProgressIndicator(color: AppColors.primary))
+          : _c == null
+              ? const Center(
+                  child: Text('Case not found',
+                      style: TextStyle(color: AppColors.textMuted)))
+              : _body(_c!),
+      bottomNavigationBar: (_loading || _c == null) ? null : _actionBar(_c!),
+    );
+  }
+
+  Widget _actionBar(DisciplineCase c) {
+    final actions = <Widget>[];
+    if (widget.canApprove) {
+      if (c.isPending) {
+        actions.add(_actionButton('Review', Icons.fact_check_rounded, _review));
+      }
+      if (c.status == 'APPROVED' || c.status == 'UNDER_REVIEW') {
+        actions.add(
+            _actionButton('Action', Icons.gavel_rounded, _action, color: AppColors.danger));
+      }
+      if (c.status == 'ACTIONED' || c.status == 'APPROVED') {
+        actions.add(_actionButton('Close', Icons.done_all_rounded, _close,
+            color: AppColors.success));
+      }
+    } else if (widget.canAppeal && c.canAppeal && c.appeals.isEmpty) {
+      actions.add(_actionButton('Appeal', Icons.gpp_maybe_rounded, _appeal,
+          color: AppColors.warning));
+    }
+    if (actions.isEmpty) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(children: actions),
+      ),
+    );
+  }
+
+  Widget _body(DisciplineCase c) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: AppColors.primary,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                    color: AppColors.primary.withOpacity(0.25),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6))
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.18),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(c.status.replaceAll('_', ' '),
+                          style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white)),
+                    ),
+                    const Spacer(),
+                    Text(c.caseNo,
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white.withOpacity(0.85))),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(c.title,
+                    style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white)),
+                const SizedBox(height: 14),
+                _heroRow(Icons.person_rounded, c.studentName),
+                const SizedBox(height: 8),
+                _heroRow(Icons.category_rounded, c.category),
+                _heroRow(Icons.warning_amber_rounded, c.severity),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          _card('Description', [
+            Text(c.description,
+                style: const TextStyle(
+                    fontSize: 14,
+                    height: 1.4,
+                    color: AppColors.textPrimary)),
+          ]),
+          const SizedBox(height: 12),
+          _card('Incident', [
+            _kv('Place', c.place),
+            _kv('When', _fmt(c.incidentDate)),
+            if (c.departmentName != null) _kv('Department', c.departmentName!),
+          ]),
+          if (c.attachmentUrls.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _card('Photos', [
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: c.attachmentUrls
+                    .map((u) => ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: CachedImage(
+                              u.startsWith('http')
+                                  ? u
+                                  : '${DioClient.origin}$u',
+                              width: 92,
+                              height: 92,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Container(
+                                  width: 92,
+                                  height: 92,
+                                  color: AppColors.surfaceAlt,
+                                  child: const Icon(Icons.broken_image_rounded,
+                                      color: AppColors.textMuted))),
+                        ))
+                    .toList(),
+              ),
+            ]),
+          ],
+          if (c.reviews.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _card('Reviews', [
+              ...c.reviews.map((r) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(r.decision,
+                                style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.primary)),
+                            const Spacer(),
+                            Text(_fmt(r.createdAt),
+                                style: const TextStyle(
+                                    fontSize: 11.5,
+                                    color: AppColors.textMuted)),
+                          ],
+                        ),
+                        if ((r.remarks ?? '').isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(r.remarks!,
+                              style: const TextStyle(
+                                  fontSize: 13, color: AppColors.textPrimary)),
+                        ],
+                      ],
+                    ),
+                  )),
+            ]),
+          ],
+          if (c.actions.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _card('Actions', [
+              ...c.actions.map((a) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(a.type,
+                                style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.danger)),
+                            const Spacer(),
+                            Text(_fmt(a.decidedAt),
+                                style: const TextStyle(
+                                    fontSize: 11.5,
+                                    color: AppColors.textMuted)),
+                          ],
+                        ),
+                        if ((a.details ?? '').isNotEmpty)
+                          Text(a.details!,
+                              style: const TextStyle(
+                                  fontSize: 13, color: AppColors.textPrimary)),
+                        if (a.durationDays != null)
+                          Text('Duration: ${a.durationDays} days',
+                              style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textMuted)),
+                        if (a.fineAmount != null)
+                          Text('Fine: ${a.fineAmount}',
+                              style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textMuted)),
+                      ],
+                    ),
+                  )),
+            ]),
+          ],
+          if (c.appeals.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _card('Appeals', [
+              ...c.appeals.map((ap) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(ap.status,
+                                style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: ap.status == 'UPHELD'
+                                        ? AppColors.danger
+                                        : AppColors.success)),
+                            const Spacer(),
+                            Text(_fmt(ap.createdAt),
+                                style: const TextStyle(
+                                    fontSize: 11.5,
+                                    color: AppColors.textMuted)),
+                          ],
+                        ),
+                        Text(ap.reason,
+                            style: const TextStyle(
+                                fontSize: 13, color: AppColors.textPrimary)),
+                      ],
+                    ),
+                  )),
+            ]),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _heroRow(IconData icon, String text) => Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Row(
+          children: [
+            Icon(icon, size: 16, color: Colors.white.withOpacity(0.9)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(text,
+                  style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white.withOpacity(0.95))),
+            ),
+          ],
+        ),
+      );
+
+  Widget _card(String title, List<Widget> children) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title.toUpperCase(),
+              style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textMuted,
+                  letterSpacing: 0.6)),
+          const SizedBox(height: 10),
+          ...children,
+        ],
+      ),
+    );
+  }
+
+  Widget _kv(String k, String v) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+                width: 90,
+                child: Text(k,
+                    style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textMuted))),
+            Expanded(
+                child: Text(v,
+                    style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary))),
+          ],
+        ),
+      );
+
+  Widget _actionButton(String label, IconData icon, VoidCallback onTap,
+          {Color? color}) =>
+      Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: FilledButton.icon(
+            onPressed: _busy ? null : onTap,
+            style: FilledButton.styleFrom(
+              backgroundColor: color ?? AppColors.primary,
+              foregroundColor: AppColors.textOnPrimary,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
+            ),
+            icon: Icon(icon, size: 18),
+            label: Text(label,
+                style:
+                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+          ),
+        ),
+      );
+
+  String _fmt(String iso) {
+    if (iso.isEmpty) return '-';
+    final d = DateTime.tryParse(iso);
+    if (d == null) return iso;
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final hh = d.hour.toString().padLeft(2, '0');
+    final mm = d.minute.toString().padLeft(2, '0');
+    return '${d.day} ${m[d.month - 1]} ${d.year} · $hh:$mm';
+  }
+}

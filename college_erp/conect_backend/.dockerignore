@@ -1,0 +1,13 @@
+node_modules
+dist
+.env
+.env.*
+*.log
+.git
+.gitignore
+.vscode
+.idea
+prisma/migrations
+prisma/seed*.sql
+Dockerfile
+.dockerignore
