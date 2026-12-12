@@ -122,6 +122,29 @@ class AboutSchoolRepository {
     }
   }
 
+  // PATCH /about-school/achievements/:id
+  Future<Map<String, dynamic>> updateAchievement({
+    required String id,
+    required String title,
+    String? description,
+    String? imageUrl,
+  }) async {
+    try {
+      final response = await _dio.patch(
+        '/about-school/achievements/$id',
+        data: {
+          'title': title,
+          'description': description,
+          'imageUrl': imageUrl,
+        },
+      );
+
+      return Map<String, dynamic>.from(response.data);
+    } on DioException catch (error) {
+      throw DioClient.handleError(error);
+    }
+  }
+
   // DELETE /about-school/achievements/:id
   Future<void> deleteAchievement(String id) async {
     try {

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../providers/about_school_provider.dart';
@@ -471,8 +472,11 @@ class _AboutSchoolPageState extends ConsumerState<AboutSchoolPage> {
       );
       if (image == null) return null;
 
+      final cropped = await _cropAboutImage(image.path);
+      if (cropped == null) return null;
+
       return (
-        bytes: await image.readAsBytes(),
+        bytes: await cropped.readAsBytes(),
         name: image.name,
       );
     }
@@ -489,6 +493,12 @@ class _AboutSchoolPageState extends ConsumerState<AboutSchoolPage> {
 
       if (file == null || file.bytes == null) return null;
 
+      if (file.path != null) {
+        final cropped = await _cropAboutImage(file.path!);
+        if (cropped == null) return null;
+        return (bytes: await cropped.readAsBytes(), name: file.name);
+      }
+
       return (
         bytes: file.bytes!,
         name: file.name,
@@ -496,6 +506,35 @@ class _AboutSchoolPageState extends ConsumerState<AboutSchoolPage> {
     }
 
     return null;
+  }
+
+  Future<CroppedFile?> _cropAboutImage(String path) {
+    final screenSize = MediaQuery.sizeOf(context);
+    final cropperWidth = (screenSize.width - 88).clamp(240.0, 480.0).round();
+    final cropperHeight = (screenSize.height - 300).clamp(240.0, 420.0).round();
+
+    return ImageCropper().cropImage(
+      sourcePath: path,
+      maxWidth: 1600,
+      maxHeight: 1200,
+      compressQuality: 88,
+      uiSettings: [
+        AndroidUiSettings(
+          toolbarTitle: 'Crop photo',
+          toolbarColor: _tokens.primary,
+          toolbarWidgetColor: Colors.white,
+          lockAspectRatio: false,
+        ),
+        IOSUiSettings(
+          title: 'Crop photo',
+          aspectRatioLockEnabled: false,
+        ),
+        WebUiSettings(
+          context: context,
+          size: CropperSize(width: cropperWidth, height: cropperHeight),
+        ),
+      ],
+    );
   }
 
   Future<void> _saveLeader(
@@ -572,6 +611,41 @@ class _AboutSchoolPageState extends ConsumerState<AboutSchoolPage> {
           );
 
       _message('Achievement added successfully.');
+      await _refresh();
+    } catch (e) {
+      _message(e.toString(), error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _editAchievement(Map<String, dynamic> achievement) async {
+    if (_saving) return;
+
+    final values = await _showFormDialog(
+      title: 'Edit Achievement',
+      fields: {
+        'Title': _string(achievement['title']),
+        'Description': _string(achievement['description']),
+        'Image URL': _string(achievement['imageUrl']),
+      },
+    );
+
+    if (values == null) return;
+    if ((values['Title'] ?? '').isEmpty) {
+      _message('Achievement title is required.', error: true);
+      return;
+    }
+
+    setState(() => _saving = true);
+    try {
+      await ref.read(aboutSchoolRepositoryProvider).updateAchievement(
+            id: _string(achievement['id']),
+            title: values['Title']!,
+            description: values['Description'],
+            imageUrl: values['Image URL'],
+          );
+      _message('Achievement updated successfully.');
       await _refresh();
     } catch (e) {
       _message(e.toString(), error: true);
@@ -1881,6 +1955,7 @@ class _AboutSchoolPageState extends ConsumerState<AboutSchoolPage> {
     final photo = _string(leader?['photoUrl']);
     final leaderId = _string(leader?['id'], role);
     final designation = _string(leader?['designation']);
+    final biography = _string(leader?['biography']);
 
     return Container(
       decoration: _cardDecoration(t, radius: 15, shadow: true),
@@ -1894,113 +1969,123 @@ class _AboutSchoolPageState extends ConsumerState<AboutSchoolPage> {
                   leader: leader,
                   isAdmin: isAdmin,
                 ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              height: 166,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (photo.isNotEmpty)
-                    Hero(
-                      tag: 'about-school-leader-$leaderId',
-                      child: Image.network(
-                        photo,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) =>
-                            _leaderPhotoPlaceholder(t),
-                      ),
-                    )
-                  else
-                    _leaderPhotoPlaceholder(t),
-                  if (isAdmin && leader != null)
-                    Positioned(
-                      right: 8,
-                      top: 8,
-                      child: Material(
-                        color: t.surface,
-                        shape: const CircleBorder(),
-                        child: IconButton(
-                          tooltip: 'Edit $label',
-                          onPressed: _saving
-                              ? null
-                              : () => _saveLeader(label, leader),
-                          icon: const Icon(
-                            Icons.edit_outlined,
-                            size: 18,
-                          ),
-                          color: t.primary,
-                          visualDensity: VisualDensity.compact,
-                        ),
-                      ),
-                    ),
-                ],
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Hero(
+                tag: 'about-school-leader-$leaderId',
+                child: _leaderAvatar(photo, t, size: 82),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(13, 12, 13, 13),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label.toUpperCase(),
-                    style: TextStyle(
-                      color: t.primary,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 10,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    name.isEmpty ? 'Not added yet' : name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: t.textPrimary,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 15,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    designation.isNotEmpty
-                        ? designation
-                        : leader == null
-                            ? 'Add a profile and photo'
-                            : 'School leadership',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: t.textMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 11),
-                  Row(
-                    children: [
-                      Text(
-                        leader == null ? 'Add profile' : 'View profile',
-                        style: TextStyle(
-                          color: t.primary,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            label.toUpperCase(),
+                            style: TextStyle(
+                              color: t.primary,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 10,
+                              letterSpacing: 1,
+                            ),
+                          ),
                         ),
+                        if (isAdmin && leader != null)
+                          IconButton(
+                            tooltip: 'Edit $label',
+                            onPressed: _saving
+                                ? null
+                                : () => _saveLeader(label, leader),
+                            icon: const Icon(Icons.edit_outlined, size: 18),
+                            color: t.primary,
+                            visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints.tightFor(
+                              width: 32,
+                              height: 32,
+                            ),
+                            padding: EdgeInsets.zero,
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      name.isEmpty ? 'Not added yet' : name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: t.textPrimary,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 15,
                       ),
-                      const Spacer(),
-                      Icon(
-                        Icons.arrow_forward_rounded,
-                        color: t.primary,
-                        size: 16,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      designation.isNotEmpty
+                          ? designation
+                          : leader == null
+                              ? 'Add a profile and photo'
+                              : 'School leadership',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, color: t.textMuted),
+                    ),
+                    if (biography.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        biography,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          height: 1.35,
+                          color: t.textSecondary,
+                        ),
                       ),
                     ],
-                  ),
-                ],
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Text(
+                          leader == null ? 'Add profile' : 'View profile',
+                          style: TextStyle(
+                            color: t.primary,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const Spacer(),
+                        Icon(Icons.arrow_forward_rounded,
+                            color: t.primary, size: 16),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _leaderAvatar(String photo, ThemeTokens t, {required double size}) {
+    return ClipOval(
+      child: SizedBox.square(
+        dimension: size,
+        child: photo.isEmpty
+            ? _leaderPhotoPlaceholder(t)
+            : Image.network(
+                photo,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _leaderPhotoPlaceholder(t),
+              ),
       ),
     );
   }
@@ -2059,35 +2144,66 @@ class _AboutSchoolPageState extends ConsumerState<AboutSchoolPage> {
             ),
             Stack(
               children: [
-                SizedBox(
-                  height: 260,
-                  width: double.infinity,
-                  child: photo.isEmpty
-                      ? _leaderPhotoPlaceholder(t)
-                      : Hero(
-                          tag: 'about-school-leader-$id',
-                          child: Image.network(
-                            photo,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) =>
-                                _leaderPhotoPlaceholder(t),
-                          ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 52, 10),
+                  child: Row(
+                    children: [
+                      Hero(
+                        tag: 'about-school-leader-$id',
+                        child: _leaderAvatar(photo, t, size: 92),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              label.toUpperCase(),
+                              style: TextStyle(
+                                color: t.primary,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.1,
+                                fontSize: 10,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 19,
+                                height: 1.15,
+                                fontWeight: FontWeight.w900,
+                                color: t.textPrimary,
+                              ),
+                            ),
+                            if (designation.isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                designation,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: t.textSecondary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
+                      ),
+                    ],
+                  ),
                 ),
                 Positioned(
-                  top: 10,
-                  right: 10,
-                  child: Material(
-                    color: Colors.black.withOpacity(0.5),
-                    shape: const CircleBorder(),
-                    child: IconButton(
-                      tooltip: 'Close',
-                      onPressed: () => Navigator.pop(sheetContext),
-                      icon: const Icon(
-                        Icons.close,
-                        color: Colors.white,
-                      ),
-                    ),
+                  top: 0,
+                  right: 8,
+                  child: IconButton(
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.pop(sheetContext),
+                    icon: Icon(Icons.close, color: t.textMuted),
                   ),
                 ),
               ],
@@ -2096,38 +2212,7 @@ class _AboutSchoolPageState extends ConsumerState<AboutSchoolPage> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
                 children: [
-                  Text(
-                    label.toUpperCase(),
-                    style: TextStyle(
-                      color: t.primary,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.2,
-                      fontSize: 10,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    name,
-                    style: TextStyle(
-                      fontSize: 23,
-                      height: 1.15,
-                      fontWeight: FontWeight.w900,
-                      color: t.textPrimary,
-                    ),
-                  ),
-                  if (designation.isNotEmpty) ...[
-                    const SizedBox(height: 7),
-                    Text(
-                      designation,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: t.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
                   if (biography.isNotEmpty) ...[
-                    const SizedBox(height: 17),
                     Text(
                       biography,
                       style: TextStyle(
@@ -2210,58 +2295,83 @@ class _AboutSchoolPageState extends ConsumerState<AboutSchoolPage> {
                 child: Container(
                   decoration: _cardDecoration(t, radius: 14),
                   clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(
-                        height: 132,
-                        child: image.isNotEmpty
-                            ? Image.network(
-                                image,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) =>
-                                    _achievementIcon(t),
-                              )
-                            : _achievementIcon(t),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 11, 8, 11),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _string(data['title']),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 13,
-                                      color: t.textPrimary,
-                                    ),
-                                  ),
-                                  if (_string(data['description']).isNotEmpty) ...[
-                                    const SizedBox(height: 5),
-                                    Text(
-                                      _string(data['description']),
-                                      maxLines: 3,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        height: 1.4,
-                                        color: t.textSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                ],
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ClipOval(
+                          child: SizedBox.square(
+                            dimension: 76,
+                            child: image.isNotEmpty
+                                ? Image.network(
+                                    image,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) =>
+                                        _achievementIcon(t),
+                                  )
+                                : _achievementIcon(t),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _string(data['title']),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 14,
+                                  color: t.textPrimary,
+                                ),
                               ),
-                            ),
-                            if (isAdmin)
+                              if (_string(data['description']).isNotEmpty) ...[
+                                const SizedBox(height: 5),
+                                Text(
+                                  _string(data['description']),
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    height: 1.4,
+                                    color: t.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        if (isAdmin)
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
                               IconButton(
                                 visualDensity: VisualDensity.compact,
+                                constraints: const BoxConstraints.tightFor(
+                                  width: 32,
+                                  height: 32,
+                                ),
+                                padding: EdgeInsets.zero,
+                                tooltip: 'Edit achievement',
+                                onPressed: _saving
+                                    ? null
+                                    : () => _editAchievement(data),
+                                icon: Icon(
+                                  Icons.edit_outlined,
+                                  color: t.primary,
+                                  size: 18,
+                                ),
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                constraints: const BoxConstraints.tightFor(
+                                  width: 32,
+                                  height: 32,
+                                ),
+                                padding: EdgeInsets.zero,
                                 tooltip: 'Delete achievement',
                                 onPressed: _saving
                                     ? null
@@ -2279,10 +2389,10 @@ class _AboutSchoolPageState extends ConsumerState<AboutSchoolPage> {
                                   size: 19,
                                 ),
                               ),
-                          ],
-                        ),
-                      ),
-                    ],
+                            ],
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               );
