@@ -7,7 +7,6 @@ dist
 .gitignore
 .vscode
 .idea
-prisma/migrations
 prisma/seed*.sql
 Dockerfile
 .dockerignore

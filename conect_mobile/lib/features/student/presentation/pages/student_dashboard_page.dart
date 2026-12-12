@@ -281,7 +281,7 @@ class _DisciplineHistoryCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: () {
-          context.go('/student/discipline');
+          context.push('/student/discipline');
         },
         borderRadius: BorderRadius.circular(16),
         child: Container(

@@ -79,20 +79,6 @@ class AdminDrawer extends ConsumerWidget {
           _buildItem(context, t, Icons.tune_rounded, 'Settings',
               '/admin/account', location),
 
-          const SizedBox(height: 8),
-
-          // â”€â”€â”€ Quick Actions â”€â”€â”€
-          _sectionLabel(t, 'QUICK ACTIONS'),
-          _buildItem(context, t, Icons.work_rounded, 'Post a Job',
-              '/admin/jobs/create', location,
-              isQuickAction: true),
-          _buildItem(context, t, Icons.event_rounded, 'Create Event',
-              '/admin/events/create', location,
-              isQuickAction: true),
-          _buildItem(context, t, Icons.edit_square, 'Create Post',
-              '/admin/feed/create', location,
-              isQuickAction: true),
-
           const SizedBox(height: 20),
           Divider(height: 1, indent: 24, endIndent: 24, color: t.border),
           const SizedBox(height: 8),
@@ -316,7 +302,7 @@ class AdminDrawer extends ConsumerWidget {
           onTap: onTap ??
               () {
                 Navigator.pop(context);
-                if (!isActive) context.go(path);
+                if (!isActive) context.push(path);
               },
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),

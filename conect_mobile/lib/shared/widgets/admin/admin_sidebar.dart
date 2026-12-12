@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -49,7 +48,7 @@ class AdminSidebar extends ConsumerWidget {
                     _BackToApp(
                       onTap: () {
                         onNavigate?.call();
-                        context.go('/feeds');
+                        context.push('/feeds');
                       },
                     ),
                     const SizedBox(height: AdminSpacing.md),
@@ -67,7 +66,7 @@ class AdminSidebar extends ConsumerWidget {
                         onNavigate?.call();
 
                         if (location != item.path) {
-                          context.go(item.path);
+                          context.push(item.path);
                         }
                       },
                     ),
@@ -278,9 +277,8 @@ class _Tile extends ConsumerWidget {
 
     final foreground = active ? t.primary : t.textPrimary;
 
-    final background = active
-        ? t.primary.withOpacity(0.10)
-        : Colors.transparent;
+    final background =
+        active ? t.primary.withOpacity(0.10) : Colors.transparent;
 
     final radius = BorderRadius.circular(AdminRadius.control);
 
@@ -292,9 +290,7 @@ class _Tile extends ConsumerWidget {
         color: background,
         borderRadius: radius,
         border: Border.all(
-          color: active
-              ? t.primary.withOpacity(0.12)
-              : Colors.transparent,
+          color: active ? t.primary.withOpacity(0.12) : Colors.transparent,
           width: 1,
         ),
       ),
@@ -325,7 +321,6 @@ class _Tile extends ConsumerWidget {
                     ),
                   ),
                 ),
-
               Padding(
                 padding: EdgeInsets.symmetric(
                   horizontal: collapsed ? 0 : AdminSpacing.md,
@@ -340,10 +335,8 @@ class _Tile extends ConsumerWidget {
                       size: AdminSizes.icon,
                       color: foreground,
                     ),
-
                     if (!collapsed) ...[
                       const SizedBox(width: AdminSpacing.md),
-
                       Expanded(
                         child: Text(
                           item.label,
@@ -353,14 +346,12 @@ class _Tile extends ConsumerWidget {
                             fontSize: 13.5,
                             height: 1.2,
                             letterSpacing: 0.1,
-                            fontWeight: active
-                                ? FontWeight.w700
-                                : FontWeight.w500,
+                            fontWeight:
+                                active ? FontWeight.w700 : FontWeight.w500,
                             color: foreground,
                           ),
                         ),
                       ),
-
                       if (active)
                         Container(
                           width: 6,
@@ -461,9 +452,7 @@ class _Footer extends ConsumerWidget {
               ),
             ),
           ),
-
           const SizedBox(width: AdminSpacing.md),
-
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -477,9 +466,7 @@ class _Footer extends ConsumerWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-
                 const SizedBox(height: 2),
-
                 Text(
                   role,
                   maxLines: 1,
@@ -489,9 +476,7 @@ class _Footer extends ConsumerWidget {
               ],
             ),
           ),
-
           const SizedBox(width: AdminSpacing.xs),
-
           signOut,
         ],
       ),

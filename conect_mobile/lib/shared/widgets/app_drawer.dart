@@ -40,9 +40,12 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
     String route, {
     bool push = false,
   }) {
+    final currentPath = _currentPath(context);
     Navigator.of(context).pop();
+    if (currentPath == route) return;
 
-    if (push) {
+    const shellRoots = {'/feeds', '/careers', '/events', '/games', '/campus'};
+    if (push || !shellRoots.contains(route)) {
       context.push(route);
     } else {
       context.go(route);
@@ -133,7 +136,9 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
             Expanded(
               child: ListView(
                 padding: EdgeInsets.zero,
-                physics: const BouncingScrollPhysics(),
+                physics: role == 'ADMIN'
+                    ? const ClampingScrollPhysics()
+                    : const BouncingScrollPhysics(),
                 children: [
                   _buildHeader(
                     ref: ref,
@@ -194,7 +199,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                   // GENERAL MODULES
                   if (!isSuperAdmin) ...[
                     _sectionLabel(t, 'MAIN MENU'),
-                    if (hasModule('feed'))
+                    if (role == 'ADMIN' || hasModule('feed'))
                       _buildItem(
                         t,
                         Icons.dynamic_feed_rounded,
@@ -203,7 +208,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                         route: '/feeds',
                         currentPath: currentPath,
                       ),
-                    if (hasModule('careers'))
+                    if (role == 'ADMIN' || hasModule('careers'))
                       _buildItem(
                         t,
                         Icons.work_rounded,
@@ -263,7 +268,6 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
 
                   if (isRegularAdmin) ...[
                     _sectionLabel(t, 'ADMINISTRATION'),
-
                     _buildGroup(
                       t: t,
                       currentPath: currentPath,
@@ -282,7 +286,6 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                         ),
                       ],
                     ),
-
                     _buildItem(
                       t,
                       Icons.space_dashboard_rounded,
@@ -291,7 +294,6 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                       route: '/admin/home',
                       currentPath: currentPath,
                     ),
-
                     _buildItem(
                       t,
                       Icons.storefront_rounded,
@@ -300,7 +302,6 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                       route: '/admin/store',
                       currentPath: currentPath,
                     ),
-
                     _buildItem(
                       t,
                       Icons.gavel_rounded,
@@ -309,7 +310,6 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                       route: '/admin/discipline',
                       currentPath: currentPath,
                     ),
-
                     _buildGroup(
                       t: t,
                       currentPath: currentPath,
@@ -348,7 +348,6 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                         ),
                       ],
                     ),
-
                     _buildGroup(
                       t: t,
                       currentPath: currentPath,
@@ -377,7 +376,6 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                         ),
                       ],
                     ),
-
                     _buildGroup(
                       t: t,
                       currentPath: currentPath,
@@ -411,7 +409,6 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                         ),
                       ],
                     ),
-
                     _buildGroup(
                       t: t,
                       currentPath: currentPath,
@@ -440,7 +437,6 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                         ),
                       ],
                     ),
-
                     _buildGroup(
                       t: t,
                       currentPath: currentPath,
@@ -464,7 +460,6 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                         ),
                       ],
                     ),
-
                     _buildGroup(
                       t: t,
                       currentPath: currentPath,
@@ -478,7 +473,6 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                         ),
                       ],
                     ),
-
                     _buildGroup(
                       t: t,
                       currentPath: currentPath,
@@ -502,38 +496,6 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                         ),
                       ],
                     ),
-
-                    // QUICK ACTIONS
-                    _buildGroup(
-                      t: t,
-                      currentPath: currentPath,
-                      title: 'Quick Actions',
-                      icon: Icons.flash_on_rounded,
-                      children: [
-                        if (hasModule('careers'))
-                          _entry(
-                            Icons.work_rounded,
-                            'Post a Job',
-                            '/careers/create',
-                            push: true,
-                          ),
-                        if (hasModule('events'))
-                          _entry(
-                            Icons.event_rounded,
-                            'Create Event',
-                            '/events/create',
-                            push: true,
-                          ),
-                        if (hasModule('feed'))
-                          _entry(
-                            Icons.edit_square,
-                            'Create Post',
-                            '/feeds/create',
-                            push: true,
-                          ),
-                      ],
-                    ),
-
                     _buildGroup(
                       t: t,
                       currentPath: currentPath,
@@ -890,7 +852,8 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                       () => _navigate(context, '/admin/college-dashboard'),
                       route: '/admin/college-dashboard',
                       currentPath: currentPath,
-                    ),                    _buildGroup(
+                    ),
+                    _buildGroup(
                       t: t,
                       currentPath: currentPath,
                       title: 'Institution Management',

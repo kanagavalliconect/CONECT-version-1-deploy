@@ -6,6 +6,8 @@ import '../../../../core/theme/theme_tokens.dart';
 import '../../../../features/auth/presentation/providers/auth_provider.dart';
 import 'package:conect_mobile/shared/widgets/app_drawer.dart';
 
+final List<int> _shellBranchHistory = [];
+
 class ShellPage extends ConsumerWidget {
   final StatefulNavigationShell shell;
 
@@ -171,66 +173,81 @@ class ShellPage extends ConsumerWidget {
     // MAIN SHELL - NO DEFAULT HEADER
     // --------------------------------------------------
 
-    return Theme(
-      data: themedData,
-      child: Scaffold(
-        key: shellScaffoldKey,
+    return PopScope<Object?>(
+      canPop: shell.currentIndex == 0 && _shellBranchHistory.isEmpty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
 
-        backgroundColor: backgroundColor,
+        if (_shellBranchHistory.isNotEmpty) {
+          shell.goBranch(
+            _shellBranchHistory.removeLast(),
+            initialLocation: false,
+          );
+        } else if (shell.currentIndex != 0) {
+          shell.goBranch(0, initialLocation: false);
+        }
+      },
+      child: Theme(
+        data: themedData,
+        child: Scaffold(
+          key: shellScaffoldKey,
 
-        // Drawer remains available for individual pages
-        // through shellScaffoldKey.currentState?.openDrawer().
+          backgroundColor: backgroundColor,
 
-        drawer: AppDrawer(),
+          // Drawer remains available for individual pages
+          // through shellScaffoldKey.currentState?.openDrawer().
 
-        // No default AppBar.
-        appBar: null,
+          drawer: AppDrawer(),
 
-        extendBody: false,
+          // No default AppBar.
+          appBar: null,
 
-        // ------------------------------------------------
-        // PAGE CONTENT
-        // ------------------------------------------------
+          extendBody: false,
 
-        body: shell,
+          // ------------------------------------------------
+          // PAGE CONTENT
+          // ------------------------------------------------
 
-        // ------------------------------------------------
-        // ROLE-BASED BOTTOM NAVIGATION
-        // ------------------------------------------------
+          body: shell,
 
-        bottomNavigationBar: availableTabs.isEmpty
-            ? null
-            : SafeArea(
-                top: false,
-                child: Container(
-                  height: 70,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: bottomColor,
-                    border: Border(
-                      top: BorderSide(
-                        color:
-                            Color.lerp(t.border, t.surface, 0.45) ?? t.border,
-                        width: 0.8,
+          // ------------------------------------------------
+          // ROLE-BASED BOTTOM NAVIGATION
+          // ------------------------------------------------
+
+          bottomNavigationBar: availableTabs.isEmpty
+              ? null
+              : SafeArea(
+                  top: false,
+                  child: Container(
+                    height: 70,
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: bottomColor,
+                      border: Border(
+                        top: BorderSide(
+                          color:
+                              Color.lerp(t.border, t.surface, 0.45) ?? t.border,
+                          width: 0.8,
+                        ),
                       ),
                     ),
-                  ),
-                  child: Row(
-                    children: availableTabs.map((tab) {
-                      return Expanded(
-                        child: _buildNavItem(
-                          tab: tab,
-                          isActive: shell.currentIndex == tab.index,
-                          tokens: t,
-                          onTap: () {
-                            _navigateToBranch(tab.index);
-                          },
-                        ),
-                      );
-                    }).toList(),
+                    child: Row(
+                      children: availableTabs.map((tab) {
+                        return Expanded(
+                          child: _buildNavItem(
+                            tab: tab,
+                            isActive: shell.currentIndex == tab.index,
+                            tokens: t,
+                            onTap: () {
+                              _navigateToBranch(tab.index);
+                            },
+                          ),
+                        );
+                      }).toList(),
+                    ),
                   ),
                 ),
-              ),
+        ),
       ),
     );
   }
@@ -240,6 +257,9 @@ class ShellPage extends ConsumerWidget {
   // ------------------------------------------------------
 
   void _navigateToBranch(int index) {
+    if (index != shell.currentIndex) {
+      _shellBranchHistory.add(shell.currentIndex);
+    }
     shell.goBranch(
       index,
       initialLocation: true,

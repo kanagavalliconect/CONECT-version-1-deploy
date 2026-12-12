@@ -1,5 +1,3 @@
-
-
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,9 +21,9 @@ class ParentDashboardPage extends ConsumerWidget {
 
   String money(int amount) {
     return '₹${amount.toString().replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (match) => ',',
-    )}';
+          RegExp(r'\B(?=(\d{3})+(?!\d))'),
+          (match) => ',',
+        )}';
   }
 
   String formatDate(String value) {
@@ -49,7 +47,8 @@ class ParentDashboardPage extends ConsumerWidget {
         leading: IconButton(
           tooltip: 'Open navigation menu',
           icon: const Icon(Icons.menu_rounded, color: Colors.white),
-          onPressed: () => ShellPage.shellScaffoldKey.currentState?.openDrawer(),
+          onPressed: () =>
+              ShellPage.shellScaffoldKey.currentState?.openDrawer(),
         ),
         title: const Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -141,6 +140,7 @@ class ParentDashboardPage extends ConsumerWidget {
       ),
     );
   }
+
   Widget _buildContent(
     BuildContext context,
     ParentDashboardModel data,
@@ -161,7 +161,6 @@ class ParentDashboardPage extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  
                   const SizedBox(height: 25),
 
                   _buildStudentCard(
@@ -281,7 +280,8 @@ class ParentDashboardPage extends ConsumerWidget {
               subtitle: Text(error.toString()),
               trailing: IconButton(
                 icon: const Icon(Icons.refresh),
-                onPressed: () => ref.invalidate(parentTimetableProvider(studentId)),
+                onPressed: () =>
+                    ref.invalidate(parentTimetableProvider(studentId)),
               ),
             ),
           ),
@@ -290,7 +290,8 @@ class ParentDashboardPage extends ConsumerWidget {
                 .whereType<Map>()
                 .map((item) => Map<String, dynamic>.from(item))
                 .toList()
-              ..sort((a, b) => (int.tryParse(a['period']?.toString() ?? '') ?? 0)
+              ..sort((a, b) => (int.tryParse(a['period']?.toString() ?? '') ??
+                      0)
                   .compareTo(int.tryParse(b['period']?.toString() ?? '') ?? 0));
             final room = data['classRoom'] is Map
                 ? Map<String, dynamic>.from(data['classRoom'] as Map)
@@ -300,31 +301,47 @@ class ParentDashboardPage extends ConsumerWidget {
                 .join(' · ');
             return Card(
               clipBehavior: Clip.antiAlias,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
                     child: Row(children: [
-                      Expanded(child: Text(classLabel.isEmpty ? 'Student class' : classLabel,
-                          style: const TextStyle(fontWeight: FontWeight.w700))),
+                      Expanded(
+                          child: Text(
+                              classLabel.isEmpty ? 'Student class' : classLabel,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w700))),
                       IconButton(
                         tooltip: 'Download timetable PDF',
-                        onPressed: items.isEmpty ? null : () => exportTimetablePdf(
-                          title: 'Class timetable',
-                          subtitle: 'Weekly schedule · $classLabel · ${items.length} periods',
-                          headers: const ['DAY', 'PERIOD', 'TIME', 'SUBJECT', 'TEACHER'],
-                          rows: items.map((item) => [
-                            _weekDay(item['dayOfWeek']),
-                            item['period']?.toString() ?? '—',
-                            '${item['startTime'] ?? ''} – ${item['endTime'] ?? ''}',
-                            item['subject']?.toString() ?? '—',
-                            item['teacherName']?.toString() ?? 'Not assigned',
-                          ]).toList(),
-                          fileName: 'parent-child-timetable.pdf',
-                          primaryColor: primary,
-                        ),
+                        onPressed: items.isEmpty
+                            ? null
+                            : () => exportTimetablePdf(
+                                  title: 'Class timetable',
+                                  subtitle:
+                                      'Weekly schedule · $classLabel · ${items.length} periods',
+                                  headers: const [
+                                    'DAY',
+                                    'PERIOD',
+                                    'TIME',
+                                    'SUBJECT',
+                                    'TEACHER'
+                                  ],
+                                  rows: items
+                                      .map((item) => [
+                                            _weekDay(item['dayOfWeek']),
+                                            item['period']?.toString() ?? '—',
+                                            '${item['startTime'] ?? ''} – ${item['endTime'] ?? ''}',
+                                            item['subject']?.toString() ?? '—',
+                                            item['teacherName']?.toString() ??
+                                                'Not assigned',
+                                          ])
+                                      .toList(),
+                                  fileName: 'parent-child-timetable.pdf',
+                                  primaryColor: primary,
+                                ),
                         icon: const Icon(Icons.download_rounded),
                       ),
                     ]),
@@ -332,14 +349,16 @@ class ParentDashboardPage extends ConsumerWidget {
                   if (items.isEmpty)
                     const Padding(
                       padding: EdgeInsets.all(20),
-                      child: Text('No published timetable is available for this class yet.'),
+                      child: Text(
+                          'No published timetable is available for this class yet.'),
                     )
                   else
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: DataTable(
                         headingRowColor: WidgetStatePropertyAll(primary),
-                        headingTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                        headingTextStyle: const TextStyle(
+                            color: Colors.white, fontWeight: FontWeight.w700),
                         columns: const [
                           DataColumn(label: Text('DAY')),
                           DataColumn(label: Text('PERIOD')),
@@ -347,13 +366,20 @@ class ParentDashboardPage extends ConsumerWidget {
                           DataColumn(label: Text('SUBJECT')),
                           DataColumn(label: Text('TEACHER')),
                         ],
-                        rows: items.map((item) => DataRow(cells: [
-                          DataCell(Text(_weekDay(item['dayOfWeek']))),
-                          DataCell(Text(item['period']?.toString() ?? '—')),
-                          DataCell(Text('${item['startTime'] ?? ''} – ${item['endTime'] ?? ''}')),
-                          DataCell(Text(item['subject']?.toString() ?? '—')),
-                          DataCell(Text(item['teacherName']?.toString() ?? 'Not assigned')),
-                        ])).toList(),
+                        rows: items
+                            .map((item) => DataRow(cells: [
+                                  DataCell(Text(_weekDay(item['dayOfWeek']))),
+                                  DataCell(
+                                      Text(item['period']?.toString() ?? '—')),
+                                  DataCell(Text(
+                                      '${item['startTime'] ?? ''} – ${item['endTime'] ?? ''}')),
+                                  DataCell(
+                                      Text(item['subject']?.toString() ?? '—')),
+                                  DataCell(Text(
+                                      item['teacherName']?.toString() ??
+                                          'Not assigned')),
+                                ]))
+                            .toList(),
                       ),
                     ),
                 ],
@@ -366,7 +392,8 @@ class ParentDashboardPage extends ConsumerWidget {
   }
 
   String _weekDay(dynamic value) {
-    final day = value is num ? value.toInt() : int.tryParse(value?.toString() ?? '');
+    final day =
+        value is num ? value.toInt() : int.tryParse(value?.toString() ?? '');
     if (day == null || day < 1 || day > 7) return '—';
     return const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][day - 1];
   }
@@ -391,7 +418,6 @@ class ParentDashboardPage extends ConsumerWidget {
           ),
         ),
         const SizedBox(width: 12),
-
         Container(
           height: 46,
           width: 46,
@@ -405,9 +431,7 @@ class ParentDashboardPage extends ConsumerWidget {
             size: 25,
           ),
         ),
-
         const SizedBox(width: 12),
-
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -428,7 +452,6 @@ class ParentDashboardPage extends ConsumerWidget {
             ],
           ),
         ),
-
         NotificationBell(
           iconColor: textDark,
           buttonColor: Colors.white,
@@ -520,7 +543,8 @@ class ParentDashboardPage extends ConsumerWidget {
                 final classRoom = child['classRoom'];
                 final classLabel = classRoom is Map
                     ? [classRoom['name'], classRoom['section']]
-                        .where((value) => value != null && value.toString().isNotEmpty)
+                        .where((value) =>
+                            value != null && value.toString().isNotEmpty)
                         .join(' · ')
                     : '';
                 return PopupMenuItem<String>(
@@ -532,9 +556,8 @@ class ParentDashboardPage extends ConsumerWidget {
                             ? Icons.check_circle_rounded
                             : Icons.person_outline_rounded,
                         size: 19,
-                        color: id == selectedChildId
-                            ? AppColors.primary
-                            : muted,
+                        color:
+                            id == selectedChildId ? AppColors.primary : muted,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -542,7 +565,8 @@ class ParentDashboardPage extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                            Text(name,
+                                maxLines: 1, overflow: TextOverflow.ellipsis),
                             if (classLabel.isNotEmpty)
                               Text(
                                 classLabel,
@@ -566,7 +590,8 @@ class ParentDashboardPage extends ConsumerWidget {
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.swap_horiz_rounded, color: Colors.white, size: 18),
+                    Icon(Icons.swap_horiz_rounded,
+                        color: Colors.white, size: 18),
                     SizedBox(width: 4),
                     Text(
                       'Switch',
@@ -590,6 +615,7 @@ class ParentDashboardPage extends ConsumerWidget {
       ),
     );
   }
+
   Widget _sectionTitle(String title) {
     return Text(
       title,
@@ -621,7 +647,6 @@ class ParentDashboardPage extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 15),
-
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -653,7 +678,6 @@ class ParentDashboardPage extends ConsumerWidget {
               ],
             ),
           ),
-
           Text(
             '${attendance.percent}%',
             style: const TextStyle(
@@ -732,7 +756,6 @@ class ParentDashboardPage extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -799,7 +822,6 @@ class ParentDashboardPage extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(width: 13),
-
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -830,7 +852,6 @@ class ParentDashboardPage extends ConsumerWidget {
                     ],
                   ),
                 ),
-
                 if (event.rsvp)
                   const Icon(
                     Icons.check_circle,
@@ -848,7 +869,7 @@ class ParentDashboardPage extends ConsumerWidget {
   Widget _buildDisciplineCard(BuildContext context) {
     return InkWell(
       onTap: () {
-        context.go('/parent/discipline');
+        context.push('/parent/discipline');
       },
       borderRadius: BorderRadius.circular(17),
       child: Container(
@@ -884,7 +905,6 @@ class ParentDashboardPage extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: 14),
-
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -908,7 +928,6 @@ class ParentDashboardPage extends ConsumerWidget {
                 ],
               ),
             ),
-
             Icon(
               Icons.arrow_forward_ios_rounded,
               size: 16,

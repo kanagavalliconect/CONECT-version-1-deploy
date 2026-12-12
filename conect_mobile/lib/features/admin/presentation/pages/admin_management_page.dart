@@ -169,7 +169,7 @@ class _ModulesTab extends ConsumerWidget {
               AdminButton(
                 label: 'Open',
                 icon: Icons.arrow_forward,
-                onPressed: () => context.go('/admin/modules'),
+                onPressed: () => context.push('/admin/modules'),
               ),
             ],
           ),
@@ -194,7 +194,7 @@ class _ModulesTab extends ConsumerWidget {
               AdminButton(
                 label: 'Open',
                 icon: Icons.arrow_forward,
-                onPressed: () => context.go('/admin/subscriptions'),
+                onPressed: () => context.push('/admin/subscriptions'),
               ),
             ],
           ),
@@ -232,7 +232,7 @@ class _PaymentsTab extends ConsumerWidget {
               AdminButton(
                 label: 'View',
                 icon: Icons.arrow_forward,
-                onPressed: () => context.go('/admin/payments'),
+                onPressed: () => context.push('/admin/payments'),
               ),
             ],
           ),
@@ -270,7 +270,7 @@ class _ReportsTab extends ConsumerWidget {
               AdminButton(
                 label: 'View',
                 icon: Icons.arrow_forward,
-                onPressed: () => context.go('/admin/reports'),
+                onPressed: () => context.push('/admin/reports'),
               ),
             ],
           ),

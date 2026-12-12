@@ -32,6 +32,8 @@ class FeedPage extends ConsumerStatefulWidget {
 class _FeedPageState extends ConsumerState<FeedPage> {
   final _searchController = TextEditingController();
   final _scrollController = ScrollController();
+  Timer? _autoRefreshTimer;
+  bool _autoRefreshing = false;
 
   String _searchQuery = '';
   String _category = 'ALL';
@@ -54,10 +56,26 @@ class _FeedPageState extends ConsumerState<FeedPage> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    _autoRefreshTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (!mounted) return;
+      final path = GoRouter.of(context).routeInformationProvider.value.uri.path;
+      if (!mounted ||
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+          (path != '/feeds' && path != '/admin/super/feed') ||
+          (_scrollController.hasClients &&
+              _scrollController.position.pixels > 100)) {
+        return;
+      }
+
+      final feedState = ref.read(feedsProvider).valueOrNull;
+      if (feedState == null || feedState.isLoadingMore) return;
+      unawaited(_refreshFeed(withFeedback: false));
+    });
   }
 
   @override
   void dispose() {
+    _autoRefreshTimer?.cancel();
     _scrollController
       ..removeListener(_onScroll)
       ..dispose();
@@ -136,15 +154,21 @@ class _FeedPageState extends ConsumerState<FeedPage> {
     );
   }
 
-  Future<void> _refreshFeed() async {
-    HapticFeedback.mediumImpact();
+  Future<void> _refreshFeed({bool withFeedback = true}) async {
+    if (_autoRefreshing) return;
+    _autoRefreshing = true;
+    if (withFeedback) HapticFeedback.mediumImpact();
 
-    _isRequestingMore = false;
+    try {
+      _isRequestingMore = false;
 
-    await ref.read(feedsProvider.notifier).refresh(
-          category: _category,
-          source: _sourceFilter == 'ALL' ? null : _sourceFilter,
-        );
+      await ref.read(feedsProvider.notifier).refresh(
+            category: _category,
+            source: _sourceFilter == 'ALL' ? null : _sourceFilter,
+          );
+    } finally {
+      _autoRefreshing = false;
+    }
   }
 
   void _changeCategory(String category) {
@@ -1079,9 +1103,13 @@ class _PostCardState extends ConsumerState<_PostCard> {
 
   Future<void> _toggleSave(ThemeTokens t) async {
     HapticFeedback.selectionClick();
-
     try {
-      await ref.read(feedsProvider.notifier).toggleSave(widget.post.id);
+      final isSaved =
+          await ref.read(feedsProvider.notifier).toggleSave(widget.post.id);
+
+      if (isSaved == null) {
+        throw StateError('Could not update the saved post. Please try again.');
+      }
 
       ref.invalidate(savedPostsProvider);
 
@@ -1090,9 +1118,7 @@ class _PostCardState extends ConsumerState<_PostCard> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            widget.post.isSaved
-                ? 'Removed from saved'
-                : 'Saved to your collection',
+            isSaved ? 'Saved to your collection' : 'Removed from saved',
           ),
           duration: const Duration(seconds: 1),
         ),

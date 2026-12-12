@@ -437,26 +437,37 @@ async loginWithGoogle(idToken: string) {
     email: string;
     password: string;
     name: string;
-    schoolId: string;
   }) {
-    const exists = await this.prisma.user.findUnique({
-      where: { email: dto.email },
+    const email = dto.email.trim().toLowerCase();
+    const exists = await this.prisma.user.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' } },
     });
     if (exists) throw new ConflictException('Email already registered');
 
-    const school = await this.prisma.school.findUnique({
-      where: { id: dto.schoolId },
+    // Public accounts belong to a shared community institution. Users should
+    // not need an institution-specific ID to join the public experience.
+    const publicSchool = await this.prisma.school.upsert({
+      where: { code: 'CONECT-PUBLIC-001' },
+      create: {
+        name: 'Conect Public Community',
+        code: 'CONECT-PUBLIC-001',
+        type: 'Public Community',
+        status: 'ACTIVE',
+      },
+      update: {},
     });
-    if (!school) throw new ConflictException('Invalid school');
+    if (publicSchool.status !== 'ACTIVE') {
+      throw new ConflictException('Conect Public Community is currently unavailable.');
+    }
 
     const hashed = await bcrypt.hash(dto.password, 10);
     const user = await this.prisma.user.create({
       data: {
-        email: dto.email,
+        email,
         password: hashed,
-        name: dto.name,
+        name: dto.name.trim(),
         role: 'PUBLIC',
-        schoolId: dto.schoolId,
+        schoolId: publicSchool.id,
       },
     });
 

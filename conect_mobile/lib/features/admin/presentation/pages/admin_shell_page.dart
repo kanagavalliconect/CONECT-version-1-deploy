@@ -119,7 +119,7 @@ class _AdminDrawer extends ConsumerWidget {
                     selectedTileColor: t.primary.withOpacity(0.08),
                     onTap: () {
                       Navigator.of(context).pop();
-                      context.go(item.path);
+                      context.push(item.path);
                     },
                   );
                 }).toList(),

@@ -177,6 +177,31 @@ class _InstitutionProfilePageState
                 _field(t, _state, 'State'),
                 _field(t, _country, 'Country'),
                 _field(t, _pincode, 'Pincode', keyboard: TextInputType.number),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: _saving ? null : _save,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: t.primary,
+                      foregroundColor: t.textOnPrimary,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    icon: _saving
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.save),
+                    label: Text(
+                      _saving ? 'Saving...' : 'Save Institution Profile',
+                    ),
+                  ),
+                ),
               ],
             ),
           );

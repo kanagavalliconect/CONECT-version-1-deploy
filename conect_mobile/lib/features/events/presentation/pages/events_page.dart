@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -39,6 +41,8 @@ class _EventsPageState extends ConsumerState<EventsPage> {
   String _activeFilter = 'All';
   String _institutionFilter = 'ALL';
   String _dateFilter = 'All';
+  Timer? _autoRefreshTimer;
+  bool _autoRefreshing = false;
 
   static const List<String> _filters = [
     'All',
@@ -57,7 +61,32 @@ class _EventsPageState extends ConsumerState<EventsPage> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _autoRefreshTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (!mounted) return;
+      final path = GoRouter.of(context).routeInformationProvider.value.uri.path;
+      if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+          (path != '/events' && path != '/admin/super/events') ||
+          _autoRefreshing) {
+        return;
+      }
+      _autoRefreshing = true;
+      unawaited(
+        ref
+            .read(eventsProvider.notifier)
+            .load(
+              category: _activeFilter == 'All' ? null : _activeFilter,
+              source: _institutionFilter,
+            )
+            .whenComplete(() => _autoRefreshing = false),
+      );
+    });
+  }
+
+  @override
   void dispose() {
+    _autoRefreshTimer?.cancel();
     _searchController.dispose();
     super.dispose();
   }

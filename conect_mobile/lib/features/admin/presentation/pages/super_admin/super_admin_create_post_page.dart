@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../../core/network/dio_client.dart';
 import '../../../../../core/theme/super_admin_theme.dart';
+import '../../../../../features/feeds/presentation/providers/feeds_provider.dart';
 
 class _Target {
   final String id;
@@ -196,6 +197,7 @@ class _SuperAdminCreatePostPageState
       };
 
       await DioClient.instance.client.post('/posts', data: payload);
+      await ref.read(feedsProvider.notifier).refresh();
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

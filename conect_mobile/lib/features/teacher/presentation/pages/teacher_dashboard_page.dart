@@ -22,10 +22,8 @@ class TeacherDashboardPage extends ConsumerStatefulWidget {
       _TeacherDashboardPageState();
 }
 
-class _TeacherDashboardPageState
-    extends ConsumerState<TeacherDashboardPage> {
-  final TextEditingController _searchController =
-      TextEditingController();
+class _TeacherDashboardPageState extends ConsumerState<TeacherDashboardPage> {
+  final TextEditingController _searchController = TextEditingController();
 
   _DashboardFilter _selectedFilter = _DashboardFilter.overview;
 
@@ -104,7 +102,7 @@ class _TeacherDashboardPageState
   }
 
   void _navigate(BuildContext context, String route) {
-    context.go(route);
+    context.push(route);
   }
 
   @override
@@ -161,20 +159,16 @@ class _TeacherDashboardPageState
           section.toLowerCase().contains(search);
     }).toList();
 
-    final showClasses =
-        _selectedFilter == _DashboardFilter.overview ||
-            _selectedFilter == _DashboardFilter.classes;
+    final showClasses = _selectedFilter == _DashboardFilter.overview ||
+        _selectedFilter == _DashboardFilter.classes;
 
-    final showSubjects =
-        _selectedFilter == _DashboardFilter.overview ||
-            _selectedFilter == _DashboardFilter.subjects;
+    final showSubjects = _selectedFilter == _DashboardFilter.overview ||
+        _selectedFilter == _DashboardFilter.subjects;
 
-    final showHomework =
-        _selectedFilter == _DashboardFilter.overview ||
-            _selectedFilter == _DashboardFilter.homework;
+    final showHomework = _selectedFilter == _DashboardFilter.overview ||
+        _selectedFilter == _DashboardFilter.homework;
 
-    final showOverview =
-        _selectedFilter == _DashboardFilter.overview;
+    final showOverview = _selectedFilter == _DashboardFilter.overview;
 
     return Scaffold(
       key: shellScaffoldKey,
@@ -261,22 +255,17 @@ class _TeacherDashboardPageState
                   _WelcomeCard(
                     primary: t.primary,
                   ),
-
                   if (showOverview) ...[
                     const SizedBox(height: 16),
                     const TeacherSelfAttendanceCard(),
                   ],
-
                   const SizedBox(height: 24),
-
                   _sectionHeading(
                     'Dashboard Overview',
                     'View your teaching activities',
                     t,
                   ),
-
                   const SizedBox(height: 14),
-
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
@@ -284,14 +273,13 @@ class _TeacherDashboardPageState
                         _FilterChip(
                           label: 'Overview',
                           icon: Icons.dashboard_outlined,
-                          selected: _selectedFilter ==
-                              _DashboardFilter.overview,
+                          selected:
+                              _selectedFilter == _DashboardFilter.overview,
                           primary: t.primary,
                           surface: t.surface,
                           onTap: () {
                             setState(() {
-                              _selectedFilter =
-                                  _DashboardFilter.overview;
+                              _selectedFilter = _DashboardFilter.overview;
                             });
                           },
                         ),
@@ -299,14 +287,12 @@ class _TeacherDashboardPageState
                         _FilterChip(
                           label: 'Classes',
                           icon: Icons.meeting_room_outlined,
-                          selected: _selectedFilter ==
-                              _DashboardFilter.classes,
+                          selected: _selectedFilter == _DashboardFilter.classes,
                           primary: t.primary,
                           surface: t.surface,
                           onTap: () {
                             setState(() {
-                              _selectedFilter =
-                                  _DashboardFilter.classes;
+                              _selectedFilter = _DashboardFilter.classes;
                             });
                           },
                         ),
@@ -314,14 +300,13 @@ class _TeacherDashboardPageState
                         _FilterChip(
                           label: 'Subjects',
                           icon: Icons.menu_book_outlined,
-                          selected: _selectedFilter ==
-                              _DashboardFilter.subjects,
+                          selected:
+                              _selectedFilter == _DashboardFilter.subjects,
                           primary: t.primary,
                           surface: t.surface,
                           onTap: () {
                             setState(() {
-                              _selectedFilter =
-                                  _DashboardFilter.subjects;
+                              _selectedFilter = _DashboardFilter.subjects;
                             });
                           },
                         ),
@@ -329,21 +314,19 @@ class _TeacherDashboardPageState
                         _FilterChip(
                           label: 'Homework',
                           icon: Icons.assignment_outlined,
-                          selected: _selectedFilter ==
-                              _DashboardFilter.homework,
+                          selected:
+                              _selectedFilter == _DashboardFilter.homework,
                           primary: t.primary,
                           surface: t.surface,
                           onTap: () {
                             setState(() {
-                              _selectedFilter =
-                                  _DashboardFilter.homework;
+                              _selectedFilter = _DashboardFilter.homework;
                             });
                           },
                         ),
                       ],
                     ),
                   ),
-
                   if (showOverview) ...[
                     const SizedBox(height: 24),
                     _sectionHeading(
@@ -365,12 +348,10 @@ class _TeacherDashboardPageState
                         return GridView.count(
                           crossAxisCount: columns,
                           shrinkWrap: true,
-                          physics:
-                              const NeverScrollableScrollPhysics(),
+                          physics: const NeverScrollableScrollPhysics(),
                           crossAxisSpacing: 13,
                           mainAxisSpacing: 13,
-                          childAspectRatio:
-                              width >= 600 ? 1.65 : 1.48,
+                          childAspectRatio: width >= 600 ? 1.65 : 1.48,
                           children: [
                             _DashboardStatCard(
                               title: 'My Classes',
@@ -449,7 +430,6 @@ class _TeacherDashboardPageState
                       },
                     ),
                   ],
-
                   if (showOverview) ...[
                     const SizedBox(height: 28),
                     _sectionHeading(
@@ -522,15 +502,13 @@ class _TeacherDashboardPageState
                         return GridView.builder(
                           itemCount: actions.length,
                           shrinkWrap: true,
-                          physics:
-                              const NeverScrollableScrollPhysics(),
+                          physics: const NeverScrollableScrollPhysics(),
                           gridDelegate:
                               SliverGridDelegateWithFixedCrossAxisCount(
                             crossAxisCount: columns,
                             crossAxisSpacing: 13,
                             mainAxisSpacing: 13,
-                            childAspectRatio:
-                                width >= 600 ? 1.75 : 1.55,
+                            childAspectRatio: width >= 600 ? 1.75 : 1.55,
                           ),
                           itemBuilder: (context, index) {
                             final action = actions[index];
@@ -551,7 +529,6 @@ class _TeacherDashboardPageState
                       },
                     ),
                   ],
-
                   if (showClasses) ...[
                     const SizedBox(height: 28),
                     _sectionHeading(
@@ -567,7 +544,6 @@ class _TeacherDashboardPageState
                       ),
                     ),
                     const SizedBox(height: 14),
-
                     _SearchBox(
                       controller: _searchController,
                       query: _searchQuery,
@@ -587,9 +563,7 @@ class _TeacherDashboardPageState
                         });
                       },
                     ),
-
                     const SizedBox(height: 14),
-
                     classesAsync.when(
                       loading: () => _LoadingIndicator(
                         primary: t.primary,
@@ -599,8 +573,7 @@ class _TeacherDashboardPageState
                         primary: t.primary,
                         textMuted: t.textMuted,
                         surface: t.surface,
-                        onRetry: () =>
-                            ref.invalidate(teacherClassesProvider),
+                        onRetry: () => ref.invalidate(teacherClassesProvider),
                       ),
                       data: (_) {
                         if (filteredClasses.isEmpty) {
@@ -690,7 +663,6 @@ class _TeacherDashboardPageState
                       },
                     ),
                   ],
-
                   if (showSubjects &&
                       (_selectedFilter == _DashboardFilter.subjects ||
                           subjects.isNotEmpty)) ...[
@@ -717,8 +689,7 @@ class _TeacherDashboardPageState
                         primary: t.primary,
                         textMuted: t.textMuted,
                         surface: t.surface,
-                        onRetry: () =>
-                            ref.invalidate(teacherSubjectsProvider),
+                        onRetry: () => ref.invalidate(teacherSubjectsProvider),
                       ),
                       data: (_) {
                         if (subjects.isEmpty) {
@@ -783,7 +754,6 @@ class _TeacherDashboardPageState
                       },
                     ),
                   ],
-
                   if (showHomework) ...[
                     const SizedBox(height: 28),
                     _sectionHeading(
@@ -886,7 +856,6 @@ class _TeacherDashboardPageState
                       },
                     ),
                   ],
-
                   const SizedBox(height: 28),
                 ],
               );
@@ -1117,9 +1086,7 @@ class _FilterChip extends StatelessWidget {
             color: selected ? primary : surface,
             borderRadius: BorderRadius.circular(11),
             border: Border.all(
-              color: selected
-                  ? primary
-                  : const Color(0xFFE2E5E9),
+              color: selected ? primary : const Color(0xFFE2E5E9),
               width: 1,
             ),
           ),
@@ -1826,9 +1793,7 @@ class _ExpandButton extends StatelessWidget {
       child: TextButton.icon(
         onPressed: onTap,
         icon: Icon(
-          expanded
-              ? Icons.keyboard_arrow_up
-              : Icons.keyboard_arrow_down,
+          expanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
           size: 19,
         ),
         label: Text(

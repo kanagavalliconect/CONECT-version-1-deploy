@@ -19,7 +19,6 @@ class _PublicRegisterPageState extends ConsumerState<PublicRegisterPage> {
   final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _pwdCtrl = TextEditingController();
-  final _schoolIdCtrl = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
   bool _loading = false;
@@ -30,7 +29,6 @@ class _PublicRegisterPageState extends ConsumerState<PublicRegisterPage> {
     _nameCtrl.dispose();
     _emailCtrl.dispose();
     _pwdCtrl.dispose();
-    _schoolIdCtrl.dispose();
     super.dispose();
   }
 
@@ -48,7 +46,6 @@ class _PublicRegisterPageState extends ConsumerState<PublicRegisterPage> {
           'name': _nameCtrl.text.trim(),
           'email': _emailCtrl.text.trim(),
           'password': _pwdCtrl.text,
-          'schoolId': _schoolIdCtrl.text.trim(),
         },
       );
 
@@ -239,25 +236,7 @@ class _PublicRegisterPageState extends ConsumerState<PublicRegisterPage> {
                       ),
                       const SizedBox(height: 14),
 
-                      // School ID
-                      TextFormField(
-                        controller: _schoolIdCtrl,
-                        enabled: !_loading,
-                        textInputAction: TextInputAction.done,
-                        onFieldSubmitted: (_) => _register(),
-                        validator: (v) {
-                          if ((v ?? '').trim().isEmpty)
-                            return 'School ID is required';
-                          return null;
-                        },
-                        decoration: const InputDecoration(
-                          labelText: 'School ID',
-                          hintText: 'e.g. school-1',
-                          prefixIcon: Icon(Icons.school_outlined, size: 20),
-                          helperText: 'Ask your school admin for this ID',
-                        ),
-                      ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 10),
 
                       // Register button
                       SizedBox(

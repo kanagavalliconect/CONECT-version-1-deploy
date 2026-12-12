@@ -83,14 +83,26 @@ async function main() {
   // 2. Users (all password: password123)
   // ═══════════════════════════════════════════════════
   const hashed = await bcrypt.hash('password123', 10);
+  const superAdminHashed = await bcrypt.hash('jerinoviya@2026', 10);
 
   // Super Admin
   const admin = await prisma.user.create({
     data: {
-      email: 'admin@school.com',
-      password: hashed,
+      email: 'jerinoviya@admin.com',
+      password: superAdminHashed,
       name: 'Admin User',
       role: 'SUPER_ADMIN',
+      schoolId: school.id,
+    },
+  });
+
+  // School Admin
+  await prisma.user.create({
+    data: {
+      email: 'school@admin.com',
+      password: hashed,
+      name: 'School Admin',
+      role: 'ADMIN',
       schoolId: school.id,
     },
   });
@@ -98,7 +110,7 @@ async function main() {
   // Student
   const student = await prisma.user.create({
     data: {
-      email: 'student@school.com',
+      email: 'school.student@admin.com',
       password: hashed,
       name: 'Aarav Sharma',
       role: 'STUDENT',
@@ -109,7 +121,7 @@ async function main() {
   // Parent (linked to student)
   await prisma.user.create({
     data: {
-      email: 'parent@school.com',
+      email: 'school.parent@admin.com',
       password: hashed,
       name: 'Vikram Singh',
       role: 'PARENT',
@@ -121,7 +133,7 @@ async function main() {
   // Teacher
   const teacher = await prisma.user.create({
     data: {
-      email: 'teacher@school.com',
+      email: 'school.teacher@admin.com',
       password: hashed,
       name: 'Priya Sharma',
       role: 'TEACHER',
@@ -129,10 +141,30 @@ async function main() {
     },
   });
 
+  // Non-teaching Staff
+  const staffUser = await prisma.user.create({
+    data: {
+      email: 'school.staff@admin.com',
+      password: hashed,
+      name: 'School Staff',
+      role: 'STAFF',
+      schoolId: school.id,
+    },
+  });
+  await prisma.staffProfile.create({
+    data: {
+      schoolId: school.id,
+      userId: staffUser.id,
+      employeeNo: 'DEMO-STF-001',
+      designation: 'Office Staff',
+      department: 'Administration',
+    },
+  });
+
   // Extra student for leaderboard variety
   await prisma.user.create({
     data: {
-      email: 'student2@school.com',
+      email: 'school.student2@admin.com',
       password: hashed,
       name: 'Vivaan Gupta',
       role: 'STUDENT',
@@ -221,7 +253,7 @@ async function main() {
   // 9. Chat Messages
   // ═══════════════════════════════════════════════════
   const parent = await prisma.user.findUnique({
-    where: { email: 'parent@school.com' },
+    where: { email: 'school.parent@admin.com' },
   });
   if (parent) {
     await prisma.message.createMany({
@@ -277,12 +309,13 @@ async function main() {
   console.log(`  Messages:    ${counts.messages}`);
   console.log(`  Puzzles:     ${counts.puzzles}`);
 
-  console.log(`\n🔐 Test Logins (all password: password123):`);
-  console.log(`  Super Admin:  admin@school.com`);
-  console.log(`  Student:      student@school.com`);
-  console.log(`  Parent:       parent@school.com`);
-  console.log(`  Teacher:      teacher@school.com`);
-  console.log(`  Student 2:    student2@school.com\n`);
+  console.log(`\n🔐 Test Logins:`);
+  console.log(`  Super Admin:  jerinoviya@admin.com (password: jerinoviya@2026)`);
+  console.log(`  School Admin: school@admin.com (password: password123)`);
+  console.log(`  Teacher:      school.teacher@admin.com (password: password123)`);
+  console.log(`  Student:      school.student@admin.com (password: password123)`);
+  console.log(`  Parent:       school.parent@admin.com (password: password123)`);
+  console.log(`  Staff:        school.staff@admin.com (password: password123)\n`);
 }
 
 main()

@@ -11,6 +11,4 @@ export class RegisterPublicDto {
   @MinLength(6)
   password: string;
 
-  @IsString()
-  schoolId: string;
 }

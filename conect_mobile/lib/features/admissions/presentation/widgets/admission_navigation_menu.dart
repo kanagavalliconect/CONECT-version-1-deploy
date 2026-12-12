@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -29,7 +28,7 @@ class AdmissionNavigationMenu extends StatelessWidget {
           leading: Icon(item.icon),
           title: Text(item.title),
           onTap: () {
-            context.go(item.route);
+            context.push(item.route);
           },
         );
       }).toList(),

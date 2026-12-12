@@ -280,13 +280,24 @@ class _StoreProductFormDialogState extends State<StoreProductFormDialog> {
     );
   }
 
-  Widget _roleChip(String key, String label) => FilterChip(
-        label: Text(label),
-        selected: _allowedRoles.contains(key),
+  Widget _roleChip(String key, String label) {
+    final theme = Theme.of(context);
+    final selected = _allowedRoles.contains(key);
+    return FilterChip(
+        label: Text(
+          label,
+          style: TextStyle(
+            color: selected ? Colors.white : theme.colorScheme.onSurface,
+          ),
+        ),
+        selected: selected,
+        selectedColor: theme.colorScheme.primary,
+        checkmarkColor: Colors.white,
         onSelected: (selected) => setState(() {
           selected ? _allowedRoles.add(key) : _allowedRoles.remove(key);
         }),
       );
+  }
 
   Widget _variantCard(int index, _VariantFields row) => Card(
         margin: const EdgeInsets.only(bottom: 10),

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/theme/theme_tokens.dart';
+import '../../../../features/feeds/presentation/providers/feeds_provider.dart';
 import '../../../../shared/widgets/admin/admin_ui.dart';
 
 class AdminCreatePostPage extends ConsumerStatefulWidget {
@@ -38,6 +39,7 @@ class _AdminCreatePostPageState extends ConsumerState<AdminCreatePostPage> {
         'category': _category,
         'hashtags': _hashtags.text,
       });
+      await ref.read(feedsProvider.notifier).refresh();
       Fluttertoast.showToast(msg: '✅ Post created');
       if (mounted) context.pop();
     } catch (e) {

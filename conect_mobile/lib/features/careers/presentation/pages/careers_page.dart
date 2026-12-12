@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,6 +27,8 @@ class _CareersPageState extends ConsumerState<CareersPage> {
   String _searchQuery = '';
   String _activeFilter = 'All';
   String _institutionFilter = 'ALL';
+  Timer? _autoRefreshTimer;
+  bool _autoRefreshing = false;
 
   static const List<String> _filterOptions = [
     'All',
@@ -35,7 +39,30 @@ class _CareersPageState extends ConsumerState<CareersPage> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _autoRefreshTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (!mounted) return;
+      final path = GoRouter.of(context).routeInformationProvider.value.uri.path;
+      if (!mounted ||
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+          (path != '/careers' && path != '/admin/super/careers') ||
+          _autoRefreshing) {
+        return;
+      }
+      _autoRefreshing = true;
+      unawaited(
+        ref
+            .read(careersProvider.notifier)
+            .refresh(source: _institutionFilter)
+            .whenComplete(() => _autoRefreshing = false),
+      );
+    });
+  }
+
+  @override
   void dispose() {
+    _autoRefreshTimer?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -442,7 +469,9 @@ class _CareersPageState extends ConsumerState<CareersPage> {
           final option = options[index];
           final selected = _institutionFilter == option;
           return ChoiceChip(
-            label: Text(option == 'ALL' ? 'All institutions' : '${option[0]}${option.substring(1).toLowerCase()}'),
+            label: Text(option == 'ALL'
+                ? 'All institutions'
+                : '${option[0]}${option.substring(1).toLowerCase()}'),
             selected: selected,
             showCheckmark: false,
             selectedColor: t.primary,

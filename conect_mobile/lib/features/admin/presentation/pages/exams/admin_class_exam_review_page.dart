@@ -124,7 +124,8 @@ class AdminClassExamReviewPage extends ConsumerWidget {
                         Icons.chevron_right,
                         color: _examPrimary,
                       ),
-                      onTap: () => context.go('/admin/exam-review/${exam.id}'),
+                      onTap: () =>
+                          context.push('/admin/exam-review/${exam.id}'),
                     ),
                   ),
                 ),

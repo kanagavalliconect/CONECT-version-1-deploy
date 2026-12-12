@@ -36,7 +36,8 @@ class _SuperAdminShellState extends ConsumerState<SuperAdminShell> {
       '/admin/super/moderation': 'Content Moderation',
       '/admin/super/events/create': 'Create Event',
     };
-    final headerTitle = headerTitles[location] ?? _headerTitleForLocation(location);
+    final headerTitle =
+        headerTitles[location] ?? _headerTitleForLocation(location);
     final isCreateEvent = location == '/admin/super/events/create';
 
     return Scaffold(
@@ -90,8 +91,8 @@ class _SuperAdminShellState extends ConsumerState<SuperAdminShell> {
     }
     return null;
   }
-  Widget _buildPageHeader(
-      BuildContext context, bool isDesktop, String title,
+
+  Widget _buildPageHeader(BuildContext context, bool isDesktop, String title,
       {bool showBackButton = false}) {
     return Container(
       constraints: const BoxConstraints(minHeight: 60),
@@ -301,7 +302,7 @@ class _SuperAdminShellState extends ConsumerState<SuperAdminShell> {
       child: InkWell(
         onTap: () {
           if (Scaffold.maybeOf(context) != null) Navigator.pop(context);
-          context.go(path);
+          context.push(path);
         },
         borderRadius: BorderRadius.circular(14),
         splashColor: Colors.white.withValues(alpha: 0.08),

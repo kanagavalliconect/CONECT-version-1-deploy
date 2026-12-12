@@ -43,7 +43,7 @@ class _EventsPageState extends ConsumerState<EventsPage> {
           style: const TextStyle(color: Colors.white, fontSize: 14)),
       onTap: () {
         Navigator.pop(context);
-        context.go(path);
+        context.push(path);
       },
     );
   }

@@ -1,4 +1,3 @@
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/dio_client.dart';
@@ -56,9 +55,7 @@ class FeedsNotifier extends StateNotifier<AsyncValue<FeedState>> {
     }
 
     if (data is Map) {
-      final raw = data['posts'] ??
-          data['data'] ??
-          data['items'];
+      final raw = data['posts'] ?? data['data'] ?? data['items'];
 
       if (raw is List) {
         return raw;
@@ -165,8 +162,7 @@ class FeedsNotifier extends StateNotifier<AsyncValue<FeedState>> {
         '/community/feed',
         queryParameters: {
           'limit': 25,
-          if (category != null && category != 'ALL')
-            'category': category,
+          if (category != null && category != 'ALL') 'category': category,
           if (source != null) 'source': source,
         },
       );
@@ -224,8 +220,7 @@ class FeedsNotifier extends StateNotifier<AsyncValue<FeedState>> {
         '/community/feed',
         queryParameters: {
           'limit': 25,
-          if (_category != null && _category != 'ALL')
-            'category': _category,
+          if (_category != null && _category != 'ALL') 'category': _category,
           if (_source != null) 'source': _source,
           if (current.nextCursor != null) 'cursor': current.nextCursor,
         },
@@ -238,7 +233,8 @@ class FeedsNotifier extends StateNotifier<AsyncValue<FeedState>> {
       final hasMore = _extractHasMore(response.data, nextCursor);
 
       // Avoid adding duplicate posts.
-      final existingIds = current.posts.map((p) => '${p.source}:${p.id}').toSet();
+      final existingIds =
+          current.posts.map((p) => '${p.source}:${p.id}').toSet();
 
       final uniquePosts = newPosts
           .where((post) => !existingIds.contains('${post.source}:${post.id}'))
@@ -286,8 +282,7 @@ class FeedsNotifier extends StateNotifier<AsyncValue<FeedState>> {
         '/feeds',
         data: {
           'content': content,
-          if (title != null && title.trim().isNotEmpty)
-            'title': title.trim(),
+          if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
           if (category != null) 'category': category,
           if (hashtags != null && hashtags.trim().isNotEmpty)
             'hashtags': hashtags.trim(),
@@ -403,8 +398,7 @@ class FeedsNotifier extends StateNotifier<AsyncValue<FeedState>> {
       clearReaction: wasSame,
     );
 
-    final updatedPosts = [...current.posts]
-      ..[index] = updated;
+    final updatedPosts = [...current.posts]..[index] = updated;
 
     state = AsyncValue.data(
       current.copyWith(posts: updatedPosts),
@@ -443,15 +437,15 @@ class FeedsNotifier extends StateNotifier<AsyncValue<FeedState>> {
   // SAVE / UNSAVE POST
   // ------------------------------------------------------------
 
-  Future<void> toggleSave(String postId) async {
+  Future<bool?> toggleSave(String postId) async {
     final current = state.valueOrNull;
-    if (current == null) return;
+    if (current == null) return null;
 
     final index = current.posts.indexWhere(
       (post) => post.id == postId,
     );
 
-    if (index == -1) return;
+    if (index == -1) return null;
 
     final original = current.posts[index];
 
@@ -459,17 +453,36 @@ class FeedsNotifier extends StateNotifier<AsyncValue<FeedState>> {
       isSaved: !original.isSaved,
     );
 
-    final updatedPosts = [...current.posts]
-      ..[index] = updated;
+    final updatedPosts = [...current.posts]..[index] = updated;
 
     state = AsyncValue.data(
       current.copyWith(posts: updatedPosts),
     );
 
     try {
-      await DioClient.instance.client.post(
+      final response = await DioClient.instance.client.post(
         '/feeds/$postId/save',
       );
+      final responseData = response.data;
+      final saved = responseData is Map && responseData['saved'] is bool
+          ? responseData['saved'] as bool
+          : updated.isSaved;
+
+      if (saved != updated.isSaved) {
+        final latest = state.valueOrNull ?? current;
+        final latestPosts = [...latest.posts];
+        final latestIndex = latestPosts.indexWhere(
+          (post) => post.id == postId,
+        );
+        if (latestIndex != -1) {
+          latestPosts[latestIndex] = latestPosts[latestIndex].copyWith(
+            isSaved: saved,
+          );
+          state = AsyncValue.data(latest.copyWith(posts: latestPosts));
+        }
+      }
+
+      return saved;
     } catch (_) {
       final latest = state.valueOrNull ?? current;
 
@@ -485,6 +498,7 @@ class FeedsNotifier extends StateNotifier<AsyncValue<FeedState>> {
       state = AsyncValue.data(
         latest.copyWith(posts: rollback),
       );
+      return null;
     }
   }
 
@@ -555,12 +569,10 @@ class FeedsNotifier extends StateNotifier<AsyncValue<FeedState>> {
 
         if (index != -1) {
           final updated = current.posts[index].copyWith(
-            commentsCount:
-                current.posts[index].commentsCount + 1,
+            commentsCount: current.posts[index].commentsCount + 1,
           );
 
-          final posts = [...current.posts]
-            ..[index] = updated;
+          final posts = [...current.posts]..[index] = updated;
 
           state = AsyncValue.data(
             current.copyWith(posts: posts),
@@ -590,12 +602,10 @@ class FeedsNotifier extends StateNotifier<AsyncValue<FeedState>> {
 
     final updated = current.posts[index].copyWith(
       commentsCount:
-          (current.posts[index].commentsCount + delta)
-              .clamp(0, 999999),
+          (current.posts[index].commentsCount + delta).clamp(0, 999999),
     );
 
-    final posts = [...current.posts]
-      ..[index] = updated;
+    final posts = [...current.posts]..[index] = updated;
 
     state = AsyncValue.data(
       current.copyWith(posts: posts),
@@ -612,8 +622,7 @@ final feedsProvider =
   (ref) => FeedsNotifier(),
 );
 
-final commentsProvider =
-    FutureProvider.family<List<dynamic>, String>(
+final commentsProvider = FutureProvider.family<List<dynamic>, String>(
   (ref, postId) {
     return ref.read(feedsProvider.notifier).getComments(postId);
   },

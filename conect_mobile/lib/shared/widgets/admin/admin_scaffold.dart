@@ -34,59 +34,63 @@ class AdminScaffold extends ConsumerWidget {
       appBar: isSchoolStore
           ? null
           : AppBar(
-        automaticallyImplyLeading: false,
-        toolbarHeight: isMobile ? 60 : 68,
-        backgroundColor: t.primary,
-        foregroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        elevation: 2,
-        scrolledUnderElevation: 0,
-        shadowColor: Colors.black.withOpacity(0.15),
-        centerTitle: false,
-        titleSpacing: 4,
-        iconTheme: const IconThemeData(
-          color: Colors.white,
-          size: 24,
-        ),
-        leadingWidth: 56,
-        leading: Builder(
-          builder: (drawerContext) {
-            if (info.isRoot) {
-              return IconButton(
-                tooltip: 'Open navigation menu',
-                icon: const Icon(Icons.menu_rounded),
+              automaticallyImplyLeading: false,
+              toolbarHeight: isMobile ? 60 : 68,
+              backgroundColor: t.primary,
+              foregroundColor: Colors.white,
+              surfaceTintColor: Colors.transparent,
+              elevation: 2,
+              scrolledUnderElevation: 0,
+              shadowColor: Colors.black.withOpacity(0.15),
+              centerTitle: false,
+              titleSpacing: 4,
+              iconTheme: const IconThemeData(
                 color: Colors.white,
-                onPressed: () {
-                  Scaffold.of(drawerContext).openDrawer();
-                },
-              );
-            }
+                size: 24,
+              ),
+              leadingWidth: 56,
+              leading: Builder(
+                builder: (drawerContext) {
+                  if (info.isRoot) {
+                    return IconButton(
+                      tooltip: 'Open navigation menu',
+                      icon: const Icon(Icons.menu_rounded),
+                      color: Colors.white,
+                      onPressed: () {
+                        Scaffold.of(drawerContext).openDrawer();
+                      },
+                    );
+                  }
 
-            return IconButton(
-              tooltip: 'Go back',
-              icon: const Icon(Icons.arrow_back_rounded),
-              color: Colors.white,
-              onPressed: () {
-                context.go(info.parentRoute);
-              },
-            );
-          },
-        ),
-        title: Text(
-          info.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: isMobile ? 17 : 20,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.2,
-          ),
-        ),
-        actions: [
-          const SizedBox(width: 8),
-        ],
-      ),
+                  return IconButton(
+                    tooltip: 'Go back',
+                    icon: const Icon(Icons.arrow_back_rounded),
+                    color: Colors.white,
+                    onPressed: () {
+                      if (context.canPop()) {
+                        context.pop();
+                      } else {
+                        context.go(info.parentRoute);
+                      }
+                    },
+                  );
+                },
+              ),
+              title: Text(
+                info.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: isMobile ? 17 : 20,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.2,
+                ),
+              ),
+              actions: [
+                const SizedBox(width: 8),
+              ],
+            ),
       body: ColoredBox(
         color: t.background,
         child: child,

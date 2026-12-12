@@ -112,12 +112,13 @@ async function main() {
   // 3. Users (all password: password123)
   // ══════════════════════════════════════════════════════
   const hashed = await bcrypt.hash('password123', 10);
+  const superAdminHashed = await bcrypt.hash('jerinoviya@2026', 10);
 
   // Super Admin
   const superAdmin = await prisma.user.create({
     data: {
-      email: 'super@conect.com',
-      password: hashed,
+      email: 'jerinoviya@admin.com',
+      password: superAdminHashed,
       name: 'Super Admin',
       role: 'SUPER_ADMIN',
     },
@@ -137,7 +138,7 @@ async function main() {
   // College Faculty
   await prisma.collegeAdmin.create({
     data: {
-      email: 'faculty@college.com',
+      email: 'college.faculty@admin.com',
       password: hashed,
       name: 'Rajesh Kumar',
       role: 'COLLEGE_FACULTY',
@@ -148,7 +149,7 @@ async function main() {
   // College Student
   await prisma.collegeAdmin.create({
     data: {
-      email: 'cstudent@college.com',
+      email: 'college.student@admin.com',
       password: hashed,
       name: 'Neha Shah',
       role: 'COLLEGE_STUDENT',
@@ -363,11 +364,11 @@ async function main() {
   console.log(`  Colleges:   ${counts.colleges}`);
   console.log(`  Users:      ${counts.users}`);
 
-  console.log(`\n🔐 Test Logins (all password: password123):`);
-  console.log(`  Super Admin:  super@conect.com`);
-  console.log(`  College Admin: college@admin.com`);
-  console.log(`  Faculty:      faculty@college.com`);
-  console.log(`  Student:      cstudent@college.com\n`);
+  console.log(`\n🔐 Test Logins:`);
+  console.log(`  Super Admin:   jerinoviya@admin.com (password: jerinoviya@2026)`);
+  console.log(`  College Admin: college@admin.com (password: password123)`);
+  console.log(`  Faculty:       college.faculty@admin.com (password: password123)`);
+  console.log(`  Student:       college.student@admin.com (password: password123)\n`);
 }
 
 main()
