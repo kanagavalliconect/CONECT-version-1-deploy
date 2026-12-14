@@ -278,7 +278,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                                             'Campus Feed',
                                             style: TextStyle(
                                               color: Colors.white,
-                                              fontSize: 21,
+                                              fontSize: 18,
                                               fontWeight: FontWeight.w800,
                                               letterSpacing: -0.5,
                                             ),
