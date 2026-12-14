@@ -41,9 +41,10 @@ class JobDetailsPage extends ConsumerWidget {
         data: (jobs) {
           final job = jobs.firstWhere((j) => j.id == jobId);
 
-          return Stack(
+          return Column(
             children: [
-              SingleChildScrollView(
+              Expanded(
+                child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -176,13 +177,12 @@ class JobDetailsPage extends ConsumerWidget {
                     ),
                   ],
                 ),
+                ),
               ),
 
-              // ─── STICKY APPLY BUTTON ───
-              Positioned(
-                left: 16,
-                right: 16,
-                bottom: 16,
+              // Keep Apply visible while the job details scroll.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                 child: SizedBox(
                   height: 54,
                   child: ElevatedButton(

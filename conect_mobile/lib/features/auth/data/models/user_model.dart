@@ -11,6 +11,7 @@ class UserModel {
   final String? avatarUrl;
   final String? parentOf;
   final List<String> modules;
+  final List<String> disabledModules;
   final String institutionType;
   final Map<String, dynamic>? theme;
   final String? schoolBannerUrl;
@@ -26,6 +27,7 @@ class UserModel {
     this.parentOf,
     this.institutionType = 'SCHOOL',
     this.modules = const [],
+    this.disabledModules = const [],
     this.theme,
     this.schoolLogoUrl,
     this.schoolBannerUrl,
@@ -56,6 +58,7 @@ class UserModel {
         avatarUrl: json['avatarUrl']?.toString(),
         parentOf: json['parentOf']?.toString(),
         modules: List<String>.from(json['modules'] ?? []),
+        disabledModules: List<String>.from(json['disabledModules'] ?? []),
         institutionType: json['institutionType'] as String? ?? 'SCHOOL',
         theme:
             json['theme'] is Map ? json['theme'] as Map<String, dynamic> : null,
@@ -71,6 +74,7 @@ class UserModel {
         'avatarUrl': avatarUrl,
         'parentOf': parentOf,
         'modules': modules,
+        'disabledModules': disabledModules,
         'institutionType': institutionType,
         'theme': theme,
         'schoolLogoUrl': schoolLogoUrl, // ✅ ADD THIS

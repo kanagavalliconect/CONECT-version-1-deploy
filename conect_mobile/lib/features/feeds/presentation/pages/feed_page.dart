@@ -12,6 +12,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../notifications/presentation/widgets/notification_bell.dart';
 import '../../../../core/theme/theme_tokens.dart';
 import '../../../../core/theme/super_admin_theme.dart';
 import '../../../../shared/widgets/conect_card.dart';
@@ -223,6 +224,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
       child: Stack(
         children: [
           SafeArea(
+            top: false,
             bottom: false,
             child: RefreshIndicator(
               color: t.primary,
@@ -232,121 +234,191 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 cacheExtent: 450,
                 slivers: [
-                  SliverPersistentHeader(
-                    pinned: true,
-                    delegate: _PinnedFeedHeaderDelegate(
-                      child: Container(
-                        padding: const EdgeInsets.fromLTRB(
-                          20,
-                          22,
-                          20,
-                          28,
-                        ),
-                        decoration: BoxDecoration(
-                          color: t.primary,
-                          borderRadius: const BorderRadius.vertical(
-                            bottom: Radius.circular(30),
-                          ),
-                        ),
-                        child: Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 680),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Builder(
-                                      builder: (ctx) {
-                                        return _HeaderActionButton(
-                                          icon: Icons.menu_rounded,
-                                          tooltip: 'Open menu',
-                                          onTap: () {
-                                            HapticFeedback.selectionClick();
-                                            Scaffold.of(ctx).openDrawer();
-                                          },
-                                        );
-                                      },
-                                    ),
-                                    const SizedBox(width: 13),
-                                    const Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _PinnedFeedHeaderDelegate(
+                child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: t.header,
+                      borderRadius: BorderRadius.zero,
+                    ),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final compact = constraints.maxWidth < 520;
+
+                        Widget headerIcon(
+                          IconData icon,
+                          String tooltip, {
+                          VoidCallback? onTap,
+                          bool showBadge = false,
+                        }) {
+                          final size = compact ? 32.0 : 40.0;
+                          return Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: compact ? 1 : 5,
+                            ),
+                            child: Tooltip(
+                              message: tooltip,
+                            child: Material(
+                                color: Colors.white.withOpacity(0.15),
+                                borderRadius: BorderRadius.circular(12),
+                                child: InkWell(
+                                  onTap: onTap,
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: SizedBox(
+                                    width: size,
+                                    height: size,
+                                    child: Center(
+                                      child: Stack(
+                                        clipBehavior: Clip.none,
                                         children: [
-                                          Text(
-                                            'Campus Feed',
-                                            style: TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 18,
-                                              fontWeight: FontWeight.w800,
-                                              letterSpacing: -0.5,
-                                            ),
+                                          Icon(
+                                            icon,
+                                            color: Colors.white,
+                                            size: compact ? 19 : 23,
                                           ),
-                                          SizedBox(height: 4),
-                                          Text(
-                                            'Discover what is happening across your campus',
-                                            maxLines: 2,
-                                            style: TextStyle(
-                                              color: Colors.white70,
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w500,
+                                          if (showBadge)
+                                            Positioned(
+                                              right: -9,
+                                              top: -9,
+                                              child: Container(
+                                                width: 17,
+                                                height: 17,
+                                                decoration: const BoxDecoration(
+                                                  color: Colors.white,
+                                                  shape: BoxShape.circle,
+                                                ),
+                                                alignment: Alignment.center,
+                                                child: const Text(
+                                                  '2',
+                                                  style: TextStyle(
+                                                    color: Color(0xFF111B2D),
+                                                    fontSize: 10,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ),
                                             ),
-                                          ),
                                         ],
                                       ),
                                     ),
-                                    Tooltip(
-                                      message: 'Refresh feed',
-                                      child: Material(
-                                        color: Colors.white.withOpacity(0.12),
-                                        shape: CircleBorder(
-                                          side: BorderSide(
-                                            color:
-                                                Colors.white.withOpacity(0.28),
-                                          ),
-                                        ),
-                                        child: InkWell(
-                                          customBorder: const CircleBorder(),
-                                          onTap: () {
-                                            HapticFeedback.selectionClick();
-                                            _refreshFeed();
-                                          },
-                                          child: const SizedBox.square(
-                                            dimension: 42,
-                                            child: Center(
-                                              child: Icon(
-                                                Icons.sync_rounded,
-                                                color: Colors.white,
-                                                size: 21,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    if (canCreate && !isSuperAdmin)
-                                      _HeaderActionButton(
-                                        icon: Icons.add_rounded,
-                                        tooltip: 'Create post',
-                                        onTap: _openCreatePost,
-                                      ),
-                                  ],
+                                  ),
                                 ),
-                                const SizedBox(height: 22),
-                                _searchBar(t),
-                                const SizedBox(height: 16),
-                                _institutionChips(),
-                                const SizedBox(height: 12),
-                                _categoryChips(t, isSuperAdmin),
-                              ],
+                              ),
+                            ),
+                          );
+                        }
+
+                        final searchAction = headerIcon(
+                          Icons.search_rounded,
+                          'Search feed',
+                          onTap: () => showModalBottomSheet<void>(
+                            context: context,
+                            isScrollControlled: true,
+                            builder: (sheetContext) => SafeArea(
+                              child: Padding(
+                                padding: EdgeInsets.fromLTRB(
+                                  16,
+                                  20,
+                                  16,
+                                  MediaQuery.viewInsetsOf(sheetContext).bottom +
+                                      16,
+                                ),
+                                child: _searchBar(t),
+                              ),
                             ),
                           ),
-                        ),
-                      ),
+                        );
+                        final institutionFilterAction = headerIcon(
+                          Icons.filter_list_rounded,
+                          'Filter institutions',
+                          onTap: () => _showInstitutionFilter(context),
+                        );
+                        final notificationAction = Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: compact ? 1 : 4,
+                          ),
+                          child: const NotificationBell(
+                            iconColor: Colors.white,
+                            buttonColor: Colors.transparent,
+                          ),
+                        );
+                        final profileAction = headerIcon(
+                          Icons.person_outline_rounded,
+                          'Profile',
+                          onTap: () => context.push('/profile'),
+                        );
+                        final createAction = canCreate && !isSuperAdmin
+                            ? headerIcon(
+                                Icons.add_rounded,
+                                'Create post',
+                                onTap: _openCreatePost,
+                              )
+                            : const SizedBox.shrink();
+                        final brand = Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Campus Feed',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: compact ? 15 : 22,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Text(
+                                  'Discover what is happening across your campus.',
+                                  style: TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: compact ? 10 : 13,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        );
+
+                        Widget menuAction(BuildContext drawerContext) =>
+                            headerIcon(
+                              Icons.menu_rounded,
+                              'Open menu',
+                              onTap: () =>
+                                  Scaffold.of(drawerContext).openDrawer(),
+                            );
+
+                        return Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: compact ? 12 : 20,
+                          ),
+                          child: Row(
+                            children: [
+                              Builder(builder: menuAction),
+                              SizedBox(width: compact ? 8 : 13),
+                              Expanded(child: brand),
+                              if (!compact)
+                                headerIcon(
+                                  Icons.sync_rounded,
+                                  'Refresh feed',
+                                  onTap: _refreshFeed,
+                                ),
+                              SizedBox(width: compact ? 2 : 8),
+                              searchAction,
+                              institutionFilterAction,
+                              notificationAction,
+                              profileAction,
+                              createAction,
+                            ],
+                          ),
+                        );
+                      },
                     ),
                   ),
+                ),
+              ),
                   feedAsync.when(
                     loading: () => SliverToBoxAdapter(
                       child: Center(
@@ -602,41 +674,42 @@ class _FeedPageState extends ConsumerState<FeedPage> {
     );
   }
 
-  Widget _institutionChips() {
+  Future<void> _showInstitutionFilter(BuildContext context) async {
     const options = ['ALL', 'SCHOOL', 'COLLEGE'];
-    return SizedBox(
-      height: 36,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: options.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final option = options[index];
-          final selected = _sourceFilter == option;
-          final chipBackground = selected
-              ? SuperAdminTheme.maroonDark
-              : SuperAdminTheme.maroonLight;
-          return ChoiceChip(
-            label: Text(option == 'ALL'
-                ? 'All institutions'
-                : option[0] + option.substring(1).toLowerCase()),
-            selected: selected,
-            showCheckmark: false,
-            selectedColor: chipBackground,
-            backgroundColor: chipBackground,
-            side: BorderSide(
-              color: Colors.white.withOpacity(selected ? 0.85 : 0.35),
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 4, 20, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Filter institutions',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                ),
+              ),
             ),
-            labelStyle: TextStyle(
-              color: Colors.white,
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-            ),
-            onSelected: (_) => _changeSource(option),
-          );
-        },
+            for (final option in options)
+              ListTile(
+                title: Text(option == 'ALL'
+                    ? 'All Institutions'
+                    : option[0] + option.substring(1).toLowerCase()),
+                trailing: _sourceFilter == option
+                    ? const Icon(Icons.check_rounded, color: Color(0xFF111B2D))
+                    : null,
+                onTap: () => Navigator.of(sheetContext).pop(option),
+              ),
+          ],
+        ),
       ),
     );
+
+    if (selected != null && mounted) _changeSource(selected);
   }
 
   static String _label(String category) {
@@ -657,7 +730,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
 
 class _PinnedFeedHeaderDelegate extends SliverPersistentHeaderDelegate {
   final Widget child;
-  static const double _height = 280;
+  static const double _height = 80;
 
   const _PinnedFeedHeaderDelegate({required this.child});
 
@@ -1626,25 +1699,28 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
   bool _ready = false;
   bool _loading = false;
   bool _loadFailed = false;
+  bool _playWhenReady = false;
   bool _lastPlaying = false;
   bool _showControls = true;
 
   @override
   void initState() {
     super.initState();
+    widget.scrollController.addListener(_handleScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _handleScroll());
   }
 
-  Future<void> _initializeController() async {
-    if (_controllerInitialized || !mounted || !_isVisibleEnough()) return;
+  Future<void> _initializeController({bool startPlaying = false}) async {
+    if (_controllerInitialized || !mounted || !_isNearViewport()) return;
     setState(() {
       _controllerInitialized = true;
       _loading = true;
       _loadFailed = false;
+      _playWhenReady = startPlaying;
     });
     _lastPlaying = false;
     _ctrl = VideoPlayerController.networkUrl(Uri.parse(widget.url));
     _ctrl.addListener(_handleControllerChange);
-    widget.scrollController.addListener(_handleScroll);
     try {
       await _ctrl.initialize();
       await _ctrl.setLooping(true);
@@ -1653,15 +1729,15 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
         _ready = true;
         _loading = false;
       });
-      await _ctrl.play();
-      _pauseIfOffscreen();
+      if (_playWhenReady && _isVisibleEnough()) await _ctrl.play();
+      _playWhenReady = false;
     } catch (_) {
       if (!mounted) return;
-      widget.scrollController.removeListener(_handleScroll);
       _ctrl
         ..removeListener(_handleControllerChange)
         ..dispose();
       _controllerInitialized = false;
+      _playWhenReady = false;
       setState(() {
         _ready = false;
         _loading = false;
@@ -1674,15 +1750,12 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
   void didUpdateWidget(covariant _VideoPlayerWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.scrollController != widget.scrollController) {
-      if (_controllerInitialized) {
-        oldWidget.scrollController.removeListener(_handleScroll);
-        widget.scrollController.addListener(_handleScroll);
-      }
+      oldWidget.scrollController.removeListener(_handleScroll);
+      widget.scrollController.addListener(_handleScroll);
     }
     if (oldWidget.url != widget.url) {
       _controlsHideTimer?.cancel();
       if (_controllerInitialized) {
-        oldWidget.scrollController.removeListener(_handleScroll);
         _ctrl
           ..removeListener(_handleControllerChange)
           ..dispose();
@@ -1691,7 +1764,9 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
       _controllerInitialized = false;
       _loading = false;
       _loadFailed = false;
+      _playWhenReady = false;
       _showControls = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _handleScroll());
     }
   }
 
@@ -1733,10 +1808,29 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
     _scrollCheckTimer = Timer(const Duration(milliseconds: 80), () {
       _scrollCheckTimer = null;
       if (!mounted) return;
-      if (_controllerInitialized) {
+      if (!_controllerInitialized) {
+        if (!_loadFailed && _isNearViewport()) _initializeController();
+      } else {
         _pauseIfOffscreen();
       }
     });
+  }
+
+  bool _isNearViewport() {
+    final videoObject = context.findRenderObject();
+    if (videoObject is! RenderBox || !videoObject.attached) return false;
+    if (!widget.scrollController.hasClients) return true;
+
+    final viewportObject = widget
+        .scrollController.position.context.storageContext
+        .findRenderObject();
+    if (viewportObject is! RenderBox || !viewportObject.attached) return true;
+
+    final videoRect = videoObject.localToGlobal(Offset.zero) & videoObject.size;
+    final viewportRect =
+        viewportObject.localToGlobal(Offset.zero) & viewportObject.size;
+    return videoRect.bottom >= viewportRect.top - 250 &&
+        videoRect.top <= viewportRect.bottom + 250;
   }
 
   bool _isVisibleEnough() {
@@ -1765,10 +1859,13 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
 
   Future<void> _togglePlayback() async {
     if (!_controllerInitialized) {
-      await _initializeController();
+      await _initializeController(startPlaying: true);
       return;
     }
-    if (!_ready) return;
+    if (!_ready) {
+      if (_loading) _playWhenReady = true;
+      return;
+    }
     if (_ctrl.value.isPlaying) {
       await _ctrl.pause();
     } else if (_isVisibleEnough()) {
@@ -1780,8 +1877,8 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
   void dispose() {
     _scrollCheckTimer?.cancel();
     _controlsHideTimer?.cancel();
+    widget.scrollController.removeListener(_handleScroll);
     if (_controllerInitialized) {
-      widget.scrollController.removeListener(_handleScroll);
       _ctrl
         ..removeListener(_handleControllerChange)
         ..dispose();
@@ -1822,22 +1919,20 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
       );
     }
 
-    final actualRatio = _ctrl.value.aspectRatio;
-    final aspectRatio =
-        actualRatio.isFinite && actualRatio > 0 ? actualRatio : 16 / 9;
-
     return AspectRatio(
-      aspectRatio: aspectRatio,
+      aspectRatio: 16 / 9,
       child: Stack(
         fit: StackFit.expand,
         children: [
           const ColoredBox(color: Colors.black),
-          FittedBox(
-            fit: BoxFit.contain,
-            child: SizedBox(
-              width: _ctrl.value.size.width,
-              height: _ctrl.value.size.height,
-              child: VideoPlayer(_ctrl),
+          ClipRect(
+            child: FittedBox(
+              fit: BoxFit.cover,
+              child: SizedBox(
+                width: _ctrl.value.size.width,
+                height: _ctrl.value.size.height,
+                child: VideoPlayer(_ctrl),
+              ),
             ),
           ),
           Positioned.fill(

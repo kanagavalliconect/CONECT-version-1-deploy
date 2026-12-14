@@ -288,14 +288,20 @@ async loginWithGoogle(idToken: string) {
     const theme = schoolId ? await this.getAssignedTheme(schoolId) : null;
 
     let modules: string[] = [];
+    let disabledModules: string[] = [];
     if (role === 'SUPER_ADMIN') {
       modules = ['*'];
     } else if (schoolId) {
-      const schoolModules = await this.prisma.schoolModule.findMany({
-        where: { schoolId, enabled: true },
-        select: { moduleKey: true },
+      const moduleStates = await this.prisma.schoolModule.findMany({
+        where: { schoolId },
+        select: { moduleKey: true, enabled: true },
       });
-      modules = schoolModules.map((m) => m.moduleKey);
+      modules = moduleStates
+        .filter((m) => m.enabled)
+        .map((m) => m.moduleKey);
+      disabledModules = moduleStates
+        .filter((m) => !m.enabled)
+        .map((m) => m.moduleKey);
     }
 
     return {
@@ -305,6 +311,7 @@ async loginWithGoogle(idToken: string) {
         ...fullUser,
         email,
         modules,
+        disabledModules,
         theme,
         institutionType: fullUser?.school?.institutionType ?? 'SCHOOL',
       },
@@ -396,20 +403,27 @@ async loginWithGoogle(idToken: string) {
     const theme = user.schoolId ? await this.getAssignedTheme(user.schoolId) : null;
 
     let modules: string[] = [];
+    let disabledModules: string[] = [];
     if (user.role === 'SUPER_ADMIN') {
       modules = ['*'];
     } else {
-      const schoolModules = await this.prisma.schoolModule.findMany({
-        where: { schoolId: user.schoolId, enabled: true },
-        select: { moduleKey: true },
+      const moduleStates = await this.prisma.schoolModule.findMany({
+        where: { schoolId: user.schoolId },
+        select: { moduleKey: true, enabled: true },
       });
-      modules = schoolModules.map((m) => m.moduleKey);
+      modules = moduleStates
+        .filter((m) => m.enabled)
+        .map((m) => m.moduleKey);
+      disabledModules = moduleStates
+        .filter((m) => !m.enabled)
+        .map((m) => m.moduleKey);
     }
 
     return {
       ...user,
       email: user.role === Role.PUBLIC ? tokenEmail ?? user.email : user.email,
       modules,
+      disabledModules,
       theme,
       institutionType: user.school?.institutionType ?? 'SCHOOL',
     };

@@ -37,6 +37,41 @@ const VALID_COLLEGE_MODULES = [
 export class CollegesService {
   constructor(private prisma: PrismaService) {}
 
+  private async ensureSocialModuleCatalog() {
+    await this.prisma.$transaction([
+      this.prisma.module.upsert({
+        where: { key: 'feed' },
+        create: {
+          key: 'feed',
+          name: 'Campus Feed',
+          description: 'Campus posts, photos, and videos.',
+          category: 'Communications',
+          icon: 'dynamic_feed',
+          price: 0,
+          defaultPrice: 0,
+          isCore: false,
+          displayOrder: 150,
+        },
+        update: {},
+      }),
+      this.prisma.module.upsert({
+        where: { key: 'careers' },
+        create: {
+          key: 'careers',
+          name: 'Campus Careers',
+          description: 'Browse and manage campus job opportunities.',
+          category: 'Campus Life',
+          icon: 'work',
+          price: 0,
+          defaultPrice: 0,
+          isCore: false,
+          displayOrder: 160,
+        },
+        update: {},
+      }),
+    ]);
+  }
+
   // ═══════════════════════════════════════════════════
   // LIST
   // ═══════════════════════════════════════════════════
@@ -533,8 +568,9 @@ export class CollegesService {
   // MODULE CATALOG
   // ═══════════════════════════════════════════════════
   async getModuleCatalog() {
+    await this.ensureSocialModuleCatalog();
     return this.prisma.module.findMany({
-      where: { category: 'College' },
+      where: { OR: [{ category: 'College' }, { key: { in: ['feed', 'careers'] } }] },
       orderBy: [{ category: 'asc' }, { displayOrder: 'asc' }],
     });
   }
@@ -558,8 +594,9 @@ export class CollegesService {
     });
     if (!college) throw new NotFoundException('College not found');
 
+    await this.ensureSocialModuleCatalog();
     const catalog = await this.prisma.module.findMany({
-      where: { category: 'College' },
+      where: { OR: [{ category: 'College' }, { key: { in: ['feed', 'careers'] } }] },
       orderBy: [{ category: 'asc' }, { displayOrder: 'asc' }],
     });
     const collegeModules = await this.prisma.schoolModule.findMany({
@@ -579,7 +616,7 @@ export class CollegesService {
         icon: mod.icon,
         defaultPrice: mod.defaultPrice,
         isCore: mod.isCore,
-        enabled: sm?.enabled ?? false,
+        enabled: sm?.enabled ?? ['feed', 'careers'].includes(mod.key),
         activatedAt: sm?.activatedAt?.toISOString() ?? null,
         expiresAt: sm?.expiresAt?.toISOString() ?? null,
         price: sm?.price ?? null,
@@ -594,7 +631,9 @@ export class CollegesService {
       college,
       categories: byCategory,
       totalModules: catalog.length,
-      enabledCount: collegeModules.filter((m) => m.enabled).length,
+      enabledCount: catalog.filter((mod) =>
+        moduleMap.get(mod.key)?.enabled ?? ['feed', 'careers'].includes(mod.key),
+      ).length,
     };
   }
 

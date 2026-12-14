@@ -56,6 +56,20 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
   bool get _isOwnProfile => widget.userId == null;
 
+  String? _postsOwnerId() {
+    final requestedId = widget.userId;
+    if (requestedId != null && requestedId.isNotEmpty) return requestedId;
+
+    final user = ref.read(authProvider).user;
+    final id = user?.id;
+    if (id == null || id.isEmpty) return null;
+    if (id.startsWith('SCHOOL:') || id.startsWith('COLLEGE:')) return id;
+
+    final isCollege = user!.institutionType.toUpperCase() == 'COLLEGE' ||
+        user.role.toUpperCase().startsWith('COLLEGE_');
+    return '${isCollege ? 'COLLEGE' : 'SCHOOL'}:$id';
+  }
+
   /// Back arrow when this profile was opened on top of another screen,
   /// drawer menu when it is a root / drawer destination.
   bool _canGoBack(BuildContext context) {
@@ -99,7 +113,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   Future<void> _loadMore() async {
     if (_loadingMore || !mounted) return;
 
-    final id = widget.userId ?? ref.read(authProvider).user?.id;
+    final id = _postsOwnerId();
 
     if (id == null || id.isEmpty) return;
 
@@ -123,11 +137,14 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       ref.invalidate(userProfileProvider(widget.userId!));
     }
 
-    final id = widget.userId ?? ref.read(authProvider).user?.id;
+    final id = _postsOwnerId();
+    final profileId = widget.userId ?? ref.read(authProvider).user?.id;
 
     if (id != null && id.isNotEmpty) {
-      ref.invalidate(profileFollowersProvider(id));
-      ref.invalidate(profileFollowingProvider(id));
+      if (profileId != null && profileId.isNotEmpty) {
+        ref.invalidate(profileFollowersProvider(profileId));
+        ref.invalidate(profileFollowingProvider(profileId));
+      }
       await ref.read(profilePostsNotifierProvider(id).notifier).loadInitial();
     }
   }
@@ -663,8 +680,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     ProfileModel profile,
     ThemeTokens theme,
   ) {
+    final postsOwnerId =
+        _isOwnProfile ? _postsOwnerId() ?? profile.id : profile.id;
     final postsAsync = ref.watch(
-      profilePostsNotifierProvider(profile.id),
+      profilePostsNotifierProvider(postsOwnerId),
     );
 
     return RefreshIndicator(
@@ -722,7 +741,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     onRetry: () {
                       ref
                           .read(
-                            profilePostsNotifierProvider(profile.id).notifier,
+                            profilePostsNotifierProvider(postsOwnerId).notifier,
                           )
                           .loadInitial();
                     },

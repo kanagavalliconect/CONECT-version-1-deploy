@@ -50,8 +50,16 @@ class AuthState {
     // Super Admin has access to all modules.
     if (currentUser.role == 'SUPER_ADMIN') return true;
 
-    // Other roles are restricted to their assigned modules.
-    return currentUser.modules.contains(key) ||
+    // Enabled modules are granted; explicit disabled entries take priority.
+    final normalizedKey = key.toLowerCase();
+    final disabled = currentUser.disabledModules
+        .map((module) => module.toLowerCase())
+        .contains(normalizedKey);
+    if (disabled) return false;
+
+    return currentUser.modules
+            .map((module) => module.toLowerCase())
+            .contains(normalizedKey) ||
         currentUser.modules.contains('*');
   }
 

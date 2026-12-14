@@ -325,6 +325,22 @@ class AdminScaffold extends ConsumerWidget {
     // ATTENDANCE
     // ----------------------------------------------------------
 
+    if (location == '/admin/attendance/teachers') {
+      return const _ScaffoldInfo(
+        title: 'Teacher Attendance',
+        parentRoute: '/admin/home',
+        isRoot: true,
+      );
+    }
+
+    if (location == '/admin/attendance/substitutes') {
+      return const _ScaffoldInfo(
+        title: 'Substitute Teachers',
+        parentRoute: '/admin/home',
+        isRoot: true,
+      );
+    }
+
     if (location == '/admin/attendance/daily') {
       return const _ScaffoldInfo(
         title: 'Daily Attendance',
@@ -425,6 +441,14 @@ class AdminScaffold extends ConsumerWidget {
     // ----------------------------------------------------------
     // CAMPUS FEED
     // ----------------------------------------------------------
+
+    if (location == '/admin/feed') {
+      return const _ScaffoldInfo(
+        title: 'Campus Feed Admin',
+        parentRoute: '/admin/home',
+        isRoot: true,
+      );
+    }
 
     if (location == '/admin/feed/posts') {
       return const _ScaffoldInfo(

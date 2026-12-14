@@ -8,7 +8,7 @@ import * as bcrypt from 'bcrypt';
 const VALID_MODULES = [
   'diary', 'attendance', 'fees', 'lms', 'transport', 'library',
   'hostel', 'discipline', 'camera', 'feed_ads', 'admission_crm',
-  'payroll', 'events', 'games',
+  'payroll', 'events', 'games', 'feed', 'careers', 'chat',
 ];
 
 const DEFAULT_SCHOOL_MODULE_CATALOG = [
@@ -22,6 +22,9 @@ const DEFAULT_SCHOOL_MODULE_CATALOG = [
   ['discipline', 'Discipline', 'Student conduct reports and follow-up.', 'Student Support', 'balance'],
   ['camera', 'Campus Camera', 'Campus camera and safety tools.', 'Operations', 'videocam'],
   ['feed_ads', 'Campus Feed Promotions', 'Promoted announcements in the campus feed.', 'Communications', 'campaign'],
+  ['feed', 'Campus Feed', 'Campus posts, photos, and videos.', 'Communications', 'dynamic_feed'],
+  ['careers', 'Campus Careers', 'Browse and manage campus job opportunities.', 'Campus Life', 'work'],
+  ['chat', 'Messages', 'Messages between parents, students, teachers, and staff.', 'Communications', 'chat'],
   ['admission_crm', 'Admissions CRM', 'Admission enquiries and applicant follow-up.', 'Admissions', 'person_add'],
   ['payroll', 'Payroll', 'Staff payroll and payment administration.', 'Finance', 'payments'],
   ['events', 'Events', 'Create and manage school events.', 'Campus Life', 'event'],
@@ -887,7 +890,7 @@ export class SchoolsService {
         icon: mod.icon,
         defaultPrice: mod.defaultPrice,
         isCore: mod.isCore,
-        enabled: sm?.enabled ?? false,
+        enabled: sm?.enabled ?? ['feed', 'careers', 'fees', 'chat'].includes(mod.key),
         activatedAt: sm?.activatedAt?.toISOString() ?? null,
         expiresAt: sm?.expiresAt?.toISOString() ?? null,
         price: sm?.price ?? null,
@@ -903,7 +906,10 @@ export class SchoolsService {
       school,
       categories: byCategory,
       totalModules: catalog.length,
-      enabledCount: schoolModules.filter((m) => m.enabled).length,
+      enabledCount: catalog.filter((mod) =>
+        moduleMap.get(mod.key)?.enabled ??
+          ['feed', 'careers', 'fees', 'chat'].includes(mod.key),
+      ).length,
     };
   }
 
@@ -1046,13 +1052,18 @@ export class SchoolsService {
   }
 
   async hasModule(schoolId: string, moduleKey: string): Promise<boolean> {
-    const module = await this.prisma.module.findUnique({ where: { key: moduleKey } });
-    if (module?.isCore) return true;
-
     const record = await this.prisma.schoolModule.findUnique({
       where: { schoolId_moduleKey: { schoolId, moduleKey } },
     });
-    return record?.enabled ?? false;
+    if (record) return record.enabled;
+
+    const module = await this.prisma.module.findUnique({ where: { key: moduleKey } });
+    if (module?.isCore) return true;
+
+    // These features predate complete institution module provisioning. Keep
+    // them available for existing institutions unless Super Admin explicitly
+    // creates a disabled module record.
+    return ['feed', 'careers', 'fees', 'chat'].includes(moduleKey);
   }
 
   async getAllPayments() {

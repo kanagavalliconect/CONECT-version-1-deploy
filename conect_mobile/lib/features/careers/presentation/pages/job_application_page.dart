@@ -228,10 +228,17 @@ class _JobApplicationPageState extends ConsumerState<JobApplicationPage> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text('Apply: Step ${_step + 1} of 3'),
-        backgroundColor: AppColors.surface,
+        backgroundColor: const Color(0xFF0F172A),
+        foregroundColor: Colors.white,
+        iconTheme: const IconThemeData(color: Colors.white),
+        titleTextStyle: const TextStyle(
+          color: Colors.white,
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
+        ),
         elevation: 0.5,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: AppColors.textPrimary),
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => context.pop(),
         ),
       ),

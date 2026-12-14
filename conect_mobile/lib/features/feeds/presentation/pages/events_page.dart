@@ -102,6 +102,7 @@ class _EventsPageState extends ConsumerState<EventsPage> {
             )
           : null,
       body: SafeArea(
+        top: false,
         bottom: false,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -109,7 +110,7 @@ class _EventsPageState extends ConsumerState<EventsPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // â”€â”€â”€ HERO HEADER (Includes Search + Chips inside) â”€â”€â”€
-              _buildHeroHeader(t, eventsAsync, isSuperAdmin, user),
+              _buildHeroHeader(t, eventsAsync, user),
 
               // â”€â”€â”€ EVENT LIST â”€â”€â”€
               eventsAsync.when(
@@ -221,12 +222,10 @@ class _EventsPageState extends ConsumerState<EventsPage> {
   Widget _buildHeroHeader(
       ThemeTokens t,
       AsyncValue<List<EventModel>> eventsAsync,
-      bool isSuperAdmin,
       dynamic user) {
     final events = eventsAsync.valueOrNull ?? [];
     final now = DateTime.now();
     final weekFromNow = now.add(const Duration(days: 7));
-
     final upcoming = events.where((e) => !e.isPast).length;
     final thisWeek = events
         .where((e) =>
@@ -235,235 +234,251 @@ class _EventsPageState extends ConsumerState<EventsPage> {
             e.startAt.isBefore(weekFromNow))
         .length;
     final totalAttending = events.where((e) => e.rsvp).length;
-
     final isAdmin = user?.role == 'ADMIN' || user?.role == 'SUPER_ADMIN';
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
-      decoration: BoxDecoration(
-        gradient: isSuperAdmin ? null : t.primaryGradient,
-        color: isSuperAdmin ? SuperAdminTheme.maroonPrimary : null,
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(32)),
-        boxShadow: [
-          BoxShadow(
-            color: (isSuperAdmin ? SuperAdminTheme.maroonPrimary : t.primary)
-                .withOpacity(0.25),
-            blurRadius: 28,
-            offset: const Offset(0, 12),
-          ),
-        ],
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header Row
-              Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          color: t.header,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1000),
+              child: Row(
                 children: [
                   Builder(
-                    builder: (ctx) => GestureDetector(
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        Scaffold.of(ctx).openDrawer();
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.15),
-                          borderRadius: BorderRadius.circular(10),
+                    builder: (drawerContext) => Material(
+                      color: Colors.white.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(12),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          Scaffold.of(drawerContext).openDrawer();
+                        },
+                        child: const SizedBox(
+                          width: 42,
+                          height: 42,
+                          child: Icon(Icons.menu_rounded,
+                              color: Colors.white, size: 21),
                         ),
-                        child: const Icon(Icons.menu_rounded,
-                            color: Colors.white, size: 22),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 13),
                   const Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
                           'Campus Events',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.5),
+                            color: Colors.white,
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.3,
+                          ),
                         ),
                         SizedBox(height: 2),
                         Text(
-                          'Discover what\'s happening on campus',
+                          'Discover what is happening on campus.',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              color: Colors.white70,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500),
+                            color: Colors.white70,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ],
                     ),
                   ),
                   if (isAdmin)
-                    GestureDetector(
-                      onTap: () => context.push('/events/create'),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.add, color: Colors.white, size: 14),
-                            SizedBox(width: 4),
-                            Text('Create',
+                    Material(
+                      color: Colors.white.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(12),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => context.push('/events/create'),
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 12),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.add_rounded,
+                                  color: Colors.white, size: 18),
+                              SizedBox(width: 5),
+                              Text(
+                                'Create',
                                 style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800)),
-                          ],
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                 ],
               ),
-              const SizedBox(height: 20),
-              // Stats Row
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: Colors.white.withOpacity(0.15)),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    _heroStat('$upcoming', 'Upcoming'),
-                    _divider(),
-                    _heroStat('$thisWeek', 'This Week'),
-                    _divider(),
-                    _heroStat('$totalAttending', 'Attending'),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-              // Search bar (inside maroon header)
-              TextField(
-                controller: _searchController,
-                onChanged: (v) =>
-                    setState(() => _searchQuery = v.toLowerCase()),
-                decoration: InputDecoration(
-                  hintText: 'Search events, locations...',
-                  hintStyle:
-                      const TextStyle(fontSize: 14, color: Colors.black54),
-                  prefixIcon: const Icon(Icons.search_rounded,
-                      color: Colors.black54, size: 22),
-                  suffixIcon: _searchController.text.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.close, size: 20),
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() => _searchQuery = '');
-                          },
-                        )
-                      : null,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none),
-                  enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none),
-                  focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: t.accent, width: 1.5)),
-                ),
-              ),
-              const SizedBox(height: 12),
-              // Filter chips (inside maroon header)
-              SizedBox(
-                height: 36,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _filters.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (_, i) {
-                    final f = _filters[i];
-                    final isSelected = _activeFilter == f;
-                    return GestureDetector(
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        setState(() => _activeFilter = f);
-                        ref
-                            .read(eventsProvider.notifier)
-                            .load(category: f == 'All' ? null : f);
-                      },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? Colors.white
-                              : Colors.white.withOpacity(0.15),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: isSelected
-                                ? Colors.white
-                                : Colors.white.withOpacity(0.25),
-                            width: 1.2,
-                          ),
-                        ),
-                        child: Text(
-                          f,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: isSelected
-                                ? SuperAdminTheme.maroonPrimary
-                                : Colors.white,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
+            ),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _divider() =>
-      Container(width: 1, height: 30, color: Colors.white.withOpacity(0.2));
-
-  Widget _heroStat(String value, String label) {
-    return Column(
-      children: [
-        Text(value,
-            style: const TextStyle(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.w800)),
-        const SizedBox(height: 4),
-        Text(label,
-            style: TextStyle(
-                color: Colors.white.withOpacity(0.8),
-                fontSize: 12,
-                fontWeight: FontWeight.w600)),
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Row(
+                children: [
+                  _eventStatCard(t, Icons.calendar_month_rounded,
+                      '$upcoming', 'Upcoming'),
+                  const SizedBox(width: 10),
+                  _eventStatCard(t, Icons.event_available_rounded,
+                      '$thisWeek', 'This week'),
+                  const SizedBox(width: 10),
+                  _eventStatCard(t, Icons.people_alt_rounded,
+                      '$totalAttending', 'Attending'),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: _searchController,
+                    onChanged: (v) =>
+                        setState(() => _searchQuery = v.toLowerCase()),
+                    decoration: InputDecoration(
+                      hintText: 'Search events, locations...',
+                      hintStyle:
+                          TextStyle(fontSize: 14, color: t.textMuted),
+                      prefixIcon: Icon(Icons.search_rounded,
+                          color: t.textMuted, size: 22),
+                      suffixIcon: _searchController.text.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.close, size: 20),
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _searchQuery = '');
+                              },
+                            )
+                          : null,
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 13),
+                      filled: true,
+                      fillColor: t.surface,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: t.border),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: t.border),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: t.accent, width: 1.5),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    height: 38,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _filters.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder: (_, i) {
+                        final filter = _filters[i];
+                        final selected = _activeFilter == filter;
+                        return GestureDetector(
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            setState(() => _activeFilter = filter);
+                            ref.read(eventsProvider.notifier).load(
+                                category: filter == 'All' ? null : filter);
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: selected ? t.header : t.surface,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                  color: selected ? t.header : t.border),
+                            ),
+                            child: Text(
+                              filter,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color:
+                                    selected ? Colors.white : t.textPrimary,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
 
+  Widget _eventStatCard(
+    ThemeTokens t,
+    IconData icon,
+    String value,
+    String label,
+  ) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+        decoration: BoxDecoration(
+          color: t.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: t.border),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, color: t.primary, size: 19),
+            const SizedBox(height: 5),
+            Text(value,
+                style: TextStyle(
+                    color: t.textPrimary,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800)),
+            const SizedBox(height: 2),
+            Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: t.textMuted, fontSize: 10)),
+          ],
+        ),
+      ),
+    );
+  }
   Widget _buildEmptyState(ThemeTokens t) {
     return Center(
       child: Padding(

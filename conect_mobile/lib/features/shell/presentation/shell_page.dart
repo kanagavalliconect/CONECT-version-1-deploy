@@ -34,7 +34,17 @@ class ShellPage extends ConsumerWidget {
     bool hasModule(String key) {
       if (role == 'SUPER_ADMIN') return true;
 
-      return modules.contains(key) || modules.contains('*');
+      final normalizedKey = key.toLowerCase();
+      final disabled = (user?.disabledModules ?? const <String>[])
+          .map((module) => module.toLowerCase())
+          .contains(normalizedKey);
+      if (disabled) return false;
+
+      return modules
+              .map((module) => module.toLowerCase())
+              .contains(normalizedKey) ||
+          modules.contains('*') ||
+          const {'feed', 'careers'}.contains(normalizedKey);
     }
 
     // --------------------------------------------------

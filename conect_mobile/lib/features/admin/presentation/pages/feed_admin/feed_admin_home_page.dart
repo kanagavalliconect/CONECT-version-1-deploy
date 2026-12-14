@@ -20,19 +20,6 @@ class FeedAdminHomePage extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: t.background,
-      // If used inside SuperAdminShell or AdminScaffold, the shell provides the AppBar.
-      // Add a simple AppBar only when opened standalone (e.g., testing).
-      appBar: ModalRoute.of(context)?.canPop == true
-          ? AppBar(
-              backgroundColor: t.primary,
-              foregroundColor: t.textOnPrimary,
-              title: Text(
-                platformWide ? 'Platform Campus Feed' : 'Campus Feed Admin',
-                style: TextStyle(
-                    fontWeight: FontWeight.w800, color: t.textOnPrimary),
-              ),
-            )
-          : null,
       body: RefreshIndicator(
         color: t.primary,
         onRefresh: () async => ref.invalidate(provider),

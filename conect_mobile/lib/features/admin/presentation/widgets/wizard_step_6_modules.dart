@@ -75,6 +75,18 @@ class _WizardStep6ModulesState extends ConsumerState<WizardStep6Modules> {
       icon: Icons.campaign_rounded,
     ),
     _Mod(
+      key: 'feed',
+      name: 'Campus Feed',
+      desc: 'Campus posts, photos, and videos',
+      icon: Icons.dynamic_feed_rounded,
+    ),
+    _Mod(
+      key: 'careers',
+      name: 'Campus Careers',
+      desc: 'Browse and manage campus opportunities',
+      icon: Icons.work_rounded,
+    ),
+    _Mod(
       key: 'admission_crm',
       name: 'Admission & CRM Pipeline',
       desc: 'Lead management and enrollment funnel',

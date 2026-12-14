@@ -336,91 +336,99 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
                     // Media Preview
                     if (_mediaFile != null) ...[
                       const SizedBox(height: 16),
-                      Container(
-                        height: 250,
-                        decoration: BoxDecoration(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                              color:
-                                  Theme.of(context).colorScheme.outlineVariant),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            // ✅ FIX: Route Video vs Image correctly
-                            if (_isVideo)
-                              _videoController != null &&
-                                      _videoController!.value.isInitialized
-                                  ? FittedBox(
-                                      fit: BoxFit.cover,
-                                      child: SizedBox(
-                                        width:
-                                            _videoController!.value.size.width,
-                                        height:
-                                            _videoController!.value.size.height,
-                                        child: VideoPlayer(_videoController!),
-                                      ),
-                                    )
-                                  : Center(
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(Icons.movie_outlined,
-                                              size: 42,
-                                              color: AppColors.textMuted),
-                                          const SizedBox(height: 8),
-                                          Text('Video selected',
-                                              style: TextStyle(
-                                                  color: AppColors.textMuted)),
-                                        ],
-                                      ),
-                                    )
-                            else if (_mediaBytes != null)
-                              Image.memory(_mediaBytes!, fit: BoxFit.cover)
-                            else
-                              const Center(
-                                  child: const CircularProgressIndicator()),
-
-                            // Play/Pause button for video
-                            if (_isVideo &&
+                      AspectRatio(
+                        aspectRatio: 16 / 9,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .outlineVariant),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              // ✅ FIX: Route Video vs Image correctly
+                              if (_isVideo)
                                 _videoController != null &&
-                                _videoController!.value.isInitialized)
-                              Center(
-                                child: IconButton(
-                                  iconSize: 50,
-                                  onPressed: () {
-                                    setState(() {
+                                        _videoController!.value.isInitialized
+                                    ? ClipRect(
+                                        child: FittedBox(
+                                          fit: BoxFit.cover,
+                                          child: SizedBox(
+                                            width: _videoController!
+                                                .value.size.width,
+                                            height: _videoController!
+                                                .value.size.height,
+                                            child:
+                                                VideoPlayer(_videoController!),
+                                          ),
+                                        ),
+                                      )
+                                    : Center(
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(Icons.movie_outlined,
+                                                size: 42,
+                                                color: AppColors.textMuted),
+                                            const SizedBox(height: 8),
+                                            Text('Video selected',
+                                                style: TextStyle(
+                                                    color:
+                                                        AppColors.textMuted)),
+                                          ],
+                                        ),
+                                      )
+                              else if (_mediaBytes != null)
+                                Image.memory(_mediaBytes!, fit: BoxFit.cover)
+                              else
+                                const Center(
+                                    child:
+                                        const CircularProgressIndicator()),
+
+                              // Play/Pause button for video
+                              if (_isVideo &&
+                                  _videoController != null &&
+                                  _videoController!.value.isInitialized)
+                                Center(
+                                  child: IconButton(
+                                    iconSize: 50,
+                                    onPressed: () {
+                                      setState(() {
+                                        _videoController!.value.isPlaying
+                                            ? _videoController!.pause()
+                                            : _videoController!.play();
+                                      });
+                                    },
+                                    icon: Icon(
                                       _videoController!.value.isPlaying
-                                          ? _videoController!.pause()
-                                          : _videoController!.play();
-                                    });
-                                  },
-                                  icon: Icon(
-                                    _videoController!.value.isPlaying
-                                        ? Icons.pause_circle_filled
-                                        : Icons.play_circle_filled,
-                                    color: Colors.white.withOpacity(0.8),
+                                          ? Icons.pause_circle_filled
+                                          : Icons.play_circle_filled,
+                                      color: Colors.white.withOpacity(0.8),
+                                    ),
                                   ),
                                 ),
-                              ),
 
-                            // Remove Media Button
-                            Positioned(
-                              top: 8,
-                              right: 8,
-                              child: IconButton(
-                                onPressed: _removeMedia,
-                                style: IconButton.styleFrom(
-                                    backgroundColor: Colors.white54),
-                                icon: const Icon(Icons.close,
-                                    color: Colors.white, size: 18),
+                              // Remove Media Button
+                              Positioned(
+                                top: 8,
+                                right: 8,
+                                child: IconButton(
+                                  onPressed: _removeMedia,
+                                  style: IconButton.styleFrom(
+                                      backgroundColor: Colors.white54),
+                                  icon: const Icon(Icons.close,
+                                      color: Colors.white, size: 18),
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ],

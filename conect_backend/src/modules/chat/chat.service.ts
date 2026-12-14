@@ -50,30 +50,75 @@ export class ChatService {
     return profile?.classRoomId ? [profile.classRoomId] : [];
   }
 
-  private async getParentStudent(userId: string) {
+  private async getParentClassIds(userId: string): Promise<string[]> {
     const parent = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { parentOf: true, schoolId: true },
+      select: { parentOf: true, schoolId: true, email: true },
     });
 
-    if (!parent?.parentOf) return null;
+    if (!parent?.schoolId) return [];
 
-    return this.prisma.studentProfile.findFirst({
+    const [links, guardianProfiles, legacyChild] = await Promise.all([
+      this.prisma.parentChild.findMany({
+        where: {
+          parentId: userId,
+          child: {
+            schoolId: parent.schoolId,
+            role: { in: [Role.STUDENT, Role.COLLEGE_STUDENT] },
+            status: 'ACTIVE',
+          },
+        },
+        select: { childId: true },
+      }),
+      parent.email
+        ? this.prisma.studentProfile.findMany({
+            where: {
+              schoolId: parent.schoolId,
+              guardianEmail: { equals: parent.email, mode: 'insensitive' },
+              user: {
+                role: { in: [Role.STUDENT, Role.COLLEGE_STUDENT] },
+                status: 'ACTIVE',
+              },
+            },
+            select: { userId: true },
+          })
+        : Promise.resolve([]),
+      parent.parentOf
+        ? this.prisma.user.findFirst({
+            where: {
+              id: parent.parentOf,
+              schoolId: parent.schoolId,
+              role: { in: [Role.STUDENT, Role.COLLEGE_STUDENT] },
+              status: 'ACTIVE',
+            },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
+    ]);
+
+    const studentIds = [
+      ...new Set([
+        ...links.map((link) => link.childId),
+        ...guardianProfiles.map((profile) => profile.userId),
+        ...(legacyChild ? [legacyChild.id] : []),
+      ]),
+    ];
+    if (!studentIds.length) return [];
+
+    const profiles = await this.prisma.studentProfile.findMany({
       where: {
-        userId: parent.parentOf,
         schoolId: parent.schoolId,
-        user: { role: Role.STUDENT, status: 'ACTIVE' },
+        userId: { in: studentIds },
       },
-      select: {
-        userId: true,
-        classRoomId: true,
-      },
+      select: { classRoomId: true },
     });
-  }
-
-  private async getParentClassIds(userId: string): Promise<string[]> {
-    const student = await this.getParentStudent(userId);
-    return student?.classRoomId ? [student.classRoomId] : [];
+    return [
+      ...new Set(
+        profiles
+          .map((profile) => profile.classRoomId)
+          .filter((classRoomId): classRoomId is string => Boolean(classRoomId)),
+      ),
+    ];
   }
 
   private async getAllowedContactIds(user: JwtUser): Promise<string[]> {

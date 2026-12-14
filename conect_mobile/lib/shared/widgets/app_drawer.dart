@@ -105,7 +105,26 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
 
     bool hasModule(String key) {
       if (isSuperAdmin) return true;
-      return modules.contains(key) || modules.contains('*');
+      final normalizedKey = key.toLowerCase();
+      final disabled = user.disabledModules
+          .map((module) => module.toLowerCase())
+          .contains(normalizedKey);
+      if (disabled) return false;
+      return modules.map((module) => module.toLowerCase()).contains(
+                normalizedKey,
+              ) ||
+          modules.contains('*');
+    }
+
+    bool hasFeedOrCareersModule(String key) {
+      if (isSuperAdmin) return true;
+      if (hasModule(key)) return true;
+      final explicitlyDisabled = user.disabledModules
+          .map((module) => module.toLowerCase())
+          .contains(key.toLowerCase());
+      // These two social modules predate institution module provisioning, so
+      // existing institutions keep them enabled until an admin disables one.
+      return !explicitlyDisabled;
     }
 
     final screenWidth = MediaQuery.sizeOf(context).width;
@@ -199,7 +218,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                   // GENERAL MODULES
                   if (!isSuperAdmin) ...[
                     _sectionLabel(t, 'MAIN MENU'),
-                    if (role == 'ADMIN' || hasModule('feed'))
+                    if (hasFeedOrCareersModule('feed'))
                       _buildItem(
                         t,
                         Icons.dynamic_feed_rounded,
@@ -208,7 +227,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                         route: '/feeds',
                         currentPath: currentPath,
                       ),
-                    if (role == 'ADMIN' || hasModule('careers'))
+                    if (hasFeedOrCareersModule('careers'))
                       _buildItem(
                         t,
                         Icons.work_rounded,
@@ -907,6 +926,14 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                       'Campus Feed',
                       () => _navigate(context, '/feeds'),
                       route: '/feeds',
+                      currentPath: currentPath,
+                    ),
+                    _buildItem(
+                      t,
+                      Icons.work_rounded,
+                      'Careers',
+                      () => _navigate(context, '/careers'),
+                      route: '/careers',
                       currentPath: currentPath,
                     ),
                   ],

@@ -117,11 +117,6 @@ class _SubstituteAssignmentsPageState
     final classes = ref.watch(classesProvider);
     return Scaffold(
       backgroundColor: t.background,
-      appBar: AppBar(
-        title: const Text('Substitute teachers'),
-        backgroundColor: t.primary,
-        foregroundColor: t.textOnPrimary,
-      ),
       body: RefreshIndicator(
         onRefresh: _loadAssignments,
         child: ListView(

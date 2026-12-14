@@ -374,6 +374,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           '/digital-id',
           '/chat',
           '/events',
+          '/games',
           '/feeds',
           '/saved',
           '/profile',

@@ -87,18 +87,6 @@ class _TeacherAttendanceDashboardPageState
 
     return Scaffold(
       backgroundColor: t.background,
-      appBar: AppBar(
-        title: const Text('Teacher Attendance'),
-        backgroundColor: t.header,
-        foregroundColor: Colors.white,
-        actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: () => ref.invalidate(teacherRecordsProvider(_filter)),
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ],
-      ),
       body: RefreshIndicator(
         color: t.primary,
         onRefresh: () async => ref.invalidate(teacherRecordsProvider(_filter)),
