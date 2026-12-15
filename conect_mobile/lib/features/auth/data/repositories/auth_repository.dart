@@ -13,6 +13,11 @@ import '../../../../core/network/dio_client.dart';
 import '../models/user_model.dart';
 
 class AuthRepository {
+  // OAuth Web client from android/app/google-services.json (client_type: 3).
+  // Passing this explicitly ensures Google Sign-In returns an ID token that
+  // Firebase Authentication and the Conect API can validate in APK builds.
+  static const String _googleServerClientId =
+      '676856714935-rc38cil4gs6uj3kao3tf332g8o24sa2p.apps.googleusercontent.com';
   static const _storage = FlutterSecureStorage();
   static Future<void>? _googleSignInInitialization;
 
@@ -112,7 +117,9 @@ class AuthRepository {
 
   Future<void> _ensureGoogleSignInInitialized() async {
     final initialization = _googleSignInInitialization ??=
-        GoogleSignIn.instance.initialize();
+        GoogleSignIn.instance.initialize(
+          serverClientId: _googleServerClientId,
+        );
 
     try {
       await initialization;

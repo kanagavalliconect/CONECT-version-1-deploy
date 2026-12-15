@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -15,17 +16,54 @@ import 'features/notifications/presentation/providers/notification_provider.dart
 
 final _scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
-void _handlePushMessage(WidgetRef ref, RemoteMessage message) {
+const _localPushChannel = MethodChannel('com.conect.notifications/local');
+
+void _handlePushMessage(
+  WidgetRef ref,
+  RemoteMessage message, {
+  bool showSystemNotification = false,
+  bool opened = false,
+}) {
   ref.invalidate(notificationsProvider);
   ref.invalidate(unreadNotificationCountProvider);
-  final notification = message.notification;
-  final text = [notification?.title, notification?.body]
-      .whereType<String>()
-      .where((value) => value.isNotEmpty)
-      .join(' · ');
-  if (text.isNotEmpty) {
-    _scaffoldMessengerKey.currentState?.showSnackBar(
-      SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
+
+  if (opened) {
+    final data = message.data;
+    final entityId = data['entityId']?.toString();
+    final destination = switch (data['entityType']?.toString().toUpperCase()) {
+      'CHAT' when entityId != null && entityId.isNotEmpty =>
+        '/chat/${Uri.encodeComponent(entityId)}',
+      'SOCIAL_CHAT' when entityId != null && entityId.isNotEmpty =>
+        '/social-chat/${Uri.encodeComponent(entityId)}',
+      'ANNOUNCEMENT' => '/announcements',
+      'FEED_ANNOUNCEMENT' => '/feeds',
+      'HOMEWORK' => switch (ref.read(authProvider).user?.role.toUpperCase()) {
+          'PARENT' || 'STUDENT' => '/homework',
+          'TEACHER' => '/teacher/homework',
+          'ADMIN' => '/admin/homework',
+          _ => null,
+        },
+      _ => null,
+    };
+    if (destination != null) ref.read(routerProvider).go(destination);
+  }
+
+  if (showSystemNotification) {
+    final title = message.notification?.title ??
+        message.data['title']?.toString() ??
+        'New notification';
+    final body = message.notification?.body ??
+        message.data['body']?.toString() ??
+        'Open Conect to see what is new.';
+    unawaited(
+      _localPushChannel.invokeMethod<void>('show', {
+        'id': message.messageId?.hashCode ??
+            DateTime.now().millisecondsSinceEpoch,
+        'title': title,
+        'body': body,
+      }).catchError((Object error) {
+        debugPrint('Could not show foreground notification: $error');
+      }),
     );
   }
 }
@@ -52,7 +90,16 @@ class ConectApp extends ConsumerWidget {
       unawaited(
         PushNotificationService.instance.start(
           user.id,
-          onMessage: (message) => _handlePushMessage(ref, message),
+          onMessage: (message) => _handlePushMessage(
+            ref,
+            message,
+            showSystemNotification: true,
+          ),
+          onOpened: (message) => _handlePushMessage(
+            ref,
+            message,
+            opened: true,
+          ),
         ),
       );
     });

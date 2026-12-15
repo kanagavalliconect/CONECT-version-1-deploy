@@ -2,11 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 
 import '../../../../../core/theme/theme_tokens.dart';
+import '../../../../../shared/timetable_pdf_export.dart';
 import '../../../../auth/presentation/providers/auth_provider.dart';
 import '../../../data/models/class_room_model.dart';
 import '../../../data/models/teacher_model.dart';
@@ -185,7 +183,11 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
       child: Container(
         color: tokens.background,
         padding: EdgeInsets.all(
-          screenWidth < 600 ? 12 : screenWidth < 1000 ? 18 : 24,
+          screenWidth < 600
+              ? 12
+              : screenWidth < 1000
+                  ? 18
+                  : 24,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -475,8 +477,8 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
                                 Expanded(
                                   child: Text(
                                     hint,
-                                    style: TextStyle(
-                                        color: _muted, fontSize: 12),
+                                    style:
+                                        TextStyle(color: _muted, fontSize: 12),
                                   ),
                                 ),
                               ],
@@ -911,236 +913,31 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
     final schoolName = ref.read(authProvider).user?.schoolName?.trim();
     final printableSchoolName =
         schoolName == null || schoolName.isEmpty ? 'School' : schoolName;
-    final visibleDays =
-        classId == null ? List.generate(7, (index) => index + 1) : _workingDays;
-    final maxPeriod = math
-        .max(
-          _periodsPerDay,
-          selectedEntries.fold<int>(
-              0, (max, item) => math.max(max, item.period).toInt()),
-        )
-        .toInt();
-    final document = pw.Document();
-    final brand = PdfColor.fromInt(_primary.toARGB32());
-    const margin = 28.0;
-    final periodColumnWidth = visibleDays.length >= 7 ? 66.0 : 72.0;
-    final tableColumnWidths = <int, pw.TableColumnWidth>{
-      0: pw.FixedColumnWidth(periodColumnWidth),
-      for (var column = 1; column <= visibleDays.length; column++)
-        column: const pw.FlexColumnWidth(),
-    };
-
-    pw.Widget timetableCell(int day, int period) {
-      final matches = selectedEntries
-          .where((entry) => entry.dayOfWeek == day && entry.period == period)
-          .toList()
-        ..sort((a, b) => a.subject.compareTo(b.subject));
-      if (matches.isEmpty) {
-        return pw.Container(
-          alignment: pw.Alignment.center,
-          child:
-              pw.Text('—', style: const pw.TextStyle(color: PdfColors.grey500)),
+    await exportTimetablePdf(
+      name: printableSchoolName,
+      className: classLabel,
+      entries: selectedEntries.map((entry) {
+        final teacherName = teachers
+            .where((teacher) => teacher.userId == entry.teacherId)
+            .map((teacher) => teacher.name)
+            .firstOrNull;
+        final details = <String>[
+          if (classId == null && entry.classLabel.trim().isNotEmpty)
+            entry.classLabel,
+          if (teacherName != null && teacherName.trim().isNotEmpty) teacherName,
+          if ((entry.room ?? '').trim().isNotEmpty) 'Room ${entry.room}',
+        ].join(' | ');
+        return TimetablePdfEntry(
+          dayOfWeek: entry.dayOfWeek,
+          period: entry.period,
+          startTime: entry.startTime,
+          endTime: entry.endTime,
+          subject: entry.subject,
+          details: details,
         );
-      }
-      return pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        mainAxisSize: pw.MainAxisSize.min,
-        children: [
-          for (var index = 0; index < matches.length; index++) ...[
-            if (index > 0) ...[
-              pw.SizedBox(height: 4),
-              pw.Container(height: 0.5, color: PdfColors.grey300),
-              pw.SizedBox(height: 4),
-            ],
-            pw.Text(
-              matches[index].subject,
-              style: pw.TextStyle(
-                fontSize: 9,
-                fontWeight: pw.FontWeight.bold,
-                color: brand,
-              ),
-            ),
-            if (classId == null && matches[index].classLabel.trim().isNotEmpty)
-              pw.Text(
-                matches[index].classLabel,
-                style: const pw.TextStyle(
-                  fontSize: 7,
-                  color: PdfColors.grey700,
-                ),
-              ),
-            if (teachers
-                    .where(
-                        (teacher) => teacher.userId == matches[index].teacherId)
-                    .map((teacher) => teacher.name)
-                    .firstOrNull !=
-                null)
-              pw.Text(
-                teachers
-                    .where(
-                        (teacher) => teacher.userId == matches[index].teacherId)
-                    .map((teacher) => teacher.name)
-                    .firstOrNull!,
-                style: const pw.TextStyle(fontSize: 7.5),
-              ),
-            if ((matches[index].room ?? '').trim().isNotEmpty)
-              pw.Text(
-                'Room ${matches[index].room}',
-                style: const pw.TextStyle(
-                  fontSize: 7,
-                  color: PdfColors.grey700,
-                ),
-              ),
-          ],
-        ],
-      );
-    }
-
-    document.addPage(
-      pw.MultiPage(
-        pageFormat: PdfPageFormat.a4.landscape,
-        margin: const pw.EdgeInsets.all(margin),
-        build: (context) => [
-          pw.Container(
-            padding: const pw.EdgeInsets.only(bottom: 12),
-            decoration: pw.BoxDecoration(
-              border: pw.Border(
-                bottom: pw.BorderSide(color: brand, width: 2),
-              ),
-            ),
-            child: pw.Row(
-              crossAxisAlignment: pw.CrossAxisAlignment.end,
-              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-              children: [
-                pw.Expanded(
-                  child: pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.start,
-                    children: [
-                      pw.Text(
-                        printableSchoolName,
-                        style: pw.TextStyle(
-                          fontSize: 20,
-                          fontWeight: pw.FontWeight.bold,
-                          color: brand,
-                        ),
-                      ),
-                      pw.SizedBox(height: 3),
-                      pw.Text(
-                        'WEEKLY CLASS TIMETABLE',
-                        style: pw.TextStyle(
-                          fontSize: 9,
-                          fontWeight: pw.FontWeight.bold,
-                          color: PdfColors.grey700,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.end,
-                  children: [
-                    pw.Text(
-                      classLabel,
-                      style: pw.TextStyle(
-                        fontSize: 13,
-                        fontWeight: pw.FontWeight.bold,
-                        color: PdfColors.grey900,
-                      ),
-                    ),
-                    pw.SizedBox(height: 3),
-                    pw.Text(
-                      'Academic year  ${_selectedAcademicYear ?? '—'}',
-                      style: const pw.TextStyle(
-                        fontSize: 9,
-                        color: PdfColors.grey700,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          pw.SizedBox(height: 14),
-          pw.Table(
-            columnWidths: tableColumnWidths,
-            border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.6),
-            children: [
-              pw.TableRow(
-                decoration: pw.BoxDecoration(color: brand),
-                children: [
-                  'PERIOD',
-                  ...visibleDays.map((day) => _days[day - 1].toUpperCase()),
-                ]
-                    .map((label) => pw.Container(
-                          padding: const pw.EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 9,
-                          ),
-                          alignment: pw.Alignment.centerLeft,
-                          child: pw.Text(
-                            label,
-                            style: pw.TextStyle(
-                              color: PdfColors.white,
-                              fontSize: 8,
-                              fontWeight: pw.FontWeight.bold,
-                            ),
-                          ),
-                        ))
-                    .toList(),
-              ),
-              for (var period = 1; period <= maxPeriod; period++)
-                pw.TableRow(
-                  decoration: pw.BoxDecoration(
-                    color: period.isEven ? PdfColors.grey100 : PdfColors.white,
-                  ),
-                  children: [
-                    pw.Container(
-                      padding: const pw.EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 8,
-                      ),
-                      child: pw.Column(
-                        crossAxisAlignment: pw.CrossAxisAlignment.start,
-                        mainAxisSize: pw.MainAxisSize.min,
-                        children: [
-                          pw.Text(
-                            'Period $period',
-                            style: pw.TextStyle(
-                              fontSize: 8,
-                              fontWeight: pw.FontWeight.bold,
-                              color: brand,
-                            ),
-                          ),
-                          pw.SizedBox(height: 3),
-                          pw.Text(
-                            '${_defaultTimes(period).$1}–${_defaultTimes(period).$2}',
-                            style: const pw.TextStyle(
-                              fontSize: 7,
-                              color: PdfColors.grey700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    ...visibleDays.map(
-                      (day) => pw.Container(
-                        padding: const pw.EdgeInsets.all(7),
-                        constraints: const pw.BoxConstraints(minHeight: 38),
-                        alignment: pw.Alignment.centerLeft,
-                        child: timetableCell(day, period),
-                      ),
-                    ),
-                  ],
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-    await Printing.layoutPdf(
-      name:
+      }).toList(),
+      fileName:
           'timetable-${classLabel.replaceAll(RegExp(r'[^a-zA-Z0-9]+'), '-')}.pdf',
-      onLayout: (_) async => document.save(),
     );
   }
 
@@ -2473,7 +2270,8 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
                   ),
                 ),
                 content: SizedBox(
-                  width: math.min(450.0, MediaQuery.sizeOf(context).width * 0.9),
+                  width:
+                      math.min(450.0, MediaQuery.sizeOf(context).width * 0.9),
                   child: SingleChildScrollView(
                     child: Form(
                       key: formKey,
@@ -2578,37 +2376,37 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
                           LayoutBuilder(
                             builder: (context, constraints) {
                               final startField = TextFormField(
-                                  controller: startController,
-                                  readOnly: true,
-                                  decoration: _inputDecoration(
-                                    'Start Time',
-                                  ).copyWith(
-                                    suffixIcon: Icon(
-                                      Icons.access_time,
-                                      color: _primary,
-                                    ),
+                                controller: startController,
+                                readOnly: true,
+                                decoration: _inputDecoration(
+                                  'Start Time',
+                                ).copyWith(
+                                  suffixIcon: Icon(
+                                    Icons.access_time,
+                                    color: _primary,
                                   ),
-                                  onTap: () => chooseTime(
-                                    startController,
-                                    updateDialog,
-                                  ),
-                                );
+                                ),
+                                onTap: () => chooseTime(
+                                  startController,
+                                  updateDialog,
+                                ),
+                              );
                               final endField = TextFormField(
-                                  controller: endController,
-                                  readOnly: true,
-                                  decoration: _inputDecoration(
-                                    'End Time',
-                                  ).copyWith(
-                                    suffixIcon: Icon(
-                                      Icons.access_time,
-                                      color: _primary,
-                                    ),
+                                controller: endController,
+                                readOnly: true,
+                                decoration: _inputDecoration(
+                                  'End Time',
+                                ).copyWith(
+                                  suffixIcon: Icon(
+                                    Icons.access_time,
+                                    color: _primary,
                                   ),
-                                  onTap: () => chooseTime(
-                                    endController,
-                                    updateDialog,
-                                  ),
-                                );
+                                ),
+                                onTap: () => chooseTime(
+                                  endController,
+                                  updateDialog,
+                                ),
+                              );
                               if (constraints.maxWidth < 420) {
                                 return Column(
                                   children: [

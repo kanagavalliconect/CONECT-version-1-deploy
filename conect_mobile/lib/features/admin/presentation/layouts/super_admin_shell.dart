@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/navigation/school_back_navigation.dart';
 import '../../../../core/theme/theme_tokens.dart';
 import '../../../../core/theme/super_admin_theme.dart';
 import '../../../notifications/presentation/widgets/notification_bell.dart';
@@ -22,6 +23,7 @@ class _SuperAdminShellState extends ConsumerState<SuperAdminShell> {
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isDesktop = screenWidth >= 1024;
     final tokens = ref.watch(themeTokensProvider);
+    final user = ref.watch(authProvider).user;
     final location = GoRouterState.of(context).uri.path;
     final showDrawer = !isDesktop;
     const headerTitles = {
@@ -40,37 +42,42 @@ class _SuperAdminShellState extends ConsumerState<SuperAdminShell> {
         headerTitles[location] ?? _headerTitleForLocation(location);
     final isCreateEvent = location == '/admin/super/events/create';
 
-    return Scaffold(
-      key: SuperAdminShell.shellScaffoldKey,
-      backgroundColor: tokens.background,
-      drawer: showDrawer
-          ? _buildDrawer(context, location, width: _drawerWidth(screenWidth))
-          : null,
-      body: Row(
-        children: [
-          if (isDesktop) _buildDesktopSidebar(context, location, screenWidth),
-          Expanded(
-            child: Column(
-              children: [
-                if (headerTitle != null)
-                  _buildPageHeader(
-                    context,
-                    isDesktop,
-                    headerTitle,
-                    showBackButton: isCreateEvent,
+    return SchoolBackNavigationScope(
+      role: user?.role,
+      location: location,
+      child: Scaffold(
+        key: SuperAdminShell.shellScaffoldKey,
+        backgroundColor: tokens.background,
+        drawer: showDrawer
+            ? _buildDrawer(context, location, width: _drawerWidth(screenWidth))
+            : null,
+        body: Row(
+          children: [
+            if (isDesktop) _buildDesktopSidebar(context, location, screenWidth),
+            Expanded(
+              child: Column(
+                children: [
+                  if (headerTitle != null)
+                    _buildPageHeader(
+                      context,
+                      isDesktop,
+                      headerTitle,
+                      showBackButton: isCreateEvent,
+                    ),
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: isDesktop
+                          ? const BorderRadius.only(
+                              topLeft: Radius.circular(24))
+                          : BorderRadius.zero,
+                      child: widget.child,
+                    ),
                   ),
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: isDesktop
-                        ? const BorderRadius.only(topLeft: Radius.circular(24))
-                        : BorderRadius.zero,
-                    child: widget.child,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

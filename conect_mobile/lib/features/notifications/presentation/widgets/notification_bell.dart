@@ -182,105 +182,107 @@ class NotificationBell extends ConsumerWidget {
                               borderRadius: BorderRadius.circular(14),
                               clipBehavior: Clip.antiAlias,
                               child: ListTile(
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 18,
-                                vertical: 6,
-                              ),
-                              leading: CircleAvatar(
-                                radius: 23,
-                                backgroundColor: t.primary.withOpacity(0.12),
-                                backgroundImage: notification.actorAvatarUrl !=
-                                            null &&
-                                        notification.actorAvatarUrl!.isNotEmpty
-                                    ? NetworkImage(
-                                        notification.actorAvatarUrl!,
-                                      )
-                                    : null,
-                                child: notification.actorAvatarUrl == null ||
-                                        notification.actorAvatarUrl!.isEmpty
-                                    ? Icon(
-                                        notification.type == 'FOLLOW'
-                                            ? Icons.person_add_alt_1_rounded
-                                            : Icons.notifications_rounded,
-                                        color: t.primary,
-                                      )
-                                    : null,
-                              ),
-                              title: Text(
-                                notification.title,
-                                style: TextStyle(
-                                  color: t.textPrimary,
-                                  fontWeight: notification.isRead
-                                      ? FontWeight.w600
-                                      : FontWeight.w800,
-                                  fontSize: 14,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 6,
                                 ),
-                              ),
-                              subtitle: Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Text(
-                                  notification.message,
+                                leading: CircleAvatar(
+                                  radius: 23,
+                                  backgroundColor: t.primary.withOpacity(0.12),
+                                  backgroundImage:
+                                      notification.actorAvatarUrl != null &&
+                                              notification
+                                                  .actorAvatarUrl!.isNotEmpty
+                                          ? NetworkImage(
+                                              notification.actorAvatarUrl!,
+                                            )
+                                          : null,
+                                  child: notification.actorAvatarUrl == null ||
+                                          notification.actorAvatarUrl!.isEmpty
+                                      ? Icon(
+                                          notification.type == 'FOLLOW'
+                                              ? Icons.person_add_alt_1_rounded
+                                              : Icons.notifications_rounded,
+                                          color: t.primary,
+                                        )
+                                      : null,
+                                ),
+                                title: Text(
+                                  notification.title,
                                   style: TextStyle(
-                                    color: t.textMuted,
-                                    fontSize: 12,
+                                    color: t.textPrimary,
+                                    fontWeight: notification.isRead
+                                        ? FontWeight.w600
+                                        : FontWeight.w800,
+                                    fontSize: 14,
                                   ),
                                 ),
-                              ),
-                              trailing: notification.isRead
-                                  ? null
-                                  : Container(
-                                      width: 9,
-                                      height: 9,
-                                      decoration: BoxDecoration(
-                                        color: t.primary,
-                                        shape: BoxShape.circle,
-                                      ),
+                                subtitle: Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    notification.message,
+                                    style: TextStyle(
+                                      color: t.textMuted,
+                                      fontSize: 12,
                                     ),
-                              onTap: () async {
-                                final role =
-                                    sheetRef.read(authProvider).user?.role;
-                                final destination = _destinationFor(
-                                  notification,
-                                  role,
-                                );
-                                var markReadFailed = false;
+                                  ),
+                                ),
+                                trailing: notification.isRead
+                                    ? null
+                                    : Container(
+                                        width: 9,
+                                        height: 9,
+                                        decoration: BoxDecoration(
+                                          color: t.primary,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                onTap: () async {
+                                  final role =
+                                      sheetRef.read(authProvider).user?.role;
+                                  final destination = _destinationFor(
+                                    notification,
+                                    role,
+                                  );
+                                  var markReadFailed = false;
 
-                                if (!notification.isRead) {
-                                  try {
-                                    await sheetRef
-                                        .read(notificationRepositoryProvider)
-                                        .markAsRead(notification.id);
+                                  if (!notification.isRead) {
+                                    try {
+                                      await sheetRef
+                                          .read(notificationRepositoryProvider)
+                                          .markAsRead(notification.id);
 
-                                    sheetRef.invalidate(notificationsProvider);
-                                    sheetRef.invalidate(
-                                      unreadNotificationCountProvider,
-                                    );
-                                  } catch (error) {
-                                    markReadFailed = true;
-                                    debugPrint(
-                                      'Could not mark notification as read: $error',
+                                      sheetRef
+                                          .invalidate(notificationsProvider);
+                                      sheetRef.invalidate(
+                                        unreadNotificationCountProvider,
+                                      );
+                                    } catch (error) {
+                                      markReadFailed = true;
+                                      debugPrint(
+                                        'Could not mark notification as read: $error',
+                                      );
+                                    }
+                                  }
+
+                                  if (!sheetContext.mounted) return;
+                                  Navigator.of(sheetContext).pop();
+
+                                  if (destination != null) {
+                                    router.go(destination);
+                                  }
+
+                                  if (markReadFailed && pageContext.mounted) {
+                                    ScaffoldMessenger.of(pageContext)
+                                        .showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Could not mark notification as read.',
+                                        ),
+                                      ),
                                     );
                                   }
-                                }
-
-                                if (!sheetContext.mounted) return;
-                                Navigator.of(sheetContext).pop();
-
-                                if (destination != null) {
-                                  router.go(destination);
-                                }
-
-                                if (markReadFailed && pageContext.mounted) {
-                                  ScaffoldMessenger.of(pageContext)
-                                      .showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Could not mark notification as read.',
-                                      ),
-                                    ),
-                                  );
-                                }
-                              },
+                                },
                               ),
                             );
                           },
@@ -329,6 +331,13 @@ class NotificationBell extends ConsumerWidget {
         return '/announcements';
       case 'FEED_ANNOUNCEMENT':
         return '/feeds';
+      case 'HOMEWORK':
+        return switch (role?.toUpperCase()) {
+          'PARENT' || 'STUDENT' => '/homework',
+          'TEACHER' => '/teacher/homework',
+          'ADMIN' => '/admin/homework',
+          _ => null,
+        };
       default:
         if (notification.type.toUpperCase().startsWith('DISCIPLINE')) {
           return switch (role?.toUpperCase()) {

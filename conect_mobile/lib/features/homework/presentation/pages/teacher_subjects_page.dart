@@ -118,10 +118,9 @@ class _TeacherSubjectsPageState extends ConsumerState<TeacherSubjectsPage> {
         elevation: 0,
         leading: Builder(
           builder: (headerContext) {
-            final shell = ShellPage.shellScaffoldKey.currentState;
             final isPageRoot =
                 GoRouterState.of(headerContext).uri.path == '/teacher/subjects';
-            final showDrawer = isPageRoot && (shell?.hasDrawer ?? false);
+            final showDrawer = isPageRoot;
             return IconButton(
               tooltip: showDrawer ? 'Open navigation menu' : 'Back',
               icon: Icon(
@@ -132,8 +131,8 @@ class _TeacherSubjectsPageState extends ConsumerState<TeacherSubjectsPage> {
                 final currentShell = ShellPage.shellScaffoldKey.currentState;
                 final isPageRoot = GoRouterState.of(headerContext).uri.path ==
                     '/teacher/subjects';
-                if (isPageRoot && (currentShell?.hasDrawer ?? false)) {
-                  currentShell!.openDrawer();
+                if (isPageRoot) {
+                  currentShell?.openDrawer();
                 } else if (GoRouter.of(headerContext).canPop()) {
                   GoRouter.of(headerContext).pop();
                 } else {

@@ -46,16 +46,6 @@ class _StudentTimetablePageState extends ConsumerState<StudentTimetablePage> {
     await ref.read(studentTimetableForDayProvider(_selectedDay).future);
   }
 
-  String _dayName(int day) => const [
-        'Monday',
-        'Tuesday',
-        'Wednesday',
-        'Thursday',
-        'Friday',
-        'Saturday',
-        'Sunday',
-      ][day.clamp(1, 7).toInt() - 1];
-
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(themeTokensProvider);
@@ -186,22 +176,38 @@ class _StudentTimetablePageState extends ConsumerState<StudentTimetablePage> {
                       onPressed: periods.isEmpty
                           ? null
                           : () => exportTimetablePdf(
-                                title: 'Student timetable',
-                                subtitle: [
+                                name: '',
+                                className: [
                                   schedule.classRoom?['name'],
                                   schedule.classRoom?['section'],
-                                  _showWeekly ? 'Weekly schedule' : _days[_selectedDay - 1],
-                                ].where((value) => value != null && value.toString().isNotEmpty).join(' · '),
-                                headers: [if (_showWeekly) 'DAY', 'PERIOD', 'TIME', 'SUBJECT', 'TEACHER'],
-                                rows: periods.map((period) => [
-                                  if (_showWeekly) _dayName((period['dayOfWeek'] as num?)?.toInt() ?? 1),
-                                  period['period']?.toString() ?? '—',
-                                  '${period['startTime'] ?? ''} – ${period['endTime'] ?? ''}',
-                                  period['subject']?.toString() ?? '—',
-                                  period['teacherName']?.toString() ?? 'Not assigned',
-                                ]).toList(),
+                                ]
+                                    .where((value) =>
+                                        value != null &&
+                                        value.toString().isNotEmpty)
+                                    .join(' '),
+                                entries: periods.map((period) {
+                                  return TimetablePdfEntry(
+                                    dayOfWeek: (period['dayOfWeek'] as num?)
+                                            ?.toInt() ??
+                                        schedule.dayOfWeek ??
+                                        1,
+                                    period:
+                                        (period['period'] as num?)?.toInt() ??
+                                            int.tryParse(
+                                                period['period']?.toString() ??
+                                                    '') ??
+                                            0,
+                                    startTime:
+                                        period['startTime']?.toString() ?? '',
+                                    endTime:
+                                        period['endTime']?.toString() ?? '',
+                                    subject:
+                                        period['subject']?.toString() ?? '',
+                                    details:
+                                        period['teacherName']?.toString() ?? '',
+                                  );
+                                }).toList(),
                                 fileName: 'student-timetable.pdf',
-                                primaryColor: ref.read(themeTokensProvider).primary,
                               ),
                       icon: const Icon(Icons.download_rounded),
                       label: const Text('Download PDF'),

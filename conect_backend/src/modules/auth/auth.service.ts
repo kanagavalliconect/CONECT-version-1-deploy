@@ -11,23 +11,11 @@ import * as bcrypt from 'bcrypt';
 import { Role } from '@prisma/client';
 import { RegisterDto } from './dto/register.dto';
 import { createHash, randomBytes } from 'crypto';
-import {
-  applicationDefault,
-  getApp,
-  getApps,
-  initializeApp,
-} from 'firebase-admin/app';
+import { getFirebaseAdminApp } from '../../common/firebase-admin-app';
 import { getAuth } from 'firebase-admin/auth';
 
 function getFirebaseAdminAuth() {
-  const app = getApps().length
-    ? getApp()
-    : initializeApp({
-        credential: applicationDefault(),
-        projectId: process.env.FIREBASE_PROJECT_ID || 'conect-app-9943e',
-      });
-
-  return getAuth(app);
+  return getAuth(getFirebaseAdminApp());
 }
 
 @Injectable()

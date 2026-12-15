@@ -126,7 +126,6 @@ class _LoginPageState extends ConsumerState<LoginPage>
           UserRole.teacher,
           UserRole.admin,
           UserRole.superAdmin,
-          UserRole.public,
         ]
       : const [
           UserRole.collegeStudent,

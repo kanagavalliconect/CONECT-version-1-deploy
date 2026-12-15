@@ -319,28 +319,29 @@ class ParentDashboardPage extends ConsumerWidget {
                         onPressed: items.isEmpty
                             ? null
                             : () => exportTimetablePdf(
-                                  title: 'Class timetable',
-                                  subtitle:
-                                      'Weekly schedule · $classLabel · ${items.length} periods',
-                                  headers: const [
-                                    'DAY',
-                                    'PERIOD',
-                                    'TIME',
-                                    'SUBJECT',
-                                    'TEACHER'
-                                  ],
-                                  rows: items
-                                      .map((item) => [
-                                            _weekDay(item['dayOfWeek']),
-                                            item['period']?.toString() ?? '—',
-                                            '${item['startTime'] ?? ''} – ${item['endTime'] ?? ''}',
-                                            item['subject']?.toString() ?? '—',
-                                            item['teacherName']?.toString() ??
-                                                'Not assigned',
-                                          ])
-                                      .toList(),
+                                  name: '',
+                                  className: classLabel,
+                                  entries: items.map((item) {
+                                    return TimetablePdfEntry(
+                                      dayOfWeek: int.tryParse(
+                                            item['dayOfWeek']?.toString() ?? '',
+                                          ) ??
+                                          1,
+                                      period: int.tryParse(
+                                            item['period']?.toString() ?? '',
+                                          ) ??
+                                          0,
+                                      startTime:
+                                          item['startTime']?.toString() ?? '',
+                                      endTime:
+                                          item['endTime']?.toString() ?? '',
+                                      subject:
+                                          item['subject']?.toString() ?? '',
+                                      details:
+                                          item['teacherName']?.toString() ?? '',
+                                    );
+                                  }).toList(),
                                   fileName: 'parent-child-timetable.pdf',
-                                  primaryColor: primary,
                                 ),
                         icon: const Icon(Icons.download_rounded),
                       ),

@@ -904,10 +904,9 @@ class _TeacherHomeworkPageState extends ConsumerState<TeacherHomeworkPage> {
         elevation: 0,
         leading: Builder(
           builder: (headerContext) {
-            final shell = ShellPage.shellScaffoldKey.currentState;
             final isPageRoot =
                 GoRouterState.of(headerContext).uri.path == '/teacher/homework';
-            final showDrawer = isPageRoot && (shell?.hasDrawer ?? false);
+            final showDrawer = isPageRoot;
             return IconButton(
               tooltip: showDrawer ? 'Open navigation menu' : 'Back',
               icon: Icon(
@@ -918,8 +917,8 @@ class _TeacherHomeworkPageState extends ConsumerState<TeacherHomeworkPage> {
                 final currentShell = ShellPage.shellScaffoldKey.currentState;
                 final isPageRoot = GoRouterState.of(headerContext).uri.path ==
                     '/teacher/homework';
-                if (isPageRoot && (currentShell?.hasDrawer ?? false)) {
-                  currentShell!.openDrawer();
+                if (isPageRoot) {
+                  currentShell?.openDrawer();
                 } else if (GoRouter.of(headerContext).canPop()) {
                   GoRouter.of(headerContext).pop();
                 } else {

@@ -10,12 +10,14 @@ import { PrismaService } from '../../database/prisma.service';
 import { SchoolScopeService } from '../../common/guards/school-scope.service';
 import { JwtUser } from '../../common/interfaces/jwt-user.interface';
 import { AttendanceStatus } from '@prisma/client';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class TeacherService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly schoolScope: SchoolScopeService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   private async getTeacher(user: JwtUser) {
@@ -462,7 +464,14 @@ async subjects(user: JwtUser) {
     return this.prisma.homeworkAssignment.findMany({
       where: {
         schoolId: teacher.schoolId,
-        classRoomId: { in: teacher.classRoomIds },
+        // Include assignments created by this teacher even when the class was
+        // granted through class-teacher or subject assignment rather than the
+        // profile's classRoomIds list. Keep the school boundary on the query.
+        OR: [
+          { classRoomId: { in: teacher.classRoomIds } },
+          { teacherId: user.id },
+          { assignedTeacherId: user.id },
+        ],
       },
       include: {
         classRoom: {
@@ -502,7 +511,7 @@ async subjects(user: JwtUser) {
       throw new BadRequestException('Invalid dueDate');
     }
 
-    return this.prisma.homeworkAssignment.create({
+    const assignment = await this.prisma.homeworkAssignment.create({
       data: {
         schoolId: teacher.schoolId,
         teacherId: user.id,
@@ -516,6 +525,35 @@ async subjects(user: JwtUser) {
         attachmentName: body.attachmentName ?? null,
       },
     });
+
+    const students = await this.prisma.studentProfile.findMany({
+      where: {
+        schoolId: teacher.schoolId,
+        classRoomId: classroom.id,
+        status: 'ACTIVE',
+      },
+      select: { userId: true },
+    });
+    const studentIds = students.map((student) => student.userId);
+    const parents = studentIds.length
+      ? await this.prisma.parentChild.findMany({
+          where: { childId: { in: studentIds } },
+          select: { parentId: true },
+        })
+      : [];
+    await this.notifications.createNotifications(
+      [...studentIds, ...parents.map((parent) => parent.parentId)],
+      {
+        actorId: user.id,
+        type: 'HOMEWORK_ASSIGNED',
+        title: `New homework: ${assignment.title}`,
+        message: `Your teacher assigned ${assignment.subject}. Due ${dueDate.toLocaleDateString('en-US')}.`,
+        entityId: assignment.id,
+        entityType: 'HOMEWORK',
+      },
+    );
+
+    return assignment;
   }
 
   async updateHomework(
@@ -2101,7 +2139,7 @@ async classStudents(user: JwtUser, classRoomId: string) {
       throw new BadRequestException('Valid marks are required');
     }
 
-    return this.prisma.homeworkSubmission.update({
+    const reviewed = await this.prisma.homeworkSubmission.update({
       where: { id: submissionId },
       data: {
         marks,
@@ -2111,5 +2149,26 @@ async classStudents(user: JwtUser, classRoomId: string) {
         reviewedAt: new Date(),
       },
     });
+
+    const parents = await this.prisma.parentChild.findMany({
+      where: { childId: submission.studentId },
+      select: { parentId: true },
+    });
+    const feedback =
+      typeof body.feedback === 'string' ? body.feedback.trim() : '';
+    await this.notifications.createNotifications(
+      [submission.studentId, ...parents.map((parent) => parent.parentId)],
+      {
+        actorId: user.id,
+        type: 'HOMEWORK_REVIEWED',
+        title: 'Homework reviewed',
+        message: feedback
+          ? `Your homework was reviewed. Feedback: ${feedback}`
+          : 'Your homework has been reviewed.',
+        entityId: submission.assignmentId,
+        entityType: 'HOMEWORK',
+      },
+    );
+    return reviewed;
   }
 }

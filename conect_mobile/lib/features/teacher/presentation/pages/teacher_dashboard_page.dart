@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../shared/widgets/app_drawer.dart';
+import '../../../../features/notifications/presentation/widgets/notification_bell.dart';
 import '../../../../core/theme/theme_tokens.dart';
 import '../../../homework/presentation/providers/homework_providers.dart';
 import '../../../teacher_attendance/presentation/widgets/teacher_self_attendance_card.dart';
@@ -225,6 +226,10 @@ class _TeacherDashboardPageState extends ConsumerState<TeacherDashboardPage> {
           ),
         ),
         actions: [
+          const NotificationBell(
+            iconColor: Colors.white,
+            buttonColor: Colors.transparent,
+          ),
           IconButton(
             tooltip: 'Refresh dashboard',
             onPressed: _refreshDashboard,

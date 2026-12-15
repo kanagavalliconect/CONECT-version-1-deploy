@@ -42,7 +42,7 @@ class TeacherExamsPage extends ConsumerWidget {
           icon: const Icon(Icons.menu_rounded, color: Colors.white),
           onPressed: () {
             final shell = ShellPage.shellScaffoldKey.currentState;
-            if (shell?.hasDrawer ?? false) shell!.openDrawer();
+            shell?.openDrawer();
           },
         ),
         actions: [

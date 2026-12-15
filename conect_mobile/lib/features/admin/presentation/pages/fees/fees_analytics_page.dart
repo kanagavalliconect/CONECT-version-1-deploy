@@ -153,13 +153,13 @@ class FeesAnalyticsPage extends ConsumerWidget {
                                     Row(
                                       children: [
                                         Text(
-                                            '₹${NumberFormat.decimalPattern('en_IN').format(collected)} / ₹${NumberFormat.decimalPattern('en_IN').format(expected)}',
+                                            'Rs. ${NumberFormat.decimalPattern('en_IN').format(collected)} / Rs. ${NumberFormat.decimalPattern('en_IN').format(expected)}',
                                             style: TextStyle(
                                                 fontSize: 11,
                                                 color: t.textMuted)),
                                         const Spacer(),
                                         Text(
-                                            'Pending ₹${NumberFormat.decimalPattern('en_IN').format(pending)}',
+                                            'Pending Rs. ${NumberFormat.decimalPattern('en_IN').format(pending)}',
                                             style: TextStyle(
                                                 fontSize: 11,
                                                 color: t.warning,
@@ -222,7 +222,7 @@ class FeesAnalyticsPage extends ConsumerWidget {
                         SizedBox(
                           width: 90,
                           child: Text(
-                              'â‚¹${NumberFormat.decimalPattern('en_IN').format(m.collected)}',
+                              'Rs. ${NumberFormat.decimalPattern('en_IN').format(m.collected)}',
                               textAlign: TextAlign.right,
                               style: TextStyle(
                                   fontSize: 11.5,
@@ -285,7 +285,7 @@ class FeesAnalyticsPage extends ConsumerWidget {
                 ),
               ),
               Text(
-                  'â‚¹${NumberFormat.decimalPattern('en_IN').format(slice.amount)}',
+                  'Rs. ${NumberFormat.decimalPattern('en_IN').format(slice.amount)}',
                   style: TextStyle(
                       fontWeight: FontWeight.w900, fontSize: 15, color: color)),
             ],

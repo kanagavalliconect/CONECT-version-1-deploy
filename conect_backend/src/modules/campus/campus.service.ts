@@ -10,12 +10,14 @@ import {
 import { PrismaService } from '../../database/prisma.service';
 import { SchoolScopeService } from '../../common/guards/school-scope.service';
 import { JwtUser } from '../../common/interfaces/jwt-user.interface';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class CampusService {
   constructor(
     private prisma: PrismaService,
     private schoolScope: SchoolScopeService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // =========================================================
@@ -3025,7 +3027,7 @@ export class CampusService {
       );
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const submitted = await this.prisma.$transaction(async (tx) => {
       const submission =
         await tx.homeworkSubmission.upsert({
           where: {
@@ -3086,6 +3088,21 @@ export class CampusService {
         },
       });
     });
+
+    const recipientId = assignment.assignedTeacherId ?? assignment.teacherId;
+    if (recipientId) {
+      await this.notifications.createNotification({
+        recipientId,
+        actorId: user.id,
+        type: 'HOMEWORK_SUBMISSION',
+        title: 'Homework submitted',
+        message: `${user.name} submitted "${assignment.title}".`,
+        entityId: assignment.id,
+        entityType: 'HOMEWORK',
+      });
+    }
+
+    return submitted;
   }
 
   // =========================================================

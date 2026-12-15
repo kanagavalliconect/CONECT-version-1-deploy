@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/theme/theme_tokens.dart';
-import '../../../../features/auth/presentation/providers/auth_provider.dart';
+import '../../../core/navigation/school_back_navigation.dart';
+import '../../../core/theme/theme_tokens.dart';
+import '../../auth/presentation/providers/auth_provider.dart';
 import 'package:conect_mobile/shared/widgets/app_drawer.dart';
 
 class ShellPage extends ConsumerStatefulWidget {
@@ -74,6 +75,11 @@ class _ShellPageState extends ConsumerState<ShellPage> {
           index: 5,
           icon: Icons.home_rounded,
           label: 'Home',
+        ),
+        const _NavTab(
+          index: 1,
+          icon: Icons.work_outline_rounded,
+          label: 'Careers',
         ),
         if (hasModule('feed'))
           const _NavTab(
@@ -190,19 +196,19 @@ class _ShellPageState extends ConsumerState<ShellPage> {
     // MAIN SHELL - NO DEFAULT HEADER
     // --------------------------------------------------
 
-    return PopScope<Object?>(
-      canPop: shell.currentIndex == 0 && _branchHistory.isEmpty,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-
+    return SchoolBackNavigationScope(
+      role: role,
+      location: GoRouterState.of(context).uri.path,
+      onBack: () {
         if (_branchHistory.isNotEmpty) {
-          shell.goBranch(
-            _branchHistory.removeLast(),
-            initialLocation: false,
-          );
-        } else if (shell.currentIndex != 0) {
-          shell.goBranch(0, initialLocation: false);
+          shell.goBranch(_branchHistory.removeLast(), initialLocation: false);
+          return true;
         }
+        if (shell.currentIndex != 0) {
+          shell.goBranch(0, initialLocation: false);
+          return true;
+        }
+        return false;
       },
       child: Theme(
         data: themedData,

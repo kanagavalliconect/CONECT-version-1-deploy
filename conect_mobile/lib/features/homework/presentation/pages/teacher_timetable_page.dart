@@ -131,10 +131,9 @@ class _TeacherTimetablePageState extends ConsumerState<TeacherTimetablePage> {
         elevation: 0,
         leading: Builder(
           builder: (headerContext) {
-            final shell = ShellPage.shellScaffoldKey.currentState;
             final isPageRoot = GoRouterState.of(headerContext).uri.path ==
                 '/teacher/timetable';
-            final showDrawer = isPageRoot && (shell?.hasDrawer ?? false);
+            final showDrawer = isPageRoot;
             return IconButton(
               tooltip: showDrawer ? 'Open navigation menu' : 'Back',
               icon: Icon(
@@ -145,8 +144,8 @@ class _TeacherTimetablePageState extends ConsumerState<TeacherTimetablePage> {
                 final currentShell = ShellPage.shellScaffoldKey.currentState;
                 final isPageRoot = GoRouterState.of(headerContext).uri.path ==
                     '/teacher/timetable';
-                if (isPageRoot && (currentShell?.hasDrawer ?? false)) {
-                  currentShell!.openDrawer();
+                if (isPageRoot) {
+                  currentShell?.openDrawer();
                 } else if (GoRouter.of(headerContext).canPop()) {
                   GoRouter.of(headerContext).pop();
                 } else {
@@ -253,20 +252,21 @@ class _TeacherTimetablePageState extends ConsumerState<TeacherTimetablePage> {
                       onPressed: dayEntries.isEmpty
                           ? null
                           : () => exportTimetablePdf(
-                                title: 'Teacher timetable',
-                                subtitle: _showWeekly
-                                    ? 'Weekly schedule · ${dayEntries.length} periods'
-                                    : '${_days[_selectedDay - 1]} · ${dayEntries.length} periods',
-                                headers: [if (_showWeekly) 'DAY', 'PERIOD', 'TIME', 'SUBJECT', 'CLASS'],
-                                rows: dayEntries.map((entry) => [
-                                  if (_showWeekly) _days[entry.dayOfWeek.clamp(1, 7).toInt() - 1],
-                                  'P${entry.period}',
-                                  '${entry.startTime} – ${entry.endTime}',
-                                  entry.subject,
-                                  entry.classLabel.isEmpty ? 'Class not assigned' : entry.classLabel,
-                                ]).toList(),
+                                name: '',
+                                className: 'Assigned Classes',
+                                entries: dayEntries
+                                    .map(
+                                      (entry) => TimetablePdfEntry(
+                                        dayOfWeek: entry.dayOfWeek,
+                                        period: entry.period,
+                                        startTime: entry.startTime,
+                                        endTime: entry.endTime,
+                                        subject: entry.subject,
+                                        details: entry.classLabel,
+                                      ),
+                                    )
+                                    .toList(),
                                 fileName: 'teacher-timetable.pdf',
-                                primaryColor: _primary,
                               ),
                       icon: const Icon(Icons.download_rounded),
                       label: const Text('Download PDF'),

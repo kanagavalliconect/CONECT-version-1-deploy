@@ -1,7 +1,7 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { JwtUser } from '../../common/interfaces/jwt-user.interface';
-import { applicationDefault, getApp, getApps, initializeApp } from 'firebase-admin/app';
+import { getFirebaseAdminApp } from '../../common/firebase-admin-app';
 import { getMessaging } from 'firebase-admin/messaging';
 
 type NotificationPayload = {
@@ -14,13 +14,7 @@ type NotificationPayload = {
 };
 
 function firebaseMessaging() {
-  const app = getApps().length
-    ? getApp()
-    : initializeApp({
-        credential: applicationDefault(),
-        projectId: process.env.FIREBASE_PROJECT_ID || 'conect-app-9943e',
-      });
-  return getMessaging(app);
+  return getMessaging(getFirebaseAdminApp());
 }
 
 @Injectable()
@@ -55,7 +49,7 @@ export class NotificationsService {
           entityType: data.entityType ?? null,
         },
       });
-      await this.sendPush([data.recipientId], data.type);
+      await this.sendPush([data.recipientId], data);
       return notification;
     } catch (error) {
       this.logger.error('Could not create ' + data.type + ' notification: ' + String(error));
@@ -78,7 +72,7 @@ export class NotificationsService {
           entityType: data.entityType ?? null,
         })),
       });
-      await this.sendPush(recipients, data.type);
+      await this.sendPush(recipients, data);
       return { created: result.count };
     } catch (error) {
       this.logger.error('Could not create ' + data.type + ' notifications: ' + String(error));
@@ -86,7 +80,7 @@ export class NotificationsService {
     }
   }
 
-  private async sendPush(userIds: string[], type: string) {
+  private async sendPush(userIds: string[], payload: NotificationPayload) {
     try {
       const rows = await this.prisma.devicePushToken.findMany({
         where: { userId: { in: userIds } },
@@ -96,7 +90,8 @@ export class NotificationsService {
       if (!tokens.length) return;
 
       // Push payload is generic: private message and announcement contents stay in Conect.
-      const announcement = type === 'ANNOUNCEMENT';
+      const type = payload.type.toUpperCase();
+      const announcement = type.includes('ANNOUNCEMENT');
       const message = type.includes('MESSAGE');
       const messaging = firebaseMessaging();
       for (let offset = 0; offset < tokens.length; offset += 500) {
@@ -104,14 +99,23 @@ export class NotificationsService {
         const result = await messaging.sendEachForMulticast({
           tokens: batch,
           notification: {
-            title: announcement ? 'New announcement' : message ? 'New message' : 'New notification',
+            title: announcement
+              ? 'New announcement'
+              : message
+                ? 'New message'
+                : payload.title || 'New notification',
             body: announcement
               ? 'Open Conect to view the announcement.'
               : message
                 ? 'Open Conect to view your message.'
-                : 'Open Conect to see what is new.',
+                : 'Open Conect to view the details.',
           },
-          data: { kind: announcement ? 'ANNOUNCEMENT' : 'MESSAGE' },
+          data: {
+            kind: type,
+            title: payload.title,
+            ...(payload.entityId ? { entityId: payload.entityId } : {}),
+            ...(payload.entityType ? { entityType: payload.entityType } : {}),
+          },
           android: { priority: 'high', notification: { sound: 'default' } },
           apns: { payload: { aps: { sound: 'default' } } },
           webpush: { headers: { Urgency: 'high' } },

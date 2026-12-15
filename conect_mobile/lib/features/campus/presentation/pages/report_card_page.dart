@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/conect_card.dart';
 import '../../../../shared/widgets/app_drawer.dart';
+import '../../../shell/presentation/shell_page.dart';
 import '../providers/campus_providers.dart';
 import 'package:conect_mobile/features/auth/presentation/providers/auth_provider.dart';
 
@@ -33,28 +34,37 @@ class _ReportCardPageState extends ConsumerState<ReportCardPage> {
   @override
   Widget build(BuildContext context) {
     
-    final isParentReport = ref.watch(authProvider).user?.role.toUpperCase() == 'PARENT';
+    final role = ref.watch(authProvider).user?.role.toUpperCase();
+    final isParentReport = role == 'PARENT';
+    final isStudentReport = role == 'STUDENT';
+    final showDrawer = isParentReport || isStudentReport;
     final reportAsync = ref.watch(reportCardProvider);
 
     return Scaffold(
       key: _scaffoldKey,
       drawer: isParentReport ? const AppDrawer() : null,
       appBar: AppBar(
-        backgroundColor: isParentReport ? AppColors.primary : null,
-        foregroundColor: isParentReport ? Colors.white : null,
-        leading: isParentReport
+        backgroundColor: showDrawer ? AppColors.primary : null,
+        foregroundColor: showDrawer ? Colors.white : null,
+        leading: showDrawer
             ? Builder(
                 builder: (context) => IconButton(
                   tooltip: 'Open navigation menu',
                   icon: const Icon(Icons.menu, color: Colors.white),
-                  onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+                  onPressed: () {
+                    if (isParentReport) {
+                      _scaffoldKey.currentState?.openDrawer();
+                    } else {
+                      ShellPage.shellScaffoldKey.currentState?.openDrawer();
+                    }
+                  },
                 ),
               )
             : null,
         title: Text(
           'Report Card',
           style: TextStyle(
-            color: isParentReport ? Colors.white : null,
+            color: showDrawer ? Colors.white : null,
           ),
         ),
         actions: [

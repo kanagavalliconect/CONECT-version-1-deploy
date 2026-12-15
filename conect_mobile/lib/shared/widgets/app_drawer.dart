@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/navigation/school_back_navigation.dart';
 import '../../core/theme/theme_tokens.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
 import '../../features/institution/providers/school_admin_provider.dart';
@@ -38,6 +39,12 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
   void _navigate(BuildContext context, String route) {
     final currentPath = _currentPath(context);
     final router = GoRouter.of(context);
+    final role = ref.read(authProvider).user?.role;
+    SchoolNavigationHistory.recordTransition(
+      role: role,
+      from: currentPath,
+      to: route,
+    );
     Navigator.of(context).pop();
     if (currentPath == route) return;
 
@@ -50,6 +57,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
     if (_isLoggingOut) return;
 
     setState(() => _isLoggingOut = true);
+    SchoolNavigationHistory.clear();
     HapticFeedback.mediumImpact();
 
     if (mounted) {

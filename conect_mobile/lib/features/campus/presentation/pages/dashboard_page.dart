@@ -108,11 +108,14 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
               schoolName: user.schoolName ?? 'Your School',
               onLogout: _confirmLogout,
               onMenuTap: () {
-                if (isAdminDashboard) {
-                  ShellPage.shellScaffoldKey.currentState?.openDrawer();
-                } else {
-                  _scaffoldKey.currentState?.openDrawer();
+                final shell = ShellPage.shellScaffoldKey.currentState;
+                if (shell?.hasDrawer ?? false) {
+                  shell!.openDrawer();
+                  return;
                 }
+
+                final page = _scaffoldKey.currentState;
+                if (page?.hasDrawer ?? false) page!.openDrawer();
               },
             ),
             Expanded(

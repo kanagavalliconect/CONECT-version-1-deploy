@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/navigation/school_back_navigation.dart';
 import '../../../core/theme/theme_tokens.dart';
+import '../../../features/auth/presentation/providers/auth_provider.dart';
+import '../../../features/notifications/presentation/widgets/notification_bell.dart';
 import '../../../shared/widgets/app_drawer.dart';
 import 'admin_nav.dart';
 
@@ -27,73 +30,81 @@ class AdminScaffold extends ConsumerWidget {
     final width = MediaQuery.sizeOf(context).width;
     final isMobile = width < 600;
 
-    return Scaffold(
-      key: scaffoldKey,
-      backgroundColor: t.background,
-      drawer: const AppDrawer(),
-      appBar: isSchoolStore
-          ? null
-          : AppBar(
-              automaticallyImplyLeading: false,
-              toolbarHeight: isMobile ? 60 : 68,
-              backgroundColor: t.primary,
-              foregroundColor: Colors.white,
-              surfaceTintColor: Colors.transparent,
-              elevation: 2,
-              scrolledUnderElevation: 0,
-              shadowColor: Colors.black.withOpacity(0.15),
-              centerTitle: false,
-              titleSpacing: 4,
-              iconTheme: const IconThemeData(
-                color: Colors.white,
-                size: 24,
-              ),
-              leadingWidth: 56,
-              leading: Builder(
-                builder: (drawerContext) {
-                  if (info.isRoot) {
+    return SchoolBackNavigationScope(
+      role: ref.watch(authProvider).user?.role,
+      location: location,
+      child: Scaffold(
+        key: scaffoldKey,
+        backgroundColor: t.background,
+        drawer: const AppDrawer(),
+        appBar: isSchoolStore
+            ? null
+            : AppBar(
+                automaticallyImplyLeading: false,
+                toolbarHeight: isMobile ? 60 : 68,
+                backgroundColor: t.primary,
+                foregroundColor: Colors.white,
+                surfaceTintColor: Colors.transparent,
+                elevation: 2,
+                scrolledUnderElevation: 0,
+                shadowColor: Colors.black.withOpacity(0.15),
+                centerTitle: false,
+                titleSpacing: 4,
+                iconTheme: const IconThemeData(
+                  color: Colors.white,
+                  size: 24,
+                ),
+                leadingWidth: 56,
+                leading: Builder(
+                  builder: (drawerContext) {
+                    if (info.isRoot) {
+                      return IconButton(
+                        tooltip: 'Open navigation menu',
+                        icon: const Icon(Icons.menu_rounded),
+                        color: Colors.white,
+                        onPressed: () {
+                          Scaffold.of(drawerContext).openDrawer();
+                        },
+                      );
+                    }
+
                     return IconButton(
-                      tooltip: 'Open navigation menu',
-                      icon: const Icon(Icons.menu_rounded),
+                      tooltip: 'Go back',
+                      icon: const Icon(Icons.arrow_back_rounded),
                       color: Colors.white,
                       onPressed: () {
-                        Scaffold.of(drawerContext).openDrawer();
+                        if (context.canPop()) {
+                          context.pop();
+                        } else {
+                          context.go(info.parentRoute);
+                        }
                       },
                     );
-                  }
-
-                  return IconButton(
-                    tooltip: 'Go back',
-                    icon: const Icon(Icons.arrow_back_rounded),
-                    color: Colors.white,
-                    onPressed: () {
-                      if (context.canPop()) {
-                        context.pop();
-                      } else {
-                        context.go(info.parentRoute);
-                      }
-                    },
-                  );
-                },
-              ),
-              title: Text(
-                info.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: isMobile ? 17 : 20,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.2,
+                  },
                 ),
+                title: Text(
+                  info.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: isMobile ? 17 : 20,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.2,
+                  ),
+                ),
+                actions: [
+                  const NotificationBell(
+                    iconColor: Colors.white,
+                    buttonColor: Colors.transparent,
+                  ),
+                  const SizedBox(width: 8),
+                ],
               ),
-              actions: [
-                const SizedBox(width: 8),
-              ],
-            ),
-      body: ColoredBox(
-        color: t.background,
-        child: child,
+        body: ColoredBox(
+          color: t.background,
+          child: child,
+        ),
       ),
     );
   }

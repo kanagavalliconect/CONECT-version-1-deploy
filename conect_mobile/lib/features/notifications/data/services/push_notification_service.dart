@@ -21,12 +21,12 @@ class PushNotificationService {
   Future<void> start(
     String userId, {
     required void Function(RemoteMessage) onMessage,
+    required void Function(RemoteMessage) onOpened,
   }) async {
     if (_userId == userId || _starting) return;
     _starting = true;
     try {
       if (_userId != null) await unregister();
-      _userId = userId;
 
       final settings = await _messaging.requestPermission(
         alert: true,
@@ -37,6 +37,13 @@ class PushNotificationService {
         debugPrint('Push notifications are disabled for this app.');
         return;
       }
+      _userId = userId;
+
+      await _messaging.setForegroundNotificationPresentationOptions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
 
       if (kIsWeb && _webVapidKey.isEmpty) {
         debugPrint('Set FIREBASE_WEB_VAPID_KEY to enable browser push alerts.');
@@ -54,7 +61,10 @@ class PushNotificationService {
         unawaited(_registerToken(token));
       });
       _messageSubscription = FirebaseMessaging.onMessage.listen(onMessage);
-      _openedSubscription = FirebaseMessaging.onMessageOpenedApp.listen(onMessage);
+      _openedSubscription =
+          FirebaseMessaging.onMessageOpenedApp.listen(onOpened);
+      final initialMessage = await _messaging.getInitialMessage();
+      if (initialMessage != null) onOpened(initialMessage);
     } catch (error) {
       debugPrint('Push notification setup failed: $error');
     } finally {
