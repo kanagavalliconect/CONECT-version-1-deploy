@@ -16,6 +16,9 @@ const SOCIAL_ROLES = [
   'STUDENT',
   'ADMIN',
   'SUPER_ADMIN',
+  'COLLEGE_ADMIN',
+  'COLLEGE_FACULTY',
+  'COLLEGE_STUDENT',
 ];
 
 @Injectable()
@@ -36,7 +39,10 @@ export class FeedsService {
   private canManagePost(user: JwtUser, post: { schoolId: string }) {
     if (user.role === 'SUPER_ADMIN') return true;
 
-    return user.role === 'ADMIN' && user.schoolId === post.schoolId;
+    return (
+      ['ADMIN', 'COLLEGE_ADMIN'].includes(user.role) &&
+      user.schoolId === post.schoolId
+    );
   }
 
   private canEditPost(

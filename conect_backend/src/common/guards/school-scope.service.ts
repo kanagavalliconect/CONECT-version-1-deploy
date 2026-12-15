@@ -11,17 +11,18 @@ export class SchoolScopeService {
   scope(user: JwtUser, override?: string) {
     if (!user) throw new ForbiddenException('No user context');
 
-    // ✅ PUBLIC role — same school scope, no admin overrides allowed
+    // Platform administrators may work with an explicitly selected school
+    // even when their account is not attached to one institution.
+    if (user.role === 'SUPER_ADMIN' && override) {
+      return { schoolId: override };
+    }
+
+    // Public accounts use their own institution context and cannot override it.
     if (user.role === 'PUBLIC') {
       return { schoolId: user.schoolId, isPublic: true };
     }
 
     if (!user.schoolId) throw new ForbiddenException('No school context on token');
-
-    // SUPER_ADMIN override
-    if (user.role === 'SUPER_ADMIN' && override) {
-      return { schoolId: override };
-    }
 
     // Non-SUPER_ADMIN cannot access other schools
     if (user.role !== 'SUPER_ADMIN' && override && override !== user.schoolId) {

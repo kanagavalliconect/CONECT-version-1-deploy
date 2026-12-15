@@ -362,10 +362,41 @@ export class DisciplineService {
         },
       });
 
-    if (
-      !teacherProfile ||
-      teacherProfile.classRoomIds.length === 0
-    ) {
+    const timetableClasses = await this.prisma.timetable.findMany({
+      where: {
+        schoolId,
+        teacherId,
+      },
+      select: {
+        classRoomId: true,
+      },
+      distinct: ['classRoomId'],
+    });
+
+    const assignedClassIds = [
+      ...new Set([
+        ...(teacherProfile?.classRoomIds ?? []),
+        ...timetableClasses.map((item) => item.classRoomId),
+      ]),
+    ];
+
+    const assignedClasses = await this.prisma.classRoom.findMany({
+      where: {
+        schoolId,
+        OR: [
+          ...(assignedClassIds.length > 0
+            ? [{ id: { in: assignedClassIds } }]
+            : []),
+          { classTeacherId: teacherId },
+        ],
+      },
+      select: {
+        id: true,
+      },
+    });
+    const classRoomIds = assignedClasses.map((classRoom) => classRoom.id);
+
+    if (classRoomIds.length === 0) {
       return [];
     }
 
@@ -374,7 +405,7 @@ export class DisciplineService {
         schoolId,
         status: 'ACTIVE',
         classRoomId: {
-          in: teacherProfile.classRoomIds,
+          in: classRoomIds,
         },
         user: {
           role: {

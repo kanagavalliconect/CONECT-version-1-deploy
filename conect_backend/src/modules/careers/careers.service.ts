@@ -129,7 +129,6 @@ export class CareersService {
     async toggleSaveJob(user: JwtUser, jobId: string) {
     const job = await this.prisma.job.findUnique({ where: { id: jobId } });
     if (!job) throw new NotFoundException('Job not found');
-    this.schoolScope.assertSameSchool(user, job.schoolId);
 
     const existing = await this.prisma.savedJob.findUnique({
       where: { jobId_userId: { jobId, userId: user.id } },
@@ -164,10 +163,21 @@ export class CareersService {
     }));
   }
 
-  async apply(user: JwtUser, jobId: string, resumeUrl: string) {
+  async apply(
+    user: JwtUser,
+    jobId: string,
+    applicant: {
+      resumeUrl: string;
+      resumeFileName?: string;
+      applicantName?: string;
+      applicantEmail?: string;
+      applicantPhone?: string;
+      experience?: string;
+      linkedin?: string;
+    },
+  ) {
     const job = await this.prisma.job.findUnique({ where: { id: jobId } });
     if (!job) throw new NotFoundException('Job not found');
-    this.schoolScope.assertSameSchool(user, job.schoolId);
 
     const existing = await this.prisma.jobApplication.findUnique({
       where: { jobId_userId: { jobId, userId: user.id } },
@@ -175,7 +185,86 @@ export class CareersService {
     if (existing) throw new ConflictException('Already applied');
 
     return this.prisma.jobApplication.create({
-      data: { jobId, userId: user.id, resumeUrl },
+      data: {
+        jobId,
+        userId: user.id,
+        resumeUrl: applicant.resumeUrl,
+        resumeFileName: applicant.resumeFileName,
+        applicantName: applicant.applicantName,
+        applicantEmail: applicant.applicantEmail,
+        applicantPhone: applicant.applicantPhone,
+        experience: applicant.experience,
+        linkedin: applicant.linkedin,
+      },
     });
+  }
+  async listApplicationsForAdmin(user: JwtUser) {
+    this.assertCareerAdmin(user);
+    const schoolId = user.role === 'SUPER_ADMIN' ? undefined : this.schoolScope.scope(user).schoolId;
+    const applications = await this.prisma.jobApplication.findMany({
+      where: schoolId ? { job: { schoolId } } : {},
+      include: {
+        job: { select: { id: true, title: true, schoolId: true, school: { select: { name: true } } } },
+        user: { select: { id: true, name: true, email: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    return applications.map((application) => ({
+      id: application.id,
+      job: application.job,
+      applicant: {
+        id: application.user.id,
+        name: application.applicantName || application.user.name,
+        email: application.applicantEmail || application.user.email,
+        phone: application.applicantPhone,
+        experience: application.experience,
+        linkedin: application.linkedin,
+      },
+      hasResume: Boolean(application.resumeUrl),
+      resumeFileName: application.resumeFileName,
+      createdAt: application.createdAt.toISOString(),
+    }));
+  }
+
+  async listSavedJobsForAdmin(user: JwtUser) {
+    this.assertCareerAdmin(user);
+    const schoolId = user.role === 'SUPER_ADMIN' ? undefined : this.schoolScope.scope(user).schoolId;
+    const saved = await this.prisma.savedJob.findMany({
+      where: schoolId ? { job: { schoolId } } : {},
+      include: {
+        job: { select: { id: true, title: true, schoolId: true, school: { select: { name: true } } } },
+        user: { select: { id: true, name: true, email: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    return saved.map((entry) => ({
+      id: entry.id,
+      job: entry.job,
+      savedBy: entry.user,
+      createdAt: entry.createdAt.toISOString(),
+    }));
+  }
+
+
+  async getApplicationResumeForAdmin(user: JwtUser, applicationId: string) {
+    this.assertCareerAdmin(user);
+    const application = await this.prisma.jobApplication.findUnique({
+      where: { id: applicationId },
+      include: { job: { select: { schoolId: true } } },
+    });
+    if (!application) throw new NotFoundException('Application not found');
+    if (user.role !== 'SUPER_ADMIN') {
+      this.schoolScope.assertSameSchool(user, application.job.schoolId);
+    }
+    return {
+      resumeUrl: application.resumeUrl,
+      resumeFileName: application.resumeFileName,
+    };
+  }
+
+  private assertCareerAdmin(user: JwtUser) {
+    if (user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN') {
+      throw new ForbiddenException('Only administrators can review career records');
+    }
   }
 }

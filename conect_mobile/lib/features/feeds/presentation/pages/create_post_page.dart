@@ -10,6 +10,8 @@ import 'package:video_player/video_player.dart';
 import '../../data/video_upload_service.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../profile/presentation/providers/profile_provider.dart';
 import '../../../../shared/widgets/app_drawer.dart';
 import '../providers/feeds_provider.dart';
 
@@ -176,6 +178,17 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
 
       if (mounted) {
         if (success) {
+          final user = ref.read(authProvider).user;
+          if (user != null && user.id.isNotEmpty) {
+            final isCollege =
+                user.institutionType.toUpperCase() == 'COLLEGE' ||
+                    user.role.toUpperCase().startsWith('COLLEGE_');
+            final ownerId = user.id.startsWith('SCHOOL:') ||
+                    user.id.startsWith('COLLEGE:')
+                ? user.id
+                : '${isCollege ? 'COLLEGE' : 'SCHOOL'}:${user.id}';
+            ref.invalidate(profilePostsNotifierProvider(ownerId));
+          }
           context.pop();
         } else {
           ScaffoldMessenger.of(context).showSnackBar(

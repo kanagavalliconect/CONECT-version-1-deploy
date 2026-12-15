@@ -151,15 +151,6 @@ class _FeeAssignmentPageState extends ConsumerState<FeeAssignmentPage> {
 
     return Scaffold(
       backgroundColor: t.background,
-      appBar: AppBar(
-        backgroundColor: t.surface,
-        foregroundColor: t.textPrimary,
-        elevation: 0,
-        title: const Text(
-          'Assign Fees',
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
-      ),
       body: assignableAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) => Center(

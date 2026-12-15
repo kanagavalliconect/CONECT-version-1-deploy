@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:file_saver/file_saver.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../data/admissions_admin_api.dart';
-import 'admission_application_details_page.dart';
 
 class AdminAdmissionSectionPage extends StatefulWidget {
   const AdminAdmissionSectionPage({super.key, required this.section});
@@ -364,9 +364,7 @@ class _AdminAdmissionSectionPageState extends State<AdminAdmissionSectionPage> {
         tooltip: 'Application actions',
         onSelected: (action) {
           if (action == 'details') {
-            Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) =>
-                    AdmissionApplicationDetailsPage(applicationId: id)));
+            context.push('/admin/admissions/applications/$id');
           } else {
             _run(() => _api.updateApplicationStatus(id, {'status': action}),
                 'Application status updated.');
@@ -393,9 +391,7 @@ class _AdminAdmissionSectionPageState extends State<AdminAdmissionSectionPage> {
       ),
       onTap: id.isEmpty
           ? null
-          : () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) =>
-                  AdmissionApplicationDetailsPage(applicationId: id))),
+          : () => context.push('/admin/admissions/applications/$id'),
     ));
   }
 
@@ -471,9 +467,7 @@ class _AdminAdmissionSectionPageState extends State<AdminAdmissionSectionPage> {
                 child: InkWell(
               onTap: appId.isEmpty
                   ? null
-                  : () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => AdmissionApplicationDetailsPage(
-                          applicationId: appId))),
+                  : () => context.push('/admin/admissions/applications/$appId'),
               child: Text(
                 name.isEmpty
                     ? (app['applicationNo']?.toString() ?? 'Application')
@@ -533,9 +527,7 @@ class _AdminAdmissionSectionPageState extends State<AdminAdmissionSectionPage> {
       title: Text(label.toString()),
       subtitle: subtitle.isEmpty ? null : Text(subtitle),
       onTap: (kind == 'evaluations' || kind == 'interviews') && appId.isNotEmpty
-          ? () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) =>
-                  AdmissionApplicationDetailsPage(applicationId: appId)))
+          ? () => context.push('/admin/admissions/applications/$appId')
           : null,
       trailing: kind == 'documents'
           ? Row(mainAxisSize: MainAxisSize.min, children: [

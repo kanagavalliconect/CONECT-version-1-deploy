@@ -343,11 +343,17 @@ class DioClient {
         }
 
         if (code == 403) {
-          return const UserFacingNetworkException("You don't have permission.");
+          return UserFacingNetworkException(
+            message.isNotEmpty
+                ? message
+                : "You don't have permission to perform this action.",
+          );
         }
 
         if (code == 404) {
-          return const UserFacingNetworkException('API endpoint not found.');
+          return UserFacingNetworkException(
+            message.isNotEmpty ? message : 'API endpoint not found.',
+          );
         }
 
         if (code == 429) {

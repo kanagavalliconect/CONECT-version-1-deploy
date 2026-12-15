@@ -42,6 +42,7 @@ import '../../features/admissions/presentation/admission_dashboard_page.dart';
 import '../../features/admissions/presentation/admission_applications_page.dart';
 import '../../features/admissions/presentation/admission_form_page.dart';
 import '../../features/admissions/presentation/admission_details_page.dart';
+import '../../features/admin/admissions/presentation/pages/admission_application_details_page.dart';
 // ==========================================
 // PARENT
 // ==========================================
@@ -230,6 +231,8 @@ import '../../features/feeds/presentation/pages/shared_post_page.dart';
 import '../../features/careers/presentation/pages/careers_page.dart';
 import '../../features/careers/presentation/pages/job_details_page.dart';
 import '../../features/careers/presentation/pages/job_application_page.dart';
+import '../../features/careers/presentation/pages/saved_jobs_page.dart';
+import '../../features/admin/presentation/pages/admin_career_records_page.dart';
 import '../../features/careers/presentation/pages/create_job_page.dart'
     show CreateJobPage;
 
@@ -327,9 +330,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           case 'PARENT':
             return '/parent/dashboard';
           case 'COLLEGE_ADMIN':
+            return '/admin/home';
           case 'COLLEGE_FACULTY':
           case 'COLLEGE_STUDENT':
+          case 'STAFF':
             return '/campus';
+          case 'PUBLIC':
+          case 'GUEST':
+            return '/feeds';
           default:
             return '/login';
         }
@@ -358,81 +366,148 @@ final routerProvider = Provider<GoRouter>((ref) {
         }
       }
 
-      // ------------------------------------------
-      // PARENT
-      // ------------------------------------------
-
-      if (role == 'PARENT') {
-        const parentAllowedRoutes = [
-          '/parent',
-          '/campus',
-          '/homework',
-          '/report-card',
-          '/fees',
-          '/attendance',
-          '/bus',
-          '/digital-id',
-          '/chat',
-          '/events',
-          '/games',
-          '/feeds',
-          '/saved',
-          '/profile',
-          '/social-chat',
-          '/login',
-          '/splash',
-          '/forgot',
-          '/announcements',
-          '/posts',
-        ];
-
-        final allowed = parentAllowedRoutes.any(
-          (route) => path == route || path.startsWith('$route/'),
-        );
-
-        if (!allowed) {
-          return '/parent/dashboard';
-        }
-
-        return null;
+      const authenticationRoutes = {
+        '/splash',
+        '/login',
+        '/forgot',
+        '/public-register',
+      };
+      if (authenticationRoutes.contains(path)) return null;
+      if (role == 'SUPER_ADMIN' && path == '/admin/announcements') {
+        return '/admin/dashboard';
       }
 
-      // ------------------------------------------
-      // SUPER ADMIN
-      // ------------------------------------------
+      bool matchesAny(List<String> roots) => roots.any(
+            (root) => path == root || path.startsWith('$root/'),
+          );
 
-      if (role == 'SUPER_ADMIN') {
-        if (path == '/admin/announcements') {
-          return '/admin/dashboard';
-        }
+      const sharedRoutes = [
+        '/feeds',
+        '/careers',
+        '/events',
+        '/games',
+        '/saved',
+        '/profile',
+        '/posts',
+        '/social-chat',
+      ];
 
-        const superAdminAllowedRoutes = [
-          '/admin',
-          '/campus',
-          '/feeds',
-          '/events',
-          '/careers',
-          '/saved',
-          '/login',
-          '/splash',
-          '/forgot',
-          '/public-register',
-          '/profile',
-          '/social-chat',
-          '/posts',
-        ];
-
-        final allowed = superAdminAllowedRoutes.any(
-          (route) => path == route || path.startsWith('$route/'),
-        );
-
-        if (!allowed) {
-          return '/admin/dashboard';
-        }
-
-        return null;
+      final List<String> allowedRoutes;
+      final String fallbackRoute;
+      switch (role) {
+        case 'SUPER_ADMIN':
+          allowedRoutes = [...sharedRoutes, '/admin', '/campus', '/chat'];
+          fallbackRoute = '/admin/dashboard';
+          break;
+        case 'ADMIN':
+        case 'COLLEGE_ADMIN':
+          allowedRoutes = [
+            ...sharedRoutes,
+            '/admin',
+            '/campus',
+            '/chat',
+            '/announcements',
+            '/about-school',
+          ];
+          fallbackRoute = '/admin/home';
+          break;
+        case 'PARENT':
+          allowedRoutes = [
+            ...sharedRoutes,
+            '/parent',
+            '/campus',
+            '/homework',
+            '/report-card',
+            '/fees',
+            '/attendance',
+            '/bus',
+            '/digital-id',
+            '/chat',
+            '/announcements',
+          ];
+          fallbackRoute = '/parent/dashboard';
+          break;
+        case 'STUDENT':
+        case 'COLLEGE_STUDENT':
+          allowedRoutes = [
+            ...sharedRoutes,
+            '/student',
+            '/campus',
+            '/homework',
+            '/report-card',
+            '/fees',
+            '/attendance',
+            '/bus',
+            '/digital-id',
+            '/chat',
+            '/announcements',
+            '/about-school',
+          ];
+          fallbackRoute = '/student/dashboard';
+          break;
+        case 'TEACHER':
+          allowedRoutes = [
+            ...sharedRoutes,
+            '/teacher',
+            '/campus',
+            '/chat',
+            '/announcements',
+            '/about-school',
+            '/digital-id',
+          ];
+          fallbackRoute = '/teacher/dashboard';
+          break;
+        case 'COLLEGE_FACULTY':
+        case 'STAFF':
+          allowedRoutes = [
+            ...sharedRoutes,
+            '/campus',
+            '/chat',
+            '/announcements',
+            '/digital-id',
+          ];
+          fallbackRoute = '/campus';
+          break;
+        case 'PUBLIC':
+        case 'GUEST':
+          allowedRoutes = [...sharedRoutes, '/announcements'];
+          fallbackRoute = '/feeds';
+          break;
+        default:
+          return '/login';
       }
 
+      // Platform-only routes are never available to institution admins.
+      const platformAdminRoutes = [
+        '/admin/super',
+        '/admin/college-dashboard',
+        '/admin/institutions',
+        '/admin/managers',
+        '/admin/schools',
+        '/admin/colleges',
+        '/admin/users',
+        '/admin/modules',
+        '/admin/subscriptions',
+        '/admin/payments',
+        '/admin/reports',
+        '/admin/themes',
+        '/admin/audit-logs',
+        '/admin/settings',
+      ];
+      if (matchesAny(platformAdminRoutes) && role != 'SUPER_ADMIN') {
+        return fallbackRoute;
+      }
+
+      if (path == '/careers/create' &&
+          !['ADMIN', 'COLLEGE_ADMIN', 'SUPER_ADMIN'].contains(role)) {
+        return fallbackRoute;
+      }
+      if (path == '/events/create' &&
+          !['ADMIN', 'COLLEGE_ADMIN', 'SUPER_ADMIN'].contains(role)) {
+        return fallbackRoute;
+      }
+
+      if (!matchesAny(allowedRoutes)) return fallbackRoute;
       return null;
     },
 
@@ -503,6 +578,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, __) => const SubjectManagementPage(),
           ),
 
+          GoRoute(
+            path: '/admin/discipline',
+            builder: (_, __) => const AdminDisciplineReportsPage(),
+          ),
+
           // ====================================
           // CLASS EXAM REVIEW
           // ====================================
@@ -553,7 +633,15 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
 
           // ====================================
-          // STUDENTS
+          GoRoute(
+            path: '/admin/career-applications',
+            builder: (_, __) => const AdminCareerRecordsPage(savedJobs: false),
+          ),
+          GoRoute(
+            path: '/admin/career-saved',
+            builder: (_, __) => const AdminCareerRecordsPage(savedJobs: true),
+          ),
+// STUDENTS
           // ====================================
 
           // ====================================
@@ -569,6 +657,15 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: 'applications',
                 name: 'admission-applications',
                 builder: (_, __) => const AdmissionApplicationsPage(),
+                routes: [
+                  GoRoute(
+                    path: ':id',
+                    name: 'admission-application-details',
+                    builder: (_, state) => AdmissionApplicationDetailsPage(
+                      applicationId: state.pathParameters['id']!,
+                    ),
+                  ),
+                ],
               ),
               GoRoute(
                 path: 'form',
@@ -999,6 +1096,12 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/careers',
                 builder: (_, __) => const CareersPage(),
+                routes: [
+                  GoRoute(
+                    path: 'saved',
+                    builder: (_, __) => const SavedJobsPage(),
+                  ),
+                ],
               ),
             ],
           ),
@@ -1301,7 +1404,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       // ----------------------------------------
       // SAVED POSTS
       // ----------------------------------------
-
       GoRoute(
         path: '/saved',
         builder: (_, __) => const SavedPostsPage(),
@@ -1464,15 +1566,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/campus-twin',
         builder: (_, __) => const CampusTwinPage(),
-      ),
-
-      // ========================================
-      // ADMIN DISCIPLINE
-      // ========================================
-
-      GoRoute(
-        path: '/admin/discipline',
-        builder: (_, __) => const AdminDisciplineReportsPage(),
       ),
 
       // ========================================

@@ -49,9 +49,11 @@ class AdminClassExamReviewPage extends ConsumerWidget {
               ref.invalidate(adminExamReviewExamsProvider);
               await ref.read(adminExamReviewExamsProvider.future);
             },
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
+            child: Scrollbar(
+              thumbVisibility: true,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
                 Text(
                   'Examinations',
                   style: TextStyle(
@@ -129,7 +131,8 @@ class AdminClassExamReviewPage extends ConsumerWidget {
                     ),
                   ),
                 ),
-              ],
+                ],
+              ),
             ),
           );
         },
@@ -206,9 +209,11 @@ class _AdminReviewContent extends ConsumerWidget {
         ref.invalidate(adminExamReviewProvider(examId));
         await ref.read(adminExamReviewProvider(examId).future);
       },
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
+      child: Scrollbar(
+        thumbVisibility: true,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
           Card(
             color: Colors.white,
             elevation: 0,
@@ -314,7 +319,8 @@ class _AdminReviewContent extends ConsumerWidget {
               subjects: subjects,
             ),
           ),
-        ],
+          ],
+        ),
       ),
     );
   }

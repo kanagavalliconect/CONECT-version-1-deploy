@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../shell/presentation/shell_page.dart';
 
 import '../providers/campus_providers.dart';
 
@@ -16,13 +17,26 @@ class StudentExamsPage extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        backgroundColor: const Color(0xFF0F172A),
+        foregroundColor: Colors.white,
+        iconTheme: const IconThemeData(color: Colors.white),
+        elevation: 0,
+        leading: IconButton(
+          tooltip: 'Open navigation menu',
+          icon: const Icon(Icons.menu_rounded, color: Colors.white),
+          onPressed: () {
+            final shell = ShellPage.shellScaffoldKey.currentState;
+            if (shell?.hasDrawer ?? false) shell!.openDrawer();
+          },
+        ),
         title: const Text(
           'My Examinations',
-          style: TextStyle(fontWeight: FontWeight.w800),
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w800,
+          ),
         ),
-        backgroundColor: AppColors.surface,
-        foregroundColor: AppColors.primary,
-        elevation: 0,
       ),
       body: examsAsync.when(
         loading: () => Center(

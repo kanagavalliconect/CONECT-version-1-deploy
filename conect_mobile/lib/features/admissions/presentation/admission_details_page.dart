@@ -20,9 +20,6 @@ class AdmissionDetailsPage extends ConsumerWidget {
         ref.watch(admissionDetailsProvider(admissionId));
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Admission Details'),
-      ),
       body: admissionAsync.when(
         loading: () => const Center(
           child: CircularProgressIndicator(),

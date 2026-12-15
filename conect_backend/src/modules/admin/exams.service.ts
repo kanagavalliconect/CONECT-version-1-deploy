@@ -365,6 +365,9 @@ export class ExamsService {
       maxMarks: number;
       passMarks: number;
       teacherId: string | null;
+      examDate: Date;
+      startTime: string | null;
+      endTime: string | null;
     }> = [];
 
     if (body.subjects !== undefined) {
@@ -432,6 +435,35 @@ export class ExamsService {
 
           const maxMarks = item.maxMarks ?? examMaxMarks;
           const passMarks = item.passMarks ?? examPassMarks;
+          const subjectExamDate = item.examDate
+            ? new Date(item.examDate)
+            : startDate;
+          const startTime = item.startTime ?? null;
+          const endTime = item.endTime ?? null;
+
+          if (
+            Number.isNaN(subjectExamDate.getTime()) ||
+            subjectExamDate < new Date(startDate.toISOString().slice(0, 10)) ||
+            subjectExamDate > new Date(endDate.toISOString().slice(0, 10))
+          ) {
+            throw new BadRequestException(
+              `Invalid exam date for ${mapping.subject.name}`,
+            );
+          }
+
+          const validTime = (value: unknown) =>
+            typeof value === 'string' &&
+            /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+          if (
+            (startTime !== null || endTime !== null) &&
+            (!validTime(startTime) ||
+              !validTime(endTime) ||
+              startTime >= endTime)
+          ) {
+            throw new BadRequestException(
+              `Invalid exam time for ${mapping.subject.name}`,
+            );
+          }
 
           if (
             !Number.isInteger(maxMarks) ||
@@ -465,6 +497,9 @@ export class ExamsService {
             maxMarks,
             passMarks,
             teacherId: teacherProfile?.userId ?? null,
+            examDate: subjectExamDate,
+            startTime,
+            endTime,
           });
         }
       }
@@ -503,6 +538,9 @@ export class ExamsService {
             maxMarks: subject.maxMarks,
             passMarks: subject.passMarks,
             teacherId: subject.teacherId,
+            examDate: subject.examDate,
+            startTime: subject.startTime,
+            endTime: subject.endTime,
             status: 'DRAFT',
           })),
         });
@@ -794,6 +832,9 @@ export class ExamsService {
         subjectName: subject.subjectName,
         maxMarks: subject.maxMarks,
         passMarks: subject.passMarks,
+        examDate: subject.examDate?.toISOString() ?? null,
+        startTime: subject.startTime,
+        endTime: subject.endTime,
         teacherId: subject.teacherId,
         teacher: subject.teacher,
         status: subject.status,

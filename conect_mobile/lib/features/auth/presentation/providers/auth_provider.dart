@@ -65,17 +65,22 @@ class AuthState {
 
   bool get isAuthenticated => user != null;
 
-  bool get isSuperAdmin => user?.role == 'SUPER_ADMIN';
+  String get normalizedRole => user?.role.toUpperCase() ?? '';
 
-  bool get isInstitutionAdmin => user?.role == 'ADMIN';
+  bool get isSuperAdmin => normalizedRole == 'SUPER_ADMIN';
 
-  bool get isTeacher => user?.role == 'TEACHER';
+  bool get isInstitutionAdmin =>
+      normalizedRole == 'ADMIN' || normalizedRole == 'COLLEGE_ADMIN';
 
-  bool get isStudent => user?.role == 'STUDENT';
+  bool get isTeacher =>
+      normalizedRole == 'TEACHER' || normalizedRole == 'COLLEGE_FACULTY';
 
-  bool get isParent => user?.role == 'PARENT';
+  bool get isStudent =>
+      normalizedRole == 'STUDENT' || normalizedRole == 'COLLEGE_STUDENT';
 
-  bool get isPublic => user?.role == 'PUBLIC';
+  bool get isParent => normalizedRole == 'PARENT';
+
+  bool get isPublic => normalizedRole == 'PUBLIC' || normalizedRole == 'GUEST';
 }
 
 class AuthNotifier extends StateNotifier<AuthState> {

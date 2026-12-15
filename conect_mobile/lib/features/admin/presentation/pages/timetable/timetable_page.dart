@@ -90,6 +90,56 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
 
     final classes = classesAsync.valueOrNull ?? [];
     final teachers = teachersAsync.valueOrNull ?? [];
+    final screenWidth = MediaQuery.sizeOf(context).width;
+
+    final titleBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Timetable Management',
+          style: TextStyle(
+            fontSize: screenWidth < 600 ? 21 : 25,
+            fontWeight: FontWeight.bold,
+            color: _text,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Manage class schedules and teacher assignments.',
+          style: TextStyle(color: _muted, fontSize: 13),
+        ),
+      ],
+    );
+
+    final configureAction = IconButton(
+      tooltip: 'Configure periods and times',
+      onPressed: _showConfigSheet,
+      style: IconButton.styleFrom(
+        backgroundColor: _lightMaroon,
+        foregroundColor: _primary,
+      ),
+      icon: const Icon(Icons.tune_rounded),
+    );
+
+    final addPeriodAction = FilledButton.icon(
+      onPressed: classesAsync.hasValue
+          ? () => _showEditor(classes: classes, teachers: teachers)
+          : null,
+      style: FilledButton.styleFrom(
+        backgroundColor: _primary,
+        foregroundColor: Colors.white,
+        disabledBackgroundColor: _primary.withValues(alpha: 0.4),
+        disabledForegroundColor: Colors.white,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        elevation: 0,
+      ),
+      icon: const Icon(Icons.add, size: 19),
+      label: const Text(
+        'Add Period',
+        style: TextStyle(fontWeight: FontWeight.w700),
+      ),
+    );
 
     if (_selectedClassId != null &&
         configurationAsync?.hasValue == true &&
@@ -134,7 +184,9 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
       },
       child: Container(
         color: tokens.background,
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(
+          screenWidth < 600 ? 12 : screenWidth < 1000 ? 18 : 24,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -144,70 +196,32 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        if (constraints.maxWidth < 640) {
+                          return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                'Timetable Management',
-                                style: TextStyle(
-                                  fontSize: 25,
-                                  fontWeight: FontWeight.bold,
-                                  color: _text,
-                                ),
-                              ),
-                              SizedBox(height: 6),
-                              Text(
-                                'Manage class schedules and teacher assignments.',
-                                style: TextStyle(
-                                  color: _muted,
-                                  fontSize: 13,
-                                ),
+                              titleBlock,
+                              const SizedBox(height: 12),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [configureAction, addPeriodAction],
                               ),
                             ],
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Configure periods and times',
-                          onPressed: _showConfigSheet,
-                          style: IconButton.styleFrom(
-                            backgroundColor: _lightMaroon,
-                            foregroundColor: _primary,
-                          ),
-                          icon: const Icon(Icons.tune_rounded),
-                        ),
-                        const SizedBox(width: 8),
-                        FilledButton.icon(
-                          onPressed: classesAsync.hasValue
-                              ? () => _showEditor(
-                                    classes: classes,
-                                    teachers: teachers,
-                                  )
-                              : null,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: _primary,
-                            foregroundColor: Colors.white,
-                            disabledBackgroundColor:
-                                _primary.withValues(alpha: 0.4),
-                            disabledForegroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 15,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            elevation: 0,
-                          ),
-                          icon: const Icon(Icons.add, size: 19),
-                          label: const Text(
-                            'Add Period',
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ],
+                          );
+                        }
+                        return Row(
+                          children: [
+                            Expanded(child: titleBlock),
+                            configureAction,
+                            const SizedBox(width: 8),
+                            addPeriodAction,
+                          ],
+                        );
+                      },
                     ),
 
                     const SizedBox(height: 24),
@@ -241,7 +255,7 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
                             ),
                           ),
                           SizedBox(
-                            width: 190,
+                            width: _responsiveControlWidth(context, 190),
                             child: DropdownButtonFormField<String>(
                               value: _selectedAcademicYear,
                               isExpanded: true,
@@ -275,7 +289,7 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
                             ),
                           ),
                           SizedBox(
-                            width: 240,
+                            width: _responsiveControlWidth(context, 240),
                             child: classesAsync.when(
                               loading: () => LinearProgressIndicator(
                                 color: _primary,
@@ -332,7 +346,7 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
                             ),
                           ),
                           SizedBox(
-                            width: 220,
+                            width: _responsiveControlWidth(context, 220),
                             child: DropdownButtonFormField<String?>(
                               value: _selectedTeacherId,
                               isExpanded: true,
@@ -353,7 +367,7 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
                             ),
                           ),
                           SizedBox(
-                            width: 280,
+                            width: _responsiveControlWidth(context, 280),
                             child: TextField(
                               controller: _searchController,
                               onChanged: (value) => setState(() =>
@@ -430,27 +444,64 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Weekly timetable',
-                          style: TextStyle(
-                            color: _text,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                          ),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final hint = _selectedSubject == null
+                          ? 'Drag a subject into a slot, or move an existing period'
+                          : 'Selected: ${_selectedSubject!.subjectName} · tap a slot';
+                      final heading = Text(
+                        'Weekly timetable',
+                        style: TextStyle(
+                          color: _text,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
                         ),
-                      ),
-                      Icon(Icons.open_with_rounded, size: 17, color: _primary),
-                      const SizedBox(width: 6),
-                      Text(
-                        _selectedSubject == null
-                            ? 'Drag a subject into a slot, or move an existing period'
-                            : 'Selected: ${_selectedSubject!.subjectName} · tap a slot',
-                        style: TextStyle(color: _muted, fontSize: 12),
-                      ),
-                    ],
+                      );
+                      if (constraints.maxWidth < 700) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            heading,
+                            const SizedBox(height: 4),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Icon(Icons.open_with_rounded,
+                                      size: 17, color: _primary),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    hint,
+                                    style: TextStyle(
+                                        color: _muted, fontSize: 12),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: heading),
+                          Icon(Icons.open_with_rounded,
+                              size: 17, color: _primary),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              hint,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.right,
+                              style: TextStyle(color: _muted, fontSize: 12),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
                   ),
 
                   const SizedBox(height: 12),
@@ -779,7 +830,7 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Timetable versions'),
         content: SizedBox(
-          width: 420,
+          width: math.min(420.0, MediaQuery.sizeOf(context).width * 0.9),
           child: FutureBuilder<List<Map<String, dynamic>>>(
             future: historyFuture,
             builder: (context, snapshot) {
@@ -2199,6 +2250,12 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
     );
   }
 
+  double _responsiveControlWidth(BuildContext context, double preferred) {
+    final width = MediaQuery.sizeOf(context).width;
+    if (width >= 600) return preferred;
+    return math.min(preferred, math.max(120.0, width - 64));
+  }
+
   InputDecoration _inputDecoration(String label) {
     return InputDecoration(
       hintText: label,
@@ -2416,7 +2473,7 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
                   ),
                 ),
                 content: SizedBox(
-                  width: 450,
+                  width: math.min(450.0, MediaQuery.sizeOf(context).width * 0.9),
                   child: SingleChildScrollView(
                     child: Form(
                       key: formKey,
@@ -2518,10 +2575,9 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
                             },
                           ),
                           const SizedBox(height: 14),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextFormField(
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final startField = TextFormField(
                                   controller: startController,
                                   readOnly: true,
                                   decoration: _inputDecoration(
@@ -2536,11 +2592,8 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
                                     startController,
                                     updateDialog,
                                   ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: TextFormField(
+                                );
+                              final endField = TextFormField(
                                   controller: endController,
                                   readOnly: true,
                                   decoration: _inputDecoration(
@@ -2555,9 +2608,24 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
                                     endController,
                                     updateDialog,
                                   ),
-                                ),
-                              ),
-                            ],
+                                );
+                              if (constraints.maxWidth < 420) {
+                                return Column(
+                                  children: [
+                                    startField,
+                                    const SizedBox(height: 12),
+                                    endField,
+                                  ],
+                                );
+                              }
+                              return Row(
+                                children: [
+                                  Expanded(child: startField),
+                                  const SizedBox(width: 12),
+                                  Expanded(child: endField),
+                                ],
+                              );
+                            },
                           ),
                           if (errorMessage != null) ...[
                             const SizedBox(height: 12),

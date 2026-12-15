@@ -408,7 +408,7 @@ class ParentDashboardPage extends ConsumerWidget {
           child: IconButton(
             tooltip: 'Open navigation menu',
             onPressed: () {
-              shellScaffoldKey.currentState?.openDrawer();
+              ShellPage.shellScaffoldKey.currentState?.openDrawer();
             },
             icon: Icon(
               Icons.menu_rounded,

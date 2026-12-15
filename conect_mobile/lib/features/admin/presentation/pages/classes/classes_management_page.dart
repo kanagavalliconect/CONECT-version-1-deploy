@@ -366,9 +366,11 @@ class _ClassesManagementPageState extends ConsumerState<ClassesManagementPage> {
 
         return RefreshIndicator(
           onRefresh: () async => _refresh(),
-          child: ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
+          child: Scrollbar(
+            thumbVisibility: true,
+            child: ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
               Row(
                 children: [
                   Expanded(
@@ -532,7 +534,8 @@ class _ClassesManagementPageState extends ConsumerState<ClassesManagementPage> {
                     }).toList(),
                   ),
                 ),
-            ],
+              ],
+            ),
           ),
         );
       },

@@ -54,13 +54,6 @@ export class TeacherService {
     classRoomId: string,
   ) {
     const teacher = await this.getTeacher(user);
-
-    if (!teacher.classRoomIds.includes(classRoomId)) {
-      throw new ForbiddenException(
-        'You are not assigned to this class',
-      );
-    }
-
     const classroom = await this.prisma.classRoom.findFirst({
       where: {
         id: classRoomId,
@@ -70,6 +63,39 @@ export class TeacherService {
 
     if (!classroom) {
       throw new NotFoundException('Classroom not found');
+    }
+
+    // Teachers can be assigned through the profile, as class teacher, or
+    // through the subject/timetable assignment flows. Keep this check aligned
+    // with the classes shown in the teacher app.
+    const isAssigned =
+      teacher.classRoomIds.includes(classRoomId) ||
+      classroom.classTeacherId === user.id ||
+      Boolean(
+        await this.prisma.classSubject.findFirst({
+          where: {
+            classRoomId,
+            teacherProfileId: teacher.id,
+            isActive: true,
+          },
+          select: { id: true },
+        }),
+      ) ||
+      Boolean(
+        await this.prisma.timetable.findFirst({
+          where: {
+            schoolId: teacher.schoolId,
+            classRoomId,
+            teacherId: user.id,
+          },
+          select: { id: true },
+        }),
+      );
+
+    if (!isAssigned) {
+      throw new ForbiddenException(
+        'You are not assigned to this class',
+      );
     }
 
     return { teacher, classroom };
@@ -102,6 +128,21 @@ export class TeacherService {
         OR: [
           { id: { in: teacher.classRoomIds } },
           { classTeacherId: user.id },
+          {
+            classSubjects: {
+              some: {
+                teacherProfileId: teacher.id,
+                isActive: true,
+              },
+            },
+          },
+          {
+            timetables: {
+              some: {
+                teacherId: user.id,
+              },
+            },
+          },
         ],
       },
       include: {
@@ -452,15 +493,6 @@ async subjects(user: JwtUser) {
     ) {
       throw new BadRequestException(
         'Title, subject, description and dueDate are required',
-      );
-    }
-
-    if (
-      teacher.subjects.length > 0 &&
-      !teacher.subjects.includes(body.subject)
-    ) {
-      throw new ForbiddenException(
-        'You are not assigned to this subject',
       );
     }
 

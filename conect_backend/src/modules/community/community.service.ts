@@ -841,6 +841,121 @@ export class CommunityService {
     return career;
   }
 
+  async toggleCareerSave(
+    actor: CommunityActor,
+    source: CommunitySource,
+    id: string,
+  ) {
+    await this.discoveryCareer(actor, source, id);
+    if (actor.source !== source) {
+      throw new ForbiddenException(
+        'Sign in to the job posting institution to save this job.',
+      );
+    }
+
+    if (source === 'SCHOOL') {
+      return this.institutionContext.run('SCHOOL', async () => {
+        const existing = await this.prisma.savedJob.findUnique({
+          where: { jobId_userId: { jobId: id, userId: actor.id } },
+          select: { id: true },
+        });
+        if (existing) {
+          await this.prisma.savedJob.delete({ where: { id: existing.id } });
+          return { saved: false };
+        }
+        await this.prisma.savedJob.create({
+          data: { jobId: id, userId: actor.id },
+        });
+        return { saved: true };
+      });
+    }
+
+    const existing = await this.prisma.queryCollege<any[]>(
+      `SELECT id FROM "JobSave" WHERE "jobId" = $1 AND "userId" = $2 LIMIT 1`,
+      id,
+      actor.id,
+    );
+    if (existing.length) {
+      await this.prisma.executeCollege(
+        `DELETE FROM "JobSave" WHERE "jobId" = $1 AND "userId" = $2`,
+        id,
+        actor.id,
+      );
+      return { saved: false };
+    }
+
+    await this.prisma.executeCollege(
+      `INSERT INTO "JobSave" (id, "jobId", "userId", "createdAt") VALUES ($1, $2, $3, NOW())`,
+      randomUUID(),
+      id,
+      actor.id,
+    );
+    return { saved: true };
+  }
+
+  async applyForCareer(
+    actor: CommunityActor,
+    source: CommunitySource,
+    id: string,
+    body: any,
+  ) {
+    await this.discoveryCareer(actor, source, id);
+    if (source !== 'COLLEGE') {
+      throw new BadRequestException(
+        'School career applications must use the school careers endpoint.',
+      );
+    }
+
+    const applicantName = String(body?.applicantName ?? actor.name).trim();
+    const applicantEmail = String(body?.applicantEmail ?? actor.email).trim();
+    const resumeUrl = String(body?.resumeUrl ?? '').trim();
+    if (!applicantName || !applicantEmail || !resumeUrl) {
+      throw new BadRequestException(
+        'Applicant name, email, and resume are required.',
+      );
+    }
+
+    const duplicate = await this.prisma.queryCollege<any[]>(
+      `SELECT id FROM "JobApplication"
+       WHERE "jobId" = $1 AND lower("applicantEmail") = lower($2)
+       LIMIT 1`,
+      id,
+      applicantEmail,
+    );
+    if (duplicate.length) {
+      throw new ConflictException(
+        'An application has already been submitted for this job.',
+      );
+    }
+
+    const collegeUser = actor.source === 'COLLEGE'
+      ? await this.prisma.queryCollege<any[]>(
+          `SELECT id FROM "User" WHERE id = $1 LIMIT 1`,
+          actor.id,
+        )
+      : [];
+    const applicationId = randomUUID();
+    await this.prisma.executeCollege(
+      `INSERT INTO "JobApplication"
+        (id, "jobId", "userId", "applicantName", "applicantEmail", "applicantPhone", experience, linkedin, "resumeUrl", status, "createdAt")
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'PENDING', NOW())`,
+      applicationId,
+      id,
+      collegeUser.length ? actor.id : null,
+      applicantName,
+      applicantEmail,
+      body?.applicantPhone ? String(body.applicantPhone).trim() : null,
+      body?.experience ? String(body.experience).trim() : null,
+      body?.linkedin ? String(body.linkedin).trim() : null,
+      resumeUrl,
+    );
+    return {
+      success: true,
+      applicationId,
+      message: 'Application submitted successfully.',
+    };
+  }
+
   async discoveryEvent(actor: CommunityActor, source: CommunitySource, id: string) {
     const event = (await this.discoveryEvents(actor))
       .find((item) => item.id === this.key(source, id));

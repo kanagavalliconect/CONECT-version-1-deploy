@@ -35,6 +35,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
   final _scrollController = ScrollController();
   Timer? _autoRefreshTimer;
   bool _autoRefreshing = false;
+  RouteInformationProvider? _routeInformationProvider;
 
   String _searchQuery = '';
   String _category = 'ALL';
@@ -75,8 +76,27 @@ class _FeedPageState extends ConsumerState<FeedPage> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final provider = GoRouter.of(context).routeInformationProvider;
+    if (identical(provider, _routeInformationProvider)) return;
+    _routeInformationProvider?.removeListener(_handleRouteInformationChanged);
+    _routeInformationProvider = provider;
+    provider.addListener(_handleRouteInformationChanged);
+    _handleRouteInformationChanged();
+  }
+
+  void _handleRouteInformationChanged() {
+    final path = _routeInformationProvider?.value.uri.path;
+    _VideoPlayerWidgetState.setFeedActive(
+      path == '/feeds' || path == '/admin/super/feed',
+    );
+  }
+
+  @override
   void dispose() {
     _autoRefreshTimer?.cancel();
+    _routeInformationProvider?.removeListener(_handleRouteInformationChanged);
     _scrollController
       ..removeListener(_onScroll)
       ..dispose();
@@ -1692,6 +1712,10 @@ class _VideoPlayerWidget extends StatefulWidget {
 }
 
 class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
+  static _VideoPlayerWidgetState? _activeVideo;
+  static final Set<_VideoPlayerWidgetState> _instances = {};
+  static bool _isFeedActive = true;
+
   Timer? _scrollCheckTimer;
   Timer? _controlsHideTimer;
   late VideoPlayerController _ctrl;
@@ -1700,44 +1724,94 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
   bool _loading = false;
   bool _loadFailed = false;
   bool _playWhenReady = false;
+  bool _forcePlayWhenReady = false;
+  bool _userPaused = false;
   bool _lastPlaying = false;
+  bool _wasBuffering = false;
   bool _showControls = true;
+  bool _feedIsActive = true;
 
   @override
   void initState() {
     super.initState();
+    _feedIsActive = _isFeedActive;
+    _instances.add(this);
     widget.scrollController.addListener(_handleScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) => _handleScroll());
   }
 
-  Future<void> _initializeController({bool startPlaying = false}) async {
+  static void setFeedActive(bool active) {
+    _isFeedActive = active;
+    for (final video in _instances.toList()) {
+      if (!video.mounted) continue;
+      video._feedIsActive = active;
+      if (active) {
+        video._handleScroll();
+      } else {
+        video._scrollCheckTimer?.cancel();
+        video._scrollCheckTimer = null;
+        unawaited(video._pauseForNavigation());
+      }
+    }
+  }
+
+  Future<void> _initializeController({
+    bool startPlaying = false,
+    bool forcePlayback = false,
+  }) async {
     if (_controllerInitialized || !mounted || !_isNearViewport()) return;
     setState(() {
       _controllerInitialized = true;
       _loading = true;
       _loadFailed = false;
       _playWhenReady = startPlaying;
+      _forcePlayWhenReady = forcePlayback;
     });
     _lastPlaying = false;
-    _ctrl = VideoPlayerController.networkUrl(Uri.parse(widget.url));
-    _ctrl.addListener(_handleControllerChange);
     try {
-      await _ctrl.initialize();
-      await _ctrl.setLooping(true);
+      final hlsSource = _cloudinaryHlsUri(widget.url);
+      final sources = <Uri>[
+        if (hlsSource != null) hlsSource,
+        Uri.parse(widget.url),
+      ];
+      var initialized = false;
+
+      for (final source in sources.toSet()) {
+        final controller = VideoPlayerController.networkUrl(source);
+        _ctrl = controller;
+        controller.addListener(_handleControllerChange);
+        try {
+          await controller.initialize();
+          await controller.setLooping(true);
+          initialized = true;
+          break;
+        } catch (_) {
+          if (!mounted) return;
+          controller
+            ..removeListener(_handleControllerChange)
+            ..dispose();
+        }
+      }
+
+      if (!initialized) throw StateError('Could not initialize video stream');
       if (!mounted) return;
       setState(() {
         _ready = true;
         _loading = false;
       });
-      if (_playWhenReady && _isVisibleEnough()) await _ctrl.play();
+      if (_playWhenReady &&
+          !_userPaused &&
+          _feedIsActive &&
+          _isVisibleEnough()) {
+        await _activatePlayback(force: _forcePlayWhenReady);
+      }
       _playWhenReady = false;
+      _forcePlayWhenReady = false;
     } catch (_) {
       if (!mounted) return;
-      _ctrl
-        ..removeListener(_handleControllerChange)
-        ..dispose();
       _controllerInitialized = false;
       _playWhenReady = false;
+      _forcePlayWhenReady = false;
       setState(() {
         _ready = false;
         _loading = false;
@@ -1755,6 +1829,7 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
     }
     if (oldWidget.url != widget.url) {
       _controlsHideTimer?.cancel();
+      if (_activeVideo == this) _activeVideo = null;
       if (_controllerInitialized) {
         _ctrl
           ..removeListener(_handleControllerChange)
@@ -1765,6 +1840,8 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
       _loading = false;
       _loadFailed = false;
       _playWhenReady = false;
+      _forcePlayWhenReady = false;
+      _userPaused = false;
       _showControls = true;
       WidgetsBinding.instance.addPostFrameCallback((_) => _handleScroll());
     }
@@ -1772,8 +1849,10 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
 
   void _handleControllerChange() {
     final playing = _ctrl.value.isPlaying;
-    if (playing != _lastPlaying && mounted) {
+    final buffering = _ctrl.value.isBuffering;
+    if ((playing != _lastPlaying || buffering != _wasBuffering) && mounted) {
       _lastPlaying = playing;
+      _wasBuffering = buffering;
       _showControls = true;
       setState(() {});
       if (playing) {
@@ -1808,10 +1887,24 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
     _scrollCheckTimer = Timer(const Duration(milliseconds: 80), () {
       _scrollCheckTimer = null;
       if (!mounted) return;
-      if (!_controllerInitialized) {
-        if (!_loadFailed && _isNearViewport()) _initializeController();
-      } else {
-        _pauseIfOffscreen();
+      if (!_feedIsActive) {
+        _pauseForNavigation();
+        return;
+      }
+      if (_isVisibleEnough() && !_userPaused) {
+        if (!_controllerInitialized) {
+          _initializeController(startPlaying: true);
+        } else if (_loading) {
+          _playWhenReady = true;
+        } else if (_ready) {
+          _activatePlayback();
+        }
+      } else if (_activeVideo == this) {
+        _pauseForNavigation();
+      } else if (!_controllerInitialized &&
+          !_loadFailed &&
+          _isNearViewport()) {
+        _initializeController();
       }
     });
   }
@@ -1848,28 +1941,91 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
         viewportObject.localToGlobal(Offset.zero) & viewportObject.size;
     final visibleRect = videoRect.intersect(viewportRect);
     if (visibleRect.isEmpty || videoRect.height <= 0) return false;
-    return visibleRect.height / videoRect.height >= 0.15;
+    return visibleRect.height / videoRect.height >= 0.5;
   }
 
-  void _pauseIfOffscreen() {
-    if (_ready && _ctrl.value.isPlaying && !_isVisibleEnough()) {
-      _ctrl.pause();
+  double _distanceFromViewportCenter() {
+    final videoObject = context.findRenderObject();
+    if (videoObject is! RenderBox || !videoObject.attached) {
+      return double.infinity;
     }
+    if (!widget.scrollController.hasClients) return 0;
+
+    final viewportObject = widget
+        .scrollController.position.context.storageContext
+        .findRenderObject();
+    if (viewportObject is! RenderBox || !viewportObject.attached) {
+      return double.infinity;
+    }
+
+    final videoCenter =
+        videoObject.localToGlobal(Offset.zero).dy + videoObject.size.height / 2;
+    final viewportCenter = viewportObject.localToGlobal(Offset.zero).dy +
+        viewportObject.size.height / 2;
+    return (videoCenter - viewportCenter).abs();
+  }
+
+  Future<void> _activatePlayback({bool force = false}) async {
+    if (!_feedIsActive || !_ready || !_isVisibleEnough()) return;
+
+    final current = _activeVideo;
+    if (current != null && current != this && current.mounted) {
+      if (!force &&
+          current._isVisibleEnough() &&
+          current._distanceFromViewportCenter() <= _distanceFromViewportCenter()) {
+        return;
+      }
+      await current._pauseForNavigation();
+    }
+
+    _activeVideo = this;
+    await _ctrl.play();
+  }
+
+  Future<void> _pauseForNavigation() async {
+    if (_activeVideo == this) _activeVideo = null;
+    if (_controllerInitialized && _ready && _ctrl.value.isPlaying) {
+      await _ctrl.pause();
+    }
+  }
+
+  Uri? _cloudinaryHlsUri(String rawUrl) {
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null) return null;
+
+    const uploadPath = '/video/upload/';
+    final marker = uri.path.indexOf(uploadPath);
+    if (marker < 0) return null;
+
+    final transformStart = marker + uploadPath.length;
+    final mediaPath = uri.path.substring(transformStart).replaceFirst(
+          RegExp(r'\.(mp4|mov|webm|avi)$', caseSensitive: false),
+          '.m3u8',
+        );
+    final hlsPath = '${uri.path.substring(0, transformStart)}sp_auto/$mediaPath';
+    return uri.replace(path: hlsPath);
   }
 
   Future<void> _togglePlayback() async {
     if (!_controllerInitialized) {
-      await _initializeController(startPlaying: true);
+      _userPaused = false;
+      await _initializeController(startPlaying: true, forcePlayback: true);
       return;
     }
     if (!_ready) {
-      if (_loading) _playWhenReady = true;
+      if (_loading) {
+        _userPaused = false;
+        _playWhenReady = true;
+        _forcePlayWhenReady = true;
+      }
       return;
     }
     if (_ctrl.value.isPlaying) {
-      await _ctrl.pause();
+      _userPaused = true;
+      await _pauseForNavigation();
     } else if (_isVisibleEnough()) {
-      await _ctrl.play();
+      _userPaused = false;
+      await _activatePlayback(force: true);
     }
   }
 
@@ -1877,7 +2033,9 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
   void dispose() {
     _scrollCheckTimer?.cancel();
     _controlsHideTimer?.cancel();
+    _instances.remove(this);
     widget.scrollController.removeListener(_handleScroll);
+    if (_activeVideo == this) _activeVideo = null;
     if (_controllerInitialized) {
       _ctrl
         ..removeListener(_handleControllerChange)
@@ -1935,6 +2093,10 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
               ),
             ),
           ),
+          if (_ctrl.value.isBuffering)
+            const Center(
+              child: CircularProgressIndicator(color: Colors.white),
+            ),
           Positioned.fill(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,

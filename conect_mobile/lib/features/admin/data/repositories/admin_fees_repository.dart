@@ -120,6 +120,26 @@ class AdminFeesRepository {
       });
       return Map<String, dynamic>.from(response.data as Map);
     } on DioException catch (e) {
+      final statusCode = e.response?.statusCode;
+      if (statusCode != null && statusCode >= 500) {
+        final payload = e.response?.data;
+        final rawMessage = payload is Map ? payload['message'] : null;
+        final serverMessage = rawMessage is List
+            ? rawMessage.join(', ')
+            : rawMessage?.toString().trim();
+
+        if (serverMessage != null &&
+            serverMessage.isNotEmpty &&
+            serverMessage.toLowerCase() != 'internal server error') {
+          throw UserFacingNetworkException(
+            'Fee collection failed: $serverMessage (HTTP $statusCode).',
+          );
+        }
+
+        throw UserFacingNetworkException(
+          'Fee collection failed on the server (HTTP $statusCode).',
+        );
+      }
       throw DioClient.handleError(e);
     }
   }

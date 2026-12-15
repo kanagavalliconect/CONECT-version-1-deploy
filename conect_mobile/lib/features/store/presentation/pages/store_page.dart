@@ -9,8 +9,8 @@ import '../../../../core/network/dio_client.dart';
 import '../../../../core/theme/theme_tokens.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../parent/presentation/providers/parent_dashboard_provider.dart';
-import '../../../shell/presentation/shell_page.dart';
 import '../../../../shared/widgets/admin/admin_scaffold.dart';
+import '../../../../shared/widgets/app_drawer.dart';
 import '../widgets/store_product_form_dialog.dart';
 
 /// School Store landing page shared by school admins, parents, teachers and students.
@@ -23,6 +23,8 @@ class StorePage extends ConsumerStatefulWidget {
 }
 
 class _StorePageState extends ConsumerState<StorePage> {
+  final GlobalKey<ScaffoldState> _storeScaffoldKey =
+      GlobalKey<ScaffoldState>();
   final Dio _dio = DioClient.instance.client;
   final Map<String, int> _cart = {};
   final Map<String, String> _cartItemIds = {};
@@ -427,6 +429,8 @@ class _StorePageState extends ConsumerState<StorePage> {
     final t = ref.watch(themeTokensProvider);
     final children = _isParent ? ref.watch(parentChildrenProvider) : null;
     return Scaffold(
+      key: _isAdmin ? null : _storeScaffoldKey,
+      drawer: _isAdmin ? null : const AppDrawer(),
       backgroundColor: t.background,
       appBar: AppBar(
         toolbarHeight: 76,
@@ -439,7 +443,7 @@ class _StorePageState extends ConsumerState<StorePage> {
             if (_isAdmin) {
               AdminScaffold.scaffoldKey.currentState?.openDrawer();
             } else {
-              ShellPage.shellScaffoldKey.currentState?.openDrawer();
+              _storeScaffoldKey.currentState?.openDrawer();
             }
           },
           icon: const Icon(Icons.menu_rounded, color: Colors.white),
@@ -802,34 +806,60 @@ class _StorePageState extends ConsumerState<StorePage> {
                           ),
                         ),
                       ),
-                      if (_canOrder && stock > 0) ...[
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          constraints: const BoxConstraints.tightFor(
-                              width: 30, height: 30),
-                          onPressed: quantity > 0
-                              ? () => _removeCartQuantity(selectedVariantId)
-                              : null,
-                          color: Colors.white,
-                          disabledColor: Colors.white54,
-                          icon: const Icon(Icons.remove_circle_outline,
-                              size: 18),
-                        ),
-                        Text('$quantity',
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700)),
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          constraints: const BoxConstraints.tightFor(
-                              width: 30, height: 30),
-                          onPressed: quantity < stock
-                              ? () => _addCartQuantity(selectedVariantId)
-                              : null,
-                          color: Colors.white,
-                          icon: const Icon(Icons.add_circle_outline, size: 18),
-                        ),
-                      ],
+                      if (_canOrder && stock > 0)
+                        quantity == 0
+                            ? FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: t.primary,
+                                  foregroundColor: Colors.white,
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 7),
+                                  minimumSize: const Size(0, 34),
+                                ),
+                                onPressed: () =>
+                                    _addCartQuantity(selectedVariantId),
+                                icon: const Icon(Icons.add_shopping_cart,
+                                    size: 15),
+                                label: const Text('Add to cart',
+                                    style: TextStyle(fontSize: 11)),
+                              )
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    tooltip: 'Remove one',
+                                    visualDensity: VisualDensity.compact,
+                                    constraints: const BoxConstraints.tightFor(
+                                        width: 30, height: 30),
+                                    onPressed: () =>
+                                        _removeCartQuantity(selectedVariantId),
+                                    color: t.primary,
+                                    icon: const Icon(
+                                        Icons.remove_circle_outline,
+                                        size: 18),
+                                  ),
+                                  Text('$quantity',
+                                      style: TextStyle(
+                                          color: t.textPrimary,
+                                          fontWeight: FontWeight.w700)),
+                                  IconButton(
+                                    tooltip: 'Add one',
+                                    visualDensity: VisualDensity.compact,
+                                    constraints: const BoxConstraints.tightFor(
+                                        width: 30, height: 30),
+                                    onPressed: quantity < stock
+                                        ? () =>
+                                            _addCartQuantity(selectedVariantId)
+                                        : null,
+                                    color: t.primary,
+                                    disabledColor: t.textSecondary,
+                                    icon: const Icon(
+                                        Icons.add_circle_outline,
+                                        size: 18),
+                                  ),
+                                ],
+                              ),
                     ]),
                 ],
               ),

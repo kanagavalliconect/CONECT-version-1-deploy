@@ -1030,37 +1030,48 @@ class _ExamDetailPageState extends ConsumerState<ExamDetailPage> {
   ) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 15, 16, 18),
+      margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _examPrimary,
-        borderRadius: BorderRadius.vertical(
-          bottom: Radius.circular(18),
-        ),
+        color: theme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: theme.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              IconButton(
-                onPressed: () => context.pop(),
-                icon: const Icon(
-                  Icons.arrow_back_rounded,
-                  color: Colors.white,
-                ),
-              ),
               Expanded(
-                child: Text(
-                  exam.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 18,
-                    color: Colors.white,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      exam.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 18,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Class ${exam.classLabel} • '
+                      '${DateFormat.yMMMd().format(exam.startDate)} - '
+                      '${DateFormat.yMMMd().format(exam.endDate)}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
                 ),
               ),
+              const SizedBox(width: 10),
               _statusBadge(
                 exam.published ? 'PUBLISHED' : 'DRAFT',
                 exam.published
@@ -1070,19 +1081,6 @@ class _ExamDetailPageState extends ConsumerState<ExamDetailPage> {
             ],
           ),
 
-          Padding(
-            padding: const EdgeInsets.only(left: 12),
-            child: Text(
-              'Class ${exam.classLabel} • '
-              '${DateFormat.yMMMd().format(exam.startDate)} - '
-              '${DateFormat.yMMMd().format(exam.endDate)}',
-              style: const TextStyle(
-                fontSize: 11,
-                color: Colors.white70,
-              ),
-            ),
-          ),
-
           const SizedBox(height: 16),
 
           Wrap(
@@ -1090,18 +1088,22 @@ class _ExamDetailPageState extends ConsumerState<ExamDetailPage> {
             runSpacing: 8,
             children: [
               _pill(
+                theme,
                 Icons.grade_outlined,
                 'Max ${exam.maxMarks}',
               ),
               _pill(
+                theme,
                 Icons.check_circle_outline,
                 'Pass ${exam.passMarks}',
               ),
               _pill(
+                theme,
                 Icons.groups_outlined,
                 '${exam.students.length} Students',
               ),
               _pill(
+                theme,
                 Icons.menu_book_outlined,
                 '${_subjectsFor(exam).length} Subjects',
               ),
@@ -1121,10 +1123,11 @@ class _ExamDetailPageState extends ConsumerState<ExamDetailPage> {
                             _subjectsFor(exam),
                           ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: _examPrimary,
-                    disabledBackgroundColor: Colors.white54,
-                    disabledForegroundColor: _examPrimary,
+                    backgroundColor: _examPrimary,
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor:
+                        _examPrimary.withValues(alpha: 0.4),
+                    disabledForegroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(
                       vertical: 13,
                     ),
@@ -1151,9 +1154,9 @@ class _ExamDetailPageState extends ConsumerState<ExamDetailPage> {
                       ? null
                       : () => _togglePublish(exam),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    side: const BorderSide(
-                      color: Colors.white70,
+                    foregroundColor: _examPrimary,
+                    side: BorderSide(
+                      color: _examPrimary,
                     ),
                     padding: const EdgeInsets.symmetric(
                       vertical: 13,
@@ -1185,28 +1188,26 @@ class _ExamDetailPageState extends ConsumerState<ExamDetailPage> {
     );
   }
 
-  Widget _pill(IconData icon, String label) {
+  Widget _pill(ThemeTokens theme, IconData icon, String label) {
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: 10,
         vertical: 7,
       ),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
+        color: theme.surfaceAlt,
         borderRadius: BorderRadius.circular(9),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.25),
-        ),
+        border: Border.all(color: theme.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: Colors.white),
+          Icon(icon, size: 13, color: _examPrimary),
           const SizedBox(width: 5),
           Text(
             label,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: theme.textPrimary,
               fontSize: 10,
               fontWeight: FontWeight.w800,
             ),
@@ -1368,6 +1369,15 @@ class _ExamDetailPageState extends ConsumerState<ExamDetailPage> {
                           Icons.person_outline,
                           subject.teacherName ?? 'Not assigned',
                         ),
+
+                        if (subject.examDate != null) ...[
+                          const SizedBox(height: 8),
+                          _smallInfo(
+                            theme,
+                            Icons.event_outlined,
+                            '${DateFormat('dd MMM yyyy').format(subject.examDate!)}${subject.startTime != null && subject.endTime != null ? ' · ${subject.startTime}–${subject.endTime}' : ''}',
+                          ),
+                        ],
 
                         const SizedBox(height: 8),
 

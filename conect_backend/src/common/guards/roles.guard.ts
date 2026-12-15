@@ -27,8 +27,11 @@ export class RolesGuard implements CanActivate {
       throw new ForbiddenException('No user context found in request');
     }
 
-    // Super Admin should ALWAYS bypass role checks
-    if (user.role === 'SUPER_ADMIN') {
+    // Platform administrators may use explicitly admin-scoped endpoints, but
+    // must not inherit teacher, student, parent, or public permissions.
+    const explicitAdminAccess =
+      user.role === 'SUPER_ADMIN' && requiredRoles.includes('ADMIN' as Role);
+    if (explicitAdminAccess) {
       return true;
     }
 

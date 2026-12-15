@@ -23,6 +23,9 @@ class _ExamFormPageState extends ConsumerState<ExamFormPage> {
 
   final Map<String, TextEditingController> _subjectMaxControllers = {};
   final Map<String, TextEditingController> _subjectPassControllers = {};
+  final Map<String, DateTime> _subjectDates = {};
+  final Map<String, TimeOfDay> _subjectStartTimes = {};
+  final Map<String, TimeOfDay> _subjectEndTimes = {};
 
   // Selected teacher profile IDs, keyed by subject ID.
   final Map<String, String?> _selectedTeachers = {};
@@ -94,6 +97,9 @@ class _ExamFormPageState extends ConsumerState<ExamFormPage> {
 
     _subjectMaxControllers.clear();
     _subjectPassControllers.clear();
+    _subjectDates.clear();
+    _subjectStartTimes.clear();
+    _subjectEndTimes.clear();
     _selectedTeachers.clear();
   }
 
@@ -139,8 +145,74 @@ class _ExamFormPageState extends ConsumerState<ExamFormPage> {
       } else {
         _endDate = DateUtils.dateOnly(picked);
       }
+
+      _subjectDates.updateAll((_, date) => date.isBefore(_startDate)
+          ? _startDate
+          : date.isAfter(_endDate)
+              ? _endDate
+              : date);
     });
   }
+
+  Future<void> _pickSubjectDate(String subjectId) async {
+    final saved = _subjectDates[subjectId] ?? _startDate;
+    final current = saved.isBefore(_startDate)
+        ? _startDate
+        : saved.isAfter(_endDate)
+            ? _endDate
+            : saved;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current,
+      firstDate: _startDate,
+      lastDate: _endDate,
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: ColorScheme.light(
+            primary: maroon,
+            onPrimary: Colors.white,
+            surface: Colors.white,
+            onSurface: text,
+          ),
+        ),
+        child: child!,
+      ),
+    );
+    if (picked != null && mounted) {
+      setState(() => _subjectDates[subjectId] = DateUtils.dateOnly(picked));
+    }
+  }
+
+  Future<void> _pickSubjectTime(String subjectId, {required bool isStart}) async {
+    final current = isStart
+        ? (_subjectStartTimes[subjectId] ?? const TimeOfDay(hour: 9, minute: 0))
+        : (_subjectEndTimes[subjectId] ?? const TimeOfDay(hour: 12, minute: 0));
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: current,
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: ColorScheme.light(
+            primary: maroon,
+            onPrimary: Colors.white,
+            surface: Colors.white,
+            onSurface: text,
+          ),
+        ),
+        child: child!,
+      ),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        (isStart ? _subjectStartTimes : _subjectEndTimes)[subjectId] = picked;
+      });
+    }
+  }
+
+  String _timeText(TimeOfDay time) => time.format(context);
+
+  String _timeValue(TimeOfDay time) =>
+      '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
 
   void _message(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -214,6 +286,10 @@ class _ExamFormPageState extends ConsumerState<ExamFormPage> {
         final pass = int.tryParse(
           _passController(subject.subjectId).text.trim(),
         );
+        final subjectStart = _subjectStartTimes[subject.subjectId] ??
+            const TimeOfDay(hour: 9, minute: 0);
+        final subjectEnd = _subjectEndTimes[subject.subjectId] ??
+            const TimeOfDay(hour: 12, minute: 0);
 
         if (max == null || max <= 0) {
           throw Exception(
@@ -228,6 +304,13 @@ class _ExamFormPageState extends ConsumerState<ExamFormPage> {
           );
         }
 
+        if (subjectEnd.hour * 60 + subjectEnd.minute <=
+            subjectStart.hour * 60 + subjectStart.minute) {
+          throw Exception(
+            'End time must be after start time for ${subject.subjectName}.',
+          );
+        }
+
         totalMaxMarks += max;
         totalPassMarks += pass;
 
@@ -236,6 +319,11 @@ class _ExamFormPageState extends ConsumerState<ExamFormPage> {
           'maxMarks': max,
           'passMarks': pass,
           'teacherProfileId': teacherProfileId,
+          'examDate': DateUtils.dateOnly(
+            _subjectDates[subject.subjectId] ?? _startDate,
+          ).toIso8601String(),
+          'startTime': _timeValue(subjectStart),
+          'endTime': _timeValue(subjectEnd),
         });
       }
 
@@ -774,6 +862,45 @@ class _ExamFormPageState extends ConsumerState<ExamFormPage> {
                     _teacherDropdown(subject),
                     const SizedBox(height: 15),
                     Row(
+                      children: [
+                        Expanded(
+                          child: _schedulePicker(
+                            label: 'Exam Date',
+                            value: DateFormat('dd MMM yyyy').format(
+                              _subjectDates[subject.subjectId] ?? _startDate,
+                            ),
+                            icon: Icons.calendar_month_outlined,
+                            onTap: () => _pickSubjectDate(subject.subjectId),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _schedulePicker(
+                            label: 'Start Time',
+                            value: _timeText(_subjectStartTimes[subject.subjectId] ??
+                                const TimeOfDay(hour: 9, minute: 0)),
+                            icon: Icons.schedule_rounded,
+                            onTap: () => _pickSubjectTime(
+                              subject.subjectId,
+                              isStart: true,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    _schedulePicker(
+                      label: 'End Time',
+                      value: _timeText(_subjectEndTimes[subject.subjectId] ??
+                          const TimeOfDay(hour: 12, minute: 0)),
+                      icon: Icons.schedule_outlined,
+                      onTap: () => _pickSubjectTime(
+                        subject.subjectId,
+                        isStart: false,
+                      ),
+                    ),
+                    const SizedBox(height: 15),
+                    Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
@@ -861,8 +988,8 @@ class _ExamFormPageState extends ConsumerState<ExamFormPage> {
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Each subject has its own teacher, maximum marks '
-                      'and passing marks.',
+                      'Each subject has its own teacher, exam date, '
+                      'time and marks configuration.',
                       style: TextStyle(
                         color: maroon,
                         fontSize: 12,
@@ -875,6 +1002,49 @@ class _ExamFormPageState extends ConsumerState<ExamFormPage> {
           ],
         );
       },
+    );
+  }
+
+  Widget _schedulePicker({
+    required String label,
+    required String value,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: _saving ? null : onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(color: border),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: maroon, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: TextStyle(color: muted, fontSize: 11)),
+                  const SizedBox(height: 4),
+                  Text(
+                    value,
+                    style: TextStyle(
+                      color: text,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

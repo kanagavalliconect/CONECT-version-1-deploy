@@ -94,6 +94,7 @@ class _StudentsListPageState extends ConsumerState<StudentsListPage> {
     final classesAsync = ref.watch(classesProvider);
 
     return AdminPage(
+      showScrollbar: true,
       onRefresh: () async => _refresh(),
       header: AdminPageHeader(
         title: 'Students',

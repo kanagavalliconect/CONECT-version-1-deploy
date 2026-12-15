@@ -6,9 +6,7 @@ import '../../../../core/theme/theme_tokens.dart';
 import '../../../../features/auth/presentation/providers/auth_provider.dart';
 import 'package:conect_mobile/shared/widgets/app_drawer.dart';
 
-final List<int> _shellBranchHistory = [];
-
-class ShellPage extends ConsumerWidget {
+class ShellPage extends ConsumerStatefulWidget {
   final StatefulNavigationShell shell;
 
   const ShellPage({
@@ -20,7 +18,16 @@ class ShellPage extends ConsumerWidget {
       GlobalKey<ScaffoldState>();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ShellPage> createState() => _ShellPageState();
+}
+
+class _ShellPageState extends ConsumerState<ShellPage> {
+  final List<int> _branchHistory = [];
+
+  @override
+  Widget build(BuildContext context) {
+    final ref = this.ref;
+    final shell = widget.shell;
     final t = ref.watch(themeTokensProvider);
     final user = ref.watch(authProvider).user;
 
@@ -184,13 +191,13 @@ class ShellPage extends ConsumerWidget {
     // --------------------------------------------------
 
     return PopScope<Object?>(
-      canPop: shell.currentIndex == 0 && _shellBranchHistory.isEmpty,
+      canPop: shell.currentIndex == 0 && _branchHistory.isEmpty,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
 
-        if (_shellBranchHistory.isNotEmpty) {
+        if (_branchHistory.isNotEmpty) {
           shell.goBranch(
-            _shellBranchHistory.removeLast(),
+            _branchHistory.removeLast(),
             initialLocation: false,
           );
         } else if (shell.currentIndex != 0) {
@@ -267,8 +274,9 @@ class ShellPage extends ConsumerWidget {
   // ------------------------------------------------------
 
   void _navigateToBranch(int index) {
+    final shell = widget.shell;
     if (index != shell.currentIndex) {
-      _shellBranchHistory.add(shell.currentIndex);
+      _branchHistory.add(shell.currentIndex);
     }
     shell.goBranch(
       index,

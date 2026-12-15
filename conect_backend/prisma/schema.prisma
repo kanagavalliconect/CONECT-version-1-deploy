@@ -603,7 +603,13 @@ model JobApplication {
   job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
   userId    String
   user      User     @relation(fields: [userId], references: [id])
-  resumeUrl String
+  resumeUrl      String
+  resumeFileName String?
+  applicantName  String?
+  applicantEmail String?
+  applicantPhone String?
+  experience     String?
+  linkedin       String?
   createdAt DateTime @default(now())
 
   @@unique([jobId, userId])
@@ -1539,6 +1545,9 @@ model ExamSubject {
   subjectName String
   maxMarks    Int    @default(100)
   passMarks   Int    @default(33)
+  examDate    DateTime?
+  startTime   String?
+  endTime     String?
 
   teacherId String?
   teacher   User?   @relation("ExamSubjectTeacher", fields: [teacherId], references: [id], onDelete: SetNull)

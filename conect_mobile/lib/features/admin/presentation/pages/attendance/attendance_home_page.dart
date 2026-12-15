@@ -59,12 +59,14 @@ class AttendanceHomePage extends ConsumerWidget {
               ),
             ),
           ),
-          data: (d) => SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+          data: (d) => Scrollbar(
+            thumbVisibility: true,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                 _statGrid(t, d),
                 const SizedBox(height: 20),
                 Text('Teacher attendance today',
@@ -107,7 +109,8 @@ class AttendanceHomePage extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 24),
-              ],
+                ],
+              ),
             ),
           ),
         ),

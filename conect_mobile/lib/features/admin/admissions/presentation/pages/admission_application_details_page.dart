@@ -21,20 +21,6 @@ class AdmissionApplicationDetailsPage extends ConsumerWidget {
     );
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Admission Details'),
-        actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh),
-            onPressed: () {
-              ref.invalidate(
-                admissionApplicationStatusProvider(applicationId),
-              );
-            },
-          ),
-        ],
-      ),
       body: applicationState.when(
         loading: () => const Center(
           child: CircularProgressIndicator(),

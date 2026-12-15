@@ -89,6 +89,25 @@ export class CommunityController {
     return this.community.discoveryCareer(req.communityActor, source, id);
   }
 
+  @Post('careers/:source/:id/save')
+  saveCareer(
+    @Req() req: CommunityRequest,
+    @Param('source') source: CommunitySource,
+    @Param('id') id: string,
+  ) {
+    return this.community.toggleCareerSave(req.communityActor, source, id);
+  }
+
+  @Post('careers/:source/:id/apply')
+  applyCareer(
+    @Req() req: CommunityRequest,
+    @Param('source') source: CommunitySource,
+    @Param('id') id: string,
+    @Body() body: any,
+  ) {
+    return this.community.applyForCareer(req.communityActor, source, id, body);
+  }
+
   @Get('events/:source/:id')
   event(@Req() req: CommunityRequest, @Param('source') source: CommunitySource, @Param('id') id: string) {
     return this.community.discoveryEvent(req.communityActor, source, id);

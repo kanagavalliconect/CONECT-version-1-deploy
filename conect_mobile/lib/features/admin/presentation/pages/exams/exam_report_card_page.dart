@@ -36,31 +36,6 @@ class ExamReportCardPage extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: _examBackground,
-      appBar: AppBar(
-        elevation: 0,
-        backgroundColor: _examPrimary,
-        foregroundColor: Colors.white,
-        title: const Text(
-          'Student Report Card',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Refresh report card',
-            onPressed: () => ref.invalidate(
-              reportCardProvider(params),
-            ),
-            icon: const Icon(
-              Icons.refresh_rounded,
-              color: Colors.white,
-            ),
-          ),
-        ],
-      ),
       body: async.when(
         loading: () => Center(
           child: CircularProgressIndicator(

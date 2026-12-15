@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../shared/widgets/app_drawer.dart';
 import '../providers/discipline_admin_providers.dart';
 
 class AdminDisciplineReportsPage extends ConsumerStatefulWidget {
@@ -14,45 +13,15 @@ class AdminDisciplineReportsPage extends ConsumerStatefulWidget {
 
 class _AdminDisciplineReportsPageState
     extends ConsumerState<AdminDisciplineReportsPage> {
-  final _scaffoldKey = GlobalKey<ScaffoldState>();
-
   Color get maroon => Theme.of(context).colorScheme.primary;
 
   @override
   Widget build(BuildContext context) {
     final reportsAsync = ref.watch(adminDisciplineReportsProvider);
 
-    return Scaffold(
-      key: _scaffoldKey,
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      drawer: const AppDrawer(),
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        backgroundColor: maroon,
-        foregroundColor: Colors.white,
-        leading: IconButton(
-          tooltip: 'Open navigation drawer',
-          onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-          icon: const Icon(Icons.menu_rounded, color: Colors.white),
-        ),
-        title: const Text(
-          'Discipline Management',
-          style: const TextStyle(
-            fontWeight: FontWeight.w600,
-            color: Colors.white,
-          ),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: () {
-              ref.invalidate(adminDisciplineReportsProvider);
-            },
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
-      body: reportsAsync.when(
+    return ColoredBox(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: reportsAsync.when(
         loading: () => Center(
           child: CircularProgressIndicator(color: maroon),
         ),
@@ -105,7 +74,13 @@ class _AdminDisciplineReportsPageState
             );
           }
 
-          return _buildReportList(reports);
+          return RefreshIndicator(
+            onRefresh: () async {
+              ref.invalidate(adminDisciplineReportsProvider);
+              await ref.read(adminDisciplineReportsProvider.future);
+            },
+            child: _buildReportList(reports),
+          );
         },
       ),
     );

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:go_router/go_router.dart';
 
@@ -132,8 +133,15 @@ class _JobApplicationPageState extends ConsumerState<JobApplicationPage> {
 
       // ✅ Non-nullable local for interpolation
       final bytesNonNull = bytes;
+      final extension = file.extension?.toLowerCase();
+      final mimeType = switch (extension) {
+        'doc' => 'application/msword',
+        'docx' =>
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        _ => 'application/pdf',
+      };
       final base64String =
-          'data:application/pdf;base64,${base64Encode(bytesNonNull)}';
+          'data:$mimeType;base64,${base64Encode(bytesNonNull)}';
 
       setState(() {
         _resumeFileName = file.name;
@@ -160,10 +168,35 @@ class _JobApplicationPageState extends ConsumerState<JobApplicationPage> {
   Future<void> _submitApplication() async {
     setState(() => _submitting = true);
     try {
+      var source = 'SCHOOL';
+      var databaseId = widget.jobId;
+      final separator = widget.jobId.indexOf(':');
+      if (separator > 0) {
+        final prefix = widget.jobId.substring(0, separator).toUpperCase();
+        if (prefix == 'SCHOOL' || prefix == 'COLLEGE') {
+          source = prefix;
+          databaseId = widget.jobId.substring(separator + 1);
+        }
+      }
+      final jobs = ref.read(careersProvider).valueOrNull;
+      if (jobs != null) {
+        for (final job in jobs) {
+          if (job.id == widget.jobId) {
+            source = job.sourceKey;
+            databaseId = job.databaseId;
+            break;
+          }
+        }
+      }
+      final endpoint = source == 'COLLEGE'
+          ? '/community/careers/COLLEGE/${Uri.encodeComponent(databaseId)}/apply'
+          : '/careers/${Uri.encodeComponent(databaseId)}/apply';
+
       await DioClient.instance.client.post(
-        '/careers/${widget.jobId}/apply',
+        endpoint,
         data: {
           'resumeUrl': _resumeBase64 ?? 'data:application/pdf;base64,',
+          'resumeFileName': _resumeFileName,
           'applicantName': _name.text.trim(),
           'applicantEmail': _email.text.trim(),
           'applicantPhone': _phone.text.trim(),
@@ -211,9 +244,13 @@ class _JobApplicationPageState extends ConsumerState<JobApplicationPage> {
           ),
         );
       }
+    } on DioException catch (e) {
+      if (mounted) {
+        _showError(DioClient.handleError(e).message);
+      }
     } catch (e) {
       if (mounted) {
-        _showError('Failed to submit application. Try again.');
+        _showError('Failed to submit application: $e');
       }
     } finally {
       if (mounted) setState(() => _submitting = false);

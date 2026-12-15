@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -79,13 +80,24 @@ class _FeesPageState extends ConsumerState<FeesPage> {
         loading: () => const Center(
           child: CircularProgressIndicator(),
         ),
-        error: (error, stack) => _buildError(),
+        error: (error, stack) => _buildError(error),
         data: (data) => _buildContent(data),
       ),
     );
   }
 
-  Widget _buildError() {
+  Widget _buildError(Object error) {
+    var detail = error.toString().replaceFirst('Exception: ', '').trim();
+    if (error is DioException && error.response?.data is Map) {
+      final serverMessage =
+          (error.response!.data as Map)['message'];
+      if (serverMessage is List && serverMessage.isNotEmpty) {
+        detail = serverMessage.join(', ');
+      } else if (serverMessage is String && serverMessage.trim().isNotEmpty) {
+        detail = serverMessage.trim();
+      }
+    }
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -102,6 +114,17 @@ class _FeesPageState extends ConsumerState<FeesPage> {
               'Unable to load fee details',
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
+            if (detail.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                detail,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 12,
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             ElevatedButton.icon(
               onPressed: () => ref.invalidate(feesProvider),

@@ -122,12 +122,14 @@ class AdminPage extends ConsumerWidget {
   final Widget? header;
   final List<Widget> children;
   final Future<void> Function()? onRefresh;
+  final bool showScrollbar;
 
   const AdminPage({
     super.key,
     this.header,
     required this.children,
     this.onRefresh,
+    this.showScrollbar = false,
   });
 
   @override
@@ -165,13 +167,17 @@ class AdminPage extends ConsumerWidget {
       ),
     );
 
+    final scrollable = showScrollbar
+        ? Scrollbar(thumbVisibility: true, child: scroll)
+        : scroll;
+
     final content = Material(
       color: Theme.of(context).scaffoldBackgroundColor,
       child: onRefresh == null
-          ? scroll
+          ? scrollable
           : RefreshIndicator(
               onRefresh: onRefresh!,
-              child: scroll,
+              child: scrollable,
             ),
     );
 

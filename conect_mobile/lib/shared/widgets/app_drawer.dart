@@ -35,21 +35,15 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
         (route != '/' && currentPath.startsWith('$route/'));
   }
 
-  void _navigate(
-    BuildContext context,
-    String route, {
-    bool push = false,
-  }) {
+  void _navigate(BuildContext context, String route) {
     final currentPath = _currentPath(context);
+    final router = GoRouter.of(context);
     Navigator.of(context).pop();
     if (currentPath == route) return;
 
-    const shellRoots = {'/feeds', '/careers', '/events', '/games', '/campus'};
-    if (push || !shellRoots.contains(route)) {
-      context.push(route);
-    } else {
-      context.go(route);
-    }
+    // Drawer items are destinations, not detail pages. Replace the active
+    // location so repeated selections cannot stack stale drawer routes.
+    router.go(route);
   }
 
   Future<void> _signOut() async {
@@ -202,6 +196,14 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                     currentPath: currentPath,
                   ),
 
+                  _buildItem(
+                    t,
+                    Icons.work_outline_rounded,
+                    'Saved Jobs',
+                    () => _navigate(context, '/careers/saved'),
+                    route: '/careers/saved',
+                    currentPath: currentPath,
+                  ),
                   if (!isRegularAdmin) ...[
                     // SOCIAL COMMUNICATION
                     _sectionLabel(t, 'SOCIAL COMMUNICATION'),
@@ -273,7 +275,6 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                           () => _navigate(
                             context,
                             '/chat',
-                            push: true,
                           ),
                           route: '/chat',
                           currentPath: currentPath,
@@ -320,6 +321,24 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                       () => _navigate(context, '/admin/store'),
                       route: '/admin/store',
                       currentPath: currentPath,
+                    ),
+                    _buildGroup(
+                      t: t,
+                      currentPath: currentPath,
+                      title: 'Career Review',
+                      icon: Icons.work_history_rounded,
+                      children: [
+                        _entry(
+                          Icons.assignment_ind_outlined,
+                          'Job Applications',
+                          '/admin/career-applications',
+                        ),
+                        _entry(
+                          Icons.bookmarks_outlined,
+                          'Saved by Users',
+                          '/admin/career-saved',
+                        ),
+                      ],
                     ),
                     _buildItem(
                       t,
@@ -844,7 +863,6 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                           Icons.chat_rounded,
                           'Messages',
                           '/chat',
-                          push: true,
                         ),
                       ],
                     ),
@@ -905,18 +923,34 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                           Icons.shield_outlined,
                           'Platform Moderation',
                           '/admin/super/moderation',
-                          push: true,
                         ),
                         _entry(
                           Icons.dynamic_feed_outlined,
                           'Platform Feed Admin',
                           '/admin/super/feed-admin',
-                          push: true,
                         ),
                         _entry(
                           Icons.settings_outlined,
                           'Settings',
                           '/admin/settings',
+                        ),
+                      ],
+                    ),
+                    _buildGroup(
+                      t: t,
+                      currentPath: currentPath,
+                      title: 'Career Review',
+                      icon: Icons.work_history_rounded,
+                      children: [
+                        _entry(
+                          Icons.assignment_ind_outlined,
+                          'Job Applications',
+                          '/admin/career-applications',
+                        ),
+                        _entry(
+                          Icons.bookmarks_outlined,
+                          'Saved by Users',
+                          '/admin/career-saved',
                         ),
                       ],
                     ),
@@ -997,14 +1031,12 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
   _DrawerEntry _entry(
     IconData icon,
     String title,
-    String route, {
-    bool push = false,
-  }) {
+    String route,
+  ) {
     return _DrawerEntry(
       icon: icon,
       title: title,
       route: route,
-      push: push,
     );
   }
 
@@ -1130,7 +1162,6 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
             _navigate(
               context,
               entry.route,
-              push: entry.push,
             );
           },
           child: Container(
@@ -1616,13 +1647,11 @@ class _DrawerEntry {
   final IconData icon;
   final String title;
   final String route;
-  final bool push;
 
   const _DrawerEntry({
     required this.icon,
     required this.title,
     required this.route,
-    this.push = false,
   });
 }
 

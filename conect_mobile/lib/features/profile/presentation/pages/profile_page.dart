@@ -30,6 +30,21 @@ Color _accent(ThemeTokens theme) {
   return theme.primary;
 }
 
+ImageProvider<Object> _profilePostImageProvider(String url) {
+  final normalized = url.trim();
+  if (normalized.toLowerCase().startsWith('data:image/')) {
+    final comma = normalized.indexOf(',');
+    if (comma >= 0) {
+      try {
+        return MemoryImage(base64Decode(normalized.substring(comma + 1)));
+      } on FormatException {
+        // Let Image's errorBuilder show the existing unavailable-image state.
+      }
+    }
+  }
+  return NetworkImage(normalized);
+}
+
 class ProfilePage extends ConsumerStatefulWidget {
   final String? userId;
 
@@ -1609,8 +1624,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       return _ProfileVideoThumbnail(url: url, theme: theme);
     }
 
-    return Image.network(
-      url,
+    return Image(
+      image: _profilePostImageProvider(url),
       fit: BoxFit.cover,
       width: double.infinity,
       height: double.infinity,
@@ -1791,8 +1806,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                                 child: ConstrainedBox(
                                   constraints:
                                       const BoxConstraints(maxHeight: 280),
-                                  child: Image.network(
-                                    mediaUrl,
+                                  child: Image(
+                                    image: _profilePostImageProvider(mediaUrl),
                                     width: double.infinity,
                                     fit: BoxFit.cover,
                                     errorBuilder: (_, __, ___) => Container(
@@ -2813,8 +2828,8 @@ class _PhotoViewerPage extends StatelessWidget {
       minScale: 1,
       maxScale: 5,
       child: Center(
-        child: Image.network(
-          url,
+        child: Image(
+          image: _profilePostImageProvider(url),
           fit: BoxFit.contain,
           errorBuilder: (_, __, ___) => const Column(
             mainAxisSize: MainAxisSize.min,

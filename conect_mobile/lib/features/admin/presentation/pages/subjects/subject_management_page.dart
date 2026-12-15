@@ -510,9 +510,11 @@ class _SubjectManagementPageState extends ConsumerState<SubjectManagementPage> {
 
     return RefreshIndicator(
       onRefresh: _refresh,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
+      child: Scrollbar(
+        thumbVisibility: true,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -708,7 +710,8 @@ class _SubjectManagementPageState extends ConsumerState<SubjectManagementPage> {
               ),
             ),
           ],
-        ],
+          ],
+        ),
       ),
     );
   }

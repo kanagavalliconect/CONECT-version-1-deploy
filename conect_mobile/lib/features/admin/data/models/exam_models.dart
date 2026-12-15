@@ -230,6 +230,9 @@ class ExamSubjectWorkflowModel {
   final String subjectName;
   final int maxMarks;
   final int passMarks;
+  final DateTime? examDate;
+  final String? startTime;
+  final String? endTime;
   final String? teacherId;
   final String? teacherName;
   final String? teacherEmail;
@@ -244,6 +247,9 @@ class ExamSubjectWorkflowModel {
     required this.subjectName,
     required this.maxMarks,
     required this.passMarks,
+    this.examDate,
+    this.startTime,
+    this.endTime,
     this.teacherId,
     this.teacherName,
     this.teacherEmail,
@@ -265,6 +271,9 @@ class ExamSubjectWorkflowModel {
       subjectName: j['subjectName']?.toString() ?? '',
       maxMarks: (j['maxMarks'] as num?)?.toInt() ?? 100,
       passMarks: (j['passMarks'] as num?)?.toInt() ?? 33,
+      examDate: DateTime.tryParse(j['examDate']?.toString() ?? ''),
+      startTime: j['startTime']?.toString(),
+      endTime: j['endTime']?.toString(),
       teacherId: j['teacherId']?.toString(),
       teacherName: teacher?['name']?.toString(),
       teacherEmail: teacher?['email']?.toString(),

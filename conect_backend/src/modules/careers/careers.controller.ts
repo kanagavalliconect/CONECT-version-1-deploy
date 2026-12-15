@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Param, Post, UseGuards } from '@nestjs/common';
-import { IsBoolean, IsInt, IsOptional, IsString, Min, IsUrl } from 'class-validator';
+import { IsBoolean, IsInt, IsOptional, IsString, Matches, Min } from 'class-validator';
 import { CareersService } from './careers.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -11,7 +11,17 @@ import {
 import { Roles } from '../../common/decorators/roles.decorator';
 
 class ApplyDto {
-  @IsString() @IsUrl() resumeUrl: string;
+  // The mobile app uploads small resumes as data URIs; IsUrl rejects those.
+  // Keep ordinary HTTPS URLs supported for clients that upload elsewhere.
+  @IsString()
+  @Matches(/^(https:\/\/\S+|data:application\/(pdf|msword|vnd\.openxmlformats-officedocument\.wordprocessingml\.document);base64,[A-Za-z0-9+/=]+)$/)
+  resumeUrl: string;
+  @IsOptional() @IsString() resumeFileName?: string;
+  @IsOptional() @IsString() applicantName?: string;
+  @IsOptional() @IsString() applicantEmail?: string;
+  @IsOptional() @IsString() applicantPhone?: string;
+  @IsOptional() @IsString() experience?: string;
+  @IsOptional() @IsString() linkedin?: string;
 }
 
 class CreateJobDto {
@@ -40,6 +50,23 @@ export class CareersController {
   @Get('saved')
   getSaved(@CurrentUser() user: JwtUser) {
     return this.careers.getSavedJobs(user);
+  }
+
+  @Get('admin/applications')
+  listApplicationsForAdmin(@CurrentUser() user: JwtUser) {
+    return this.careers.listApplicationsForAdmin(user);
+  }
+
+  @Get('admin/applications/:id/resume')
+  getApplicationResume(
+    @CurrentUser() user: JwtUser,
+    @Param('id') id: string,
+  ) {
+    return this.careers.getApplicationResumeForAdmin(user, id);
+  }
+  @Get('admin/saved')
+  listSavedJobsForAdmin(@CurrentUser() user: JwtUser) {
+    return this.careers.listSavedJobsForAdmin(user);
   }
 
   @Post(':id')
@@ -71,7 +98,7 @@ export class CareersController {
     @Param('id') id: string,
     @Body() dto: ApplyDto,
   ) {
-    return this.careers.apply(user, id, dto.resumeUrl);
+    return this.careers.apply(user, id, dto);
   }
 
   @Post(':id/save')

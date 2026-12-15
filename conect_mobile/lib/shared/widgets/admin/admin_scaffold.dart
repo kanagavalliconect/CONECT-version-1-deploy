@@ -103,6 +103,20 @@ class AdminScaffold extends ConsumerWidget {
   // ============================================================
 
   static _ScaffoldInfo _infoFor(String location) {
+    if (location == '/admin/career-applications') {
+      return const _ScaffoldInfo(
+        title: 'Job Applications',
+        parentRoute: '/admin/home',
+        isRoot: true,
+      );
+    }
+    if (location == '/admin/career-saved') {
+      return const _ScaffoldInfo(
+        title: 'Saved by Users',
+        parentRoute: '/admin/home',
+        isRoot: true,
+      );
+    }
     if (location == '/admin/announcements') {
       return const _ScaffoldInfo(
         title: 'Announcements',
@@ -135,6 +149,15 @@ class AdminScaffold extends ConsumerWidget {
       );
     }
 
+    if (location.startsWith('/admin/admissions/') &&
+        location != '/admin/admissions/applications') {
+      return const _ScaffoldInfo(
+        title: 'Admission Details',
+        parentRoute: '/admin/admissions',
+        isRoot: true,
+      );
+    }
+
     if (location == '/admin/timetable') {
       return const _ScaffoldInfo(
         title: 'Timetable Management',
@@ -146,6 +169,14 @@ class AdminScaffold extends ConsumerWidget {
     if (location == '/admin/classes') {
       return const _ScaffoldInfo(
         title: 'Classes & Sections',
+        parentRoute: '/admin/home',
+        isRoot: true,
+      );
+    }
+
+    if (location == '/admin/discipline') {
+      return const _ScaffoldInfo(
+        title: 'Discipline Reports',
         parentRoute: '/admin/home',
         isRoot: true,
       );
@@ -368,6 +399,14 @@ class AdminScaffold extends ConsumerWidget {
     // ----------------------------------------------------------
     // FEES
     // ----------------------------------------------------------
+
+    if (location == '/admin/fees/assign') {
+      return const _ScaffoldInfo(
+        title: 'Assign Fees',
+        parentRoute: '/admin/fees',
+        isRoot: false,
+      );
+    }
 
     if (location == '/admin/fees/list') {
       return const _ScaffoldInfo(

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../providers/admin_admissions_provider.dart';
-import 'admission_application_details_page.dart';
 
 class AdminAdmissionsDashboardPage extends ConsumerStatefulWidget {
   const AdminAdmissionsDashboardPage({super.key});
@@ -398,14 +398,9 @@ class _AdminAdmissionsDashboardPageState
         onTap: id.isEmpty
             ? null
             : () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => AdmissionApplicationDetailsPage(
-                      applicationId: id,
-                    ),
-                  ),
-                ).then((_) => _refresh());
+                context
+                    .push('/admin/admissions/applications/$id')
+                    .then((_) => _refresh());
               },
         child: Padding(
           padding: const EdgeInsets.all(16),

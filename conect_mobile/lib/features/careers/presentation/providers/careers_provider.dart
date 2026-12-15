@@ -63,6 +63,26 @@ class JobModel {
       source: source,
     );
   }
+
+  String get sourceKey {
+    final separator = id.indexOf(':');
+    if (separator > 0) {
+      final prefix = id.substring(0, separator).toUpperCase();
+      if (prefix == 'SCHOOL' || prefix == 'COLLEGE') return prefix;
+    }
+    return source.toUpperCase();
+  }
+
+  String get databaseId {
+    final separator = id.indexOf(':');
+    if (separator > 0) {
+      final prefix = id.substring(0, separator).toUpperCase();
+      if (prefix == 'SCHOOL' || prefix == 'COLLEGE') {
+        return id.substring(separator + 1);
+      }
+    }
+    return id;
+  }
 }
 
 class CareersNotifier extends StateNotifier<AsyncValue<List<JobModel>>> {
@@ -142,7 +162,11 @@ class CareersNotifier extends StateNotifier<AsyncValue<List<JobModel>>> {
     state = AsyncValue.data(list);
 
     try {
-      await DioClient.instance.client.post('/careers/$jobId/save');
+      final job = current[idx];
+      final path = job.sourceKey == 'COLLEGE'
+          ? '/community/careers/COLLEGE/${Uri.encodeComponent(job.databaseId)}/save'
+          : '/careers/${Uri.encodeComponent(job.databaseId)}/save';
+      await DioClient.instance.client.post(path);
     } catch (e) {
       final rollback = [...current]..[idx] = original;
       state = AsyncValue.data(rollback);
