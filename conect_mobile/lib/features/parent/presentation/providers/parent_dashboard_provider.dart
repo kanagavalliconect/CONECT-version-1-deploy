@@ -53,3 +53,12 @@ final parentTimetableProvider =
     return repository.getTimetable(studentId, weekly: true);
   },
 );
+
+final parentDailyTimetableProvider = FutureProvider.family<
+    Map<String, dynamic>, ({String studentId, int dayOfWeek})>((ref, query) async {
+  final repository = ref.watch(parentDashboardRepositoryProvider);
+  return repository.getTimetable(
+    query.studentId,
+    dayOfWeek: query.dayOfWeek,
+  );
+});

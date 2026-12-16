@@ -139,10 +139,12 @@ export class ExamsService {
         }
       }
 
-      const result = this.calculateStudentResult(
-        studentMarks,
-        subjects,
+      const isAbsent = marks.some(
+        (mark) => mark.studentId === student.id && mark.remarks?.trim().toUpperCase() === 'ABSENT',
       );
+      const result = isAbsent
+        ? 'ABSENT'
+        : this.calculateStudentResult(studentMarks, subjects);
 
       if (result === 'PASS') passed++;
       else if (result === 'FAIL') failed++;
@@ -749,6 +751,7 @@ export class ExamsService {
 
     const studentsWithMarks = students.map((student) => {
       const studentMarks: Record<string, number> = {};
+      const absentSubjects: string[] = [];
 
       for (const mark of marks) {
         if (
@@ -756,13 +759,15 @@ export class ExamsService {
           subjectNames.includes(mark.subject)
         ) {
           studentMarks[mark.subject] = mark.marksObtained;
+          if (mark.remarks?.trim().toUpperCase() === 'ABSENT') {
+            absentSubjects.push(mark.subject);
+          }
         }
       }
 
-      const result = this.calculateStudentResult(
-        studentMarks,
-        subjectConfigs,
-      );
+      const result = absentSubjects.length > 0
+        ? 'ABSENT'
+        : this.calculateStudentResult(studentMarks, subjectConfigs);
 
       const totalObtained = subjects.reduce(
         (sum, subject) =>
@@ -781,6 +786,7 @@ export class ExamsService {
         admissionNo: student.admissionNo,
         rollNo: student.rollNo,
         marks: studentMarks,
+        absentSubjects,
         totalObtained,
         totalMax,
         percentage:
@@ -1424,7 +1430,8 @@ export class ExamsService {
       if (
         !Number.isFinite(obtained) ||
         obtained < 0 ||
-        obtained > configuredSubject.maxMarks
+        obtained > configuredSubject.maxMarks ||
+        (mark.isAbsent === true && obtained !== 0)
       ) {
         throw new BadRequestException(
           `Invalid marks for ${subjectName}`,
@@ -1451,14 +1458,14 @@ export class ExamsService {
             subject: mark.subject,
             marksObtained: Number(mark.marksObtained),
             maxMarks: configuredSubject.maxMarks,
-            grade: mark.grade ?? null,
-            remarks: mark.remarks ?? null,
+            grade: mark.isAbsent === true ? 'AB' : mark.grade ?? null,
+            remarks: mark.isAbsent === true ? 'ABSENT' : mark.remarks ?? null,
           },
           update: {
             marksObtained: Number(mark.marksObtained),
             maxMarks: configuredSubject.maxMarks,
-            grade: mark.grade ?? null,
-            remarks: mark.remarks ?? null,
+            grade: mark.isAbsent === true ? 'AB' : mark.grade ?? null,
+            remarks: mark.isAbsent === true ? 'ABSENT' : mark.remarks ?? null,
           },
         });
       }

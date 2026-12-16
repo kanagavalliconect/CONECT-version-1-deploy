@@ -133,9 +133,9 @@ class ExamDetailModel {
       return subjectDetails.every((subject) {
         final mark = student.marks[subject.subjectName];
 
-        return mark != null &&
-            mark >= 0 &&
-            mark <= subject.maxMarks;
+        final absent = student.absentSubjects.contains(subject.subjectName);
+        return absent ||
+            (mark != null && mark >= 0 && mark <= subject.maxMarks);
       });
     });
   }
@@ -148,6 +148,9 @@ class ExamDetailModel {
     }
 
     for (final subject in subjectDetails) {
+      if (student.absentSubjects.contains(subject.subjectName)) {
+        return 'ABSENT';
+      }
       final mark = student.marks[subject.subjectName];
 
       if (mark == null ||
@@ -217,6 +220,7 @@ class ExamDetailModel {
       if (subject.isEmpty) return false;
 
       final mark = student.marks[subjectName];
+      if (student.absentSubjects.contains(subjectName)) return true;
 
       return mark != null &&
           mark >= 0 &&
@@ -297,6 +301,7 @@ class ExamStudentMarks {
   final String? admissionNo;
   final String? section;
   final Map<String, double> marks;
+  final List<String> absentSubjects;
 
   ExamStudentMarks({
     required this.studentProfileId,
@@ -305,6 +310,7 @@ class ExamStudentMarks {
     this.admissionNo,
     this.section,
     required this.marks,
+    this.absentSubjects = const [],
   });
 
   factory ExamStudentMarks.fromJson(Map<String, dynamic> j) {
@@ -327,6 +333,9 @@ class ExamStudentMarks {
       admissionNo: _optionalText(j['admissionNo']),
       section: _optionalText(j['section']),
       marks: marks,
+      absentSubjects: (j['absentSubjects'] as List? ?? const [])
+          .map((value) => value.toString())
+          .toList(),
     );
   }
 }

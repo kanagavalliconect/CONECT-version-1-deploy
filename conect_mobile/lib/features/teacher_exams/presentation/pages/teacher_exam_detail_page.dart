@@ -27,6 +27,7 @@ class _TeacherExamDetailPageState
 
   String? selectedSubject;
   final Map<String, String> enteredMarks = {};
+  final Map<String, bool> absentByStudent = {};
   bool saving = false;
 
   @override
@@ -57,6 +58,7 @@ class _TeacherExamDetailPageState
                 ? null
                 : () {
                     enteredMarks.clear();
+                    absentByStudent.clear();
                     ref.invalidate(
                       teacherExamDetailProvider(widget.examId),
                     );
@@ -117,6 +119,38 @@ class _TeacherExamDetailPageState
 
     final subjectStatus =
         subjectDetail['status']?.toString() ?? 'DRAFT';
+
+    for (final student in students) {
+      final profileId = student['studentProfileId']?.toString() ?? '';
+      final absentSubjects = (student['absentSubjects'] as List? ?? const [])
+          .map((value) => value.toString())
+          .toSet();
+      absentByStudent.putIfAbsent(
+        profileId,
+        () => selectedSubject != null && absentSubjects.contains(selectedSubject),
+      );
+    }
+
+    final allStudentsRecorded = students.isNotEmpty && students.every((student) {
+      final profileId = student['studentProfileId']?.toString() ?? '';
+      if (absentByStudent[profileId] == true) return true;
+      final wasSavedAbsent =
+          (student['absentSubjects'] as List? ?? const [])
+              .any((value) => value.toString() == selectedSubject);
+      if (wasSavedAbsent &&
+          !enteredMarks.containsKey(profileId) &&
+          absentByStudent[profileId] == false) {
+        return false;
+      }
+      final existing = student['marks'] is Map
+          ? Map<String, dynamic>.from(student['marks'] as Map)[selectedSubject]
+          : null;
+      final rawValue = enteredMarks.containsKey(profileId)
+          ? enteredMarks[profileId]!.trim()
+          : existing?.toString().trim() ?? '';
+      final value = double.tryParse(rawValue);
+      return value != null && value.isFinite && value >= 0 && value <= subjectMaxMarks;
+    });
 
     final normalizedStatus = subjectStatus.toUpperCase();
 
@@ -222,6 +256,21 @@ class _TeacherExamDetailPageState
                 subject: selectedSubject!,
                 subjectMaxMarks: subjectMaxMarks,
                 canEdit: canEdit,
+                isAbsent: absentByStudent[
+                      student['studentProfileId']?.toString() ?? ''
+                    ] ==
+                    true,
+                hasSavedAbsent:
+                    (student['absentSubjects'] as List? ?? const [])
+                        .any((value) => value.toString() == selectedSubject),
+                onAbsentChanged: (isAbsent) {
+                  final profileId =
+                      student['studentProfileId']?.toString() ?? '';
+                  setState(() {
+                    absentByStudent[profileId] = isAbsent ?? false;
+                    if (isAbsent == true) enteredMarks.remove(profileId);
+                  });
+                },
               ),
             ),
 
@@ -270,17 +319,29 @@ class _TeacherExamDetailPageState
 
             const SizedBox(height: 10),
 
+            if (canSubmit && !allStudentsRecorded)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _statusMessage(
+                  Icons.info_outline_rounded,
+                  'Enter marks or select Absent for every student before submitting.',
+                  Colors.orange.shade800,
+                ),
+              ),
+
             // SUBMIT FOR ADMIN VERIFICATION
             if (canSubmit)
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
-                  onPressed: saving
+                  onPressed: saving || !allStudentsRecorded
                       ? null
                       : () => _confirmSubmitSubject(
                             examId: widget.examId,
                             subjectId: subjectId,
                             subjectName: selectedSubject!,
+                            students: students,
+                            maxMarks: subjectMaxMarks,
                           ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: _primary,
@@ -493,6 +554,7 @@ class _TeacherExamDetailPageState
                 setState(() {
                   selectedSubject = value;
                   enteredMarks.clear();
+                  absentByStudent.clear();
                 });
               },
       ),
@@ -604,6 +666,9 @@ class _TeacherExamDetailPageState
     required String subject,
     required double subjectMaxMarks,
     required bool canEdit,
+    required bool isAbsent,
+    required bool hasSavedAbsent,
+    required ValueChanged<bool?> onAbsentChanged,
   }) {
     final profileId =
         student['studentProfileId']?.toString() ?? '';
@@ -686,58 +751,82 @@ class _TeacherExamDetailPageState
           const SizedBox(width: 10),
 
           SizedBox(
-            width: 100,
-            child: TextFormField(
-              key: ValueKey('${subject}_$profileId'),
-              initialValue: displayedMark,
-              readOnly: !canEdit || saving,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              style: TextStyle(
-                color: _primary,
-                fontWeight: FontWeight.w700,
-                fontSize: 14,
-              ),
-              decoration: InputDecoration(
-                labelText: 'Marks',
-                labelStyle: TextStyle(
-                  color: _primary,
-                  fontSize: 11,
+            width: 112,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  key: ValueKey('${subject}_${profileId}_$isAbsent'),
+                  initialValue: isAbsent
+                      ? 'Absent'
+                      : hasSavedAbsent && !enteredMarks.containsKey(profileId)
+                          ? ''
+                          : displayedMark,
+                  readOnly: !canEdit || saving || isAbsent,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  style: TextStyle(
+                    color: isAbsent ? Colors.red.shade700 : _primary,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: isAbsent ? 'Status' : 'Marks',
+                    labelStyle: TextStyle(
+                      color: _primary,
+                      fontSize: 11,
+                    ),
+                    hintText: '/ ${_number(subjectMaxMarks)}',
+                    hintStyle: const TextStyle(
+                      color: Colors.black38,
+                      fontSize: 10,
+                    ),
+                    filled: true,
+                    fillColor: canEdit ? Colors.white : _background,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 13,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(9),
+                      borderSide: const BorderSide(color: _border),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(9),
+                      borderSide: const BorderSide(color: _border),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(9),
+                      borderSide: BorderSide(
+                        color: _primary,
+                        width: 1.5,
+                      ),
+                    ),
+                  ),
+                  onChanged: canEdit
+                      ? (value) {
+                          setState(() {
+                            enteredMarks[profileId] = value;
+                            absentByStudent[profileId] = false;
+                          });
+                        }
+                      : null,
                 ),
-                hintText: '/ ${_number(subjectMaxMarks)}',
-                hintStyle: const TextStyle(
-                  color: Colors.black38,
-                  fontSize: 10,
-                ),
-                filled: true,
-                fillColor: canEdit ? Colors.white : _background,
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 9,
-                  vertical: 13,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(9),
-                  borderSide: const BorderSide(color: _border),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(9),
-                  borderSide: const BorderSide(color: _border),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(9),
-                  borderSide: BorderSide(
-                    color: _primary,
-                    width: 1.5,
+                SizedBox(
+                  height: 34,
+                  child: CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    visualDensity: VisualDensity.compact,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: const Text('Absent', style: TextStyle(fontSize: 11)),
+                    value: isAbsent,
+                    onChanged: canEdit && !saving ? onAbsentChanged : null,
                   ),
                 ),
-              ),
-              onChanged: canEdit
-                  ? (value) {
-                      enteredMarks[profileId] = value;
-                    }
-                  : null,
+              ],
             ),
           ),
         ],
@@ -749,13 +838,13 @@ class _TeacherExamDetailPageState
   // SAVE MARKS
   // --------------------------------------------------
 
-  Future<void> _saveMarks({
+  Future<bool> _saveMarks({
     required String examId,
     required List<Map<String, dynamic>> students,
     required String subject,
     required double maxMarks,
   }) async {
-    if (saving) return;
+    if (saving) return false;
 
     final marks = <Map<String, dynamic>>[];
 
@@ -768,6 +857,25 @@ class _TeacherExamDetailPageState
       final existingMarks = student['marks'] is Map
           ? Map<String, dynamic>.from(student['marks'])
           : <String, dynamic>{};
+
+      if (absentByStudent[profileId] == true) {
+        marks.add({
+          'studentProfileId': profileId,
+          'subject': subject,
+          'marksObtained': 0,
+          'isAbsent': true,
+        });
+        continue;
+      }
+
+      final wasSavedAbsent =
+          (student['absentSubjects'] as List? ?? const [])
+              .any((value) => value.toString() == subject);
+      if (wasSavedAbsent &&
+          absentByStudent[profileId] == false &&
+          !enteredMarks.containsKey(profileId)) {
+        continue;
+      }
 
       final value = enteredMarks.containsKey(profileId)
           ? enteredMarks[profileId]!.trim()
@@ -783,13 +891,14 @@ class _TeacherExamDetailPageState
           'for ${student['name'] ?? 'the student'}.',
           isError: true,
         );
-        return;
+        return false;
       }
 
       marks.add({
         'studentProfileId': profileId,
         'subject': subject,
         'marksObtained': parsed,
+        'isAbsent': false,
       });
     }
 
@@ -798,7 +907,7 @@ class _TeacherExamDetailPageState
         'Enter at least one mark before saving.',
         isError: true,
       );
-      return;
+      return false;
     }
 
     setState(() => saving = true);
@@ -819,6 +928,7 @@ class _TeacherExamDetailPageState
           '${marks.length} student marks saved successfully.',
         );
       }
+      return true;
     } catch (error) {
       if (mounted) {
         _showMessage(
@@ -826,6 +936,7 @@ class _TeacherExamDetailPageState
           isError: true,
         );
       }
+      return false;
     } finally {
       if (mounted) {
         setState(() => saving = false);
@@ -841,6 +952,8 @@ class _TeacherExamDetailPageState
     required String examId,
     required String subjectId,
     required String subjectName,
+    required List<Map<String, dynamic>> students,
+    required double maxMarks,
   }) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -888,6 +1001,8 @@ class _TeacherExamDetailPageState
       examId: examId,
       subjectId: subjectId,
       subjectName: subjectName,
+      students: students,
+      maxMarks: maxMarks,
     );
   }
 
@@ -899,6 +1014,8 @@ class _TeacherExamDetailPageState
     required String examId,
     required String subjectId,
     required String subjectName,
+    required List<Map<String, dynamic>> students,
+    required double maxMarks,
   }) async {
     if (subjectId.isEmpty) {
       _showMessage(
@@ -909,6 +1026,14 @@ class _TeacherExamDetailPageState
     }
 
     if (saving) return;
+
+    final saved = await _saveMarks(
+      examId: examId,
+      students: students,
+      subject: subjectName,
+      maxMarks: maxMarks,
+    );
+    if (!saved || !mounted) return;
 
     setState(() => saving = true);
 

@@ -40,6 +40,7 @@ class _ExamDetailPageState extends ConsumerState<ExamDetailPage> {
 
   final ScrollController _subjectScrollController =
       ScrollController();
+  final GlobalKey _marksRegisterKey = GlobalKey();
 
   String? _selectedClassRoomId;
   String _searchQuery = '';
@@ -420,6 +421,17 @@ class _ExamDetailPageState extends ConsumerState<ExamDetailPage> {
 
     for (final student in exam.students) {
       for (final subject in subjects) {
+        if (student.absentSubjects.contains(subject)) {
+          marks.add({
+            'studentProfileId': student.studentProfileId,
+            'subject': subject,
+            'marksObtained': 0,
+            'isAbsent': true,
+            'maxMarks': _maxMarksForSubject(exam, subject),
+          });
+          continue;
+        }
+
         final key =
             '${exam.classRoomId}|${student.studentProfileId}|$subject';
 
@@ -467,6 +479,7 @@ class _ExamDetailPageState extends ConsumerState<ExamDetailPage> {
           'subject': subject,
           'marksObtained': value,
           'maxMarks': maxMarks,
+          'isAbsent': false,
         });
       }
     }
@@ -515,6 +528,23 @@ class _ExamDetailPageState extends ConsumerState<ExamDetailPage> {
 
     // Do not allow publishing before every subject is verified.
     if (publish) {
+      final missingMarks = <String>[];
+      for (final student in exam.students) {
+        for (final subject in _subjectsFor(exam)) {
+          if (student.absentSubjects.contains(subject)) continue;
+          final mark = student.marks[subject];
+          if (mark == null ||
+              mark < 0 ||
+              mark > _maxMarksForSubject(exam, subject)) {
+            missingMarks.add('${student.name} — $subject');
+          }
+        }
+      }
+      if (missingMarks.isNotEmpty) {
+        await _showMissingMarksDialog(missingMarks);
+        return;
+      }
+
       if (exam.subjectDetails.isEmpty) {
         _showMessage(
           'Cannot publish: no subject verification records found.',
@@ -607,6 +637,67 @@ class _ExamDetailPageState extends ConsumerState<ExamDetailPage> {
       if (mounted) {
         setState(() => _saving = false);
       }
+    }
+  }
+
+  Future<void> _showMissingMarksDialog(List<String> missingMarks) async {
+    final theme = ref.read(themeTokensProvider);
+    final editMarks = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: theme.surface,
+        title: Text(
+          'Marks need attention',
+          style: TextStyle(color: theme.textPrimary),
+        ),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'These students have no mark or Absent status. Complete them in the Marks Register before publishing.',
+                style: TextStyle(color: theme.textMuted),
+              ),
+              const SizedBox(height: 12),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 260),
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: missingMarks.length,
+                  itemBuilder: (context, index) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Text(
+                      '• ${missingMarks[index]}',
+                      style: TextStyle(color: theme.textPrimary),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Close'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            icon: const Icon(Icons.edit_rounded),
+            label: const Text('Edit marks'),
+          ),
+        ],
+      ),
+    );
+    final registerContext = _marksRegisterKey.currentContext;
+    if (editMarks == true && mounted && registerContext != null) {
+      await Scrollable.ensureVisible(
+        registerContext,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeInOut,
+      );
     }
   }
 
@@ -885,11 +976,14 @@ class _ExamDetailPageState extends ConsumerState<ExamDetailPage> {
                                         ),
                                       )
                                     else
-                                      _marksTable(
-                                        theme,
-                                        exam,
-                                        students,
-                                        subjects,
+                                      KeyedSubtree(
+                                        key: _marksRegisterKey,
+                                        child: _marksTable(
+                                          theme,
+                                          exam,
+                                          students,
+                                          subjects,
+                                        ),
                                       ),
 
                                     const SizedBox(height: 30),
@@ -1949,6 +2043,28 @@ class _ExamDetailPageState extends ConsumerState<ExamDetailPage> {
 
                         final maxMarks =
                             _maxMarksForSubject(exam, subject);
+
+                        if (student.absentSubjects.contains(subject)) {
+                          return DataCell(
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.red.shade50,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                'Absent',
+                                style: TextStyle(
+                                  color: Colors.red.shade700,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          );
+                        }
 
                         return DataCell(
                           SizedBox(

@@ -1808,6 +1808,7 @@ async examDetail(user: JwtUser, examId: string) {
     string,
     Record<string, number>
   >();
+  const absentSubjectsByStudent = new Map<string, string[]>();
 
   for (const mark of existingMarks) {
     const studentMarks =
@@ -1815,6 +1816,11 @@ async examDetail(user: JwtUser, examId: string) {
 
     studentMarks[mark.subject] = mark.marksObtained;
     marksByStudent.set(mark.studentId, studentMarks);
+    if (mark.remarks?.trim().toUpperCase() === 'ABSENT') {
+      const absent = absentSubjectsByStudent.get(mark.studentId) ?? [];
+      absent.push(mark.subject);
+      absentSubjectsByStudent.set(mark.studentId, absent);
+    }
   }
 
   return {
@@ -1868,6 +1874,7 @@ async examDetail(user: JwtUser, examId: string) {
       rollNo: student.rollNo,
       admissionNo: student.admissionNo,
       marks: marksByStudent.get(student.id) ?? {},
+      absentSubjects: absentSubjectsByStudent.get(student.id) ?? [],
     })),
   };
 }
@@ -1992,12 +1999,14 @@ async enterExamMarks(
   }
 
   for (const mark of body.marks) {
+    const isAbsent = mark.isAbsent === true;
     const obtained = Number(mark.marksObtained);
 
     if (
       !Number.isFinite(obtained) ||
       obtained < 0 ||
-      obtained > configuredSubject.maxMarks
+      obtained > configuredSubject.maxMarks ||
+      (isAbsent && obtained !== 0)
     ) {
       throw new BadRequestException(
         `Invalid marks for student ${mark.studentProfileId}`,
@@ -2021,14 +2030,14 @@ async enterExamMarks(
           subject: subjectName,
           marksObtained: Number(mark.marksObtained),
           maxMarks: configuredSubject.maxMarks,
-          grade: mark.grade ?? null,
-          remarks: mark.remarks ?? null,
+          grade: mark.isAbsent === true ? 'AB' : mark.grade ?? null,
+          remarks: mark.isAbsent === true ? 'ABSENT' : mark.remarks ?? null,
         },
         update: {
           marksObtained: Number(mark.marksObtained),
           maxMarks: configuredSubject.maxMarks,
-          grade: mark.grade ?? null,
-          remarks: mark.remarks ?? null,
+          grade: mark.isAbsent === true ? 'AB' : mark.grade ?? null,
+          remarks: mark.isAbsent === true ? 'ABSENT' : mark.remarks ?? null,
         },
       });
     }

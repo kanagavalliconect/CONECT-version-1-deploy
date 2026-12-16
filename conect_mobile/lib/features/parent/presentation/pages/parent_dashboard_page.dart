@@ -263,10 +263,29 @@ class ParentDashboardPage extends ConsumerWidget {
   }
 
   Widget _parentTimetableCard(BuildContext context, String studentId) {
-    return Consumer(
-      builder: (context, ref, _) {
-        final schedule = ref.watch(parentTimetableProvider(studentId));
-        return schedule.when(
+    var showWeekly = false;
+    var selectedDay = DateTime.now().weekday;
+    var query = '';
+    return StatefulBuilder(
+      builder: (context, setLocalState) => Consumer(
+        builder: (context, ref, _) {
+          final schedule = showWeekly
+              ? ref.watch(parentTimetableProvider(studentId))
+              : ref.watch(parentDailyTimetableProvider((
+                  studentId: studentId,
+                  dayOfWeek: selectedDay,
+                )));
+          Future<void> refreshTimetable() async {
+            if (showWeekly) {
+              ref.invalidate(parentTimetableProvider(studentId));
+              await ref.read(parentTimetableProvider(studentId).future);
+            } else {
+              final params = (studentId: studentId, dayOfWeek: selectedDay);
+              ref.invalidate(parentDailyTimetableProvider(params));
+              await ref.read(parentDailyTimetableProvider(params).future);
+            }
+          }
+          return schedule.when(
           loading: () => const Card(
             child: Padding(
               padding: EdgeInsets.all(22),
@@ -280,8 +299,7 @@ class ParentDashboardPage extends ConsumerWidget {
               subtitle: Text(error.toString()),
               trailing: IconButton(
                 icon: const Icon(Icons.refresh),
-                onPressed: () =>
-                    ref.invalidate(parentTimetableProvider(studentId)),
+                onPressed: refreshTimetable,
               ),
             ),
           ),
@@ -289,10 +307,35 @@ class ParentDashboardPage extends ConsumerWidget {
             final items = (data['items'] as List? ?? const [])
                 .whereType<Map>()
                 .map((item) => Map<String, dynamic>.from(item))
+                .where((item) {
+                  if (!showWeekly &&
+                      (int.tryParse(item['dayOfWeek']?.toString() ?? '') ??
+                              selectedDay) !=
+                          selectedDay) {
+                    return false;
+                  }
+                  if (query.trim().isEmpty) return true;
+                  return [
+                    item['subject'],
+                    item['teacherName'],
+                    item['startTime'],
+                    item['endTime'],
+                    item['period'],
+                  ].any((value) => value
+                      ?.toString()
+                      .toLowerCase()
+                      .contains(query.trim().toLowerCase()) ?? false);
+                })
                 .toList()
-              ..sort((a, b) => (int.tryParse(a['period']?.toString() ?? '') ??
-                      0)
-                  .compareTo(int.tryParse(b['period']?.toString() ?? '') ?? 0));
+              ..sort((a, b) {
+                if (showWeekly) {
+                  final day = (int.tryParse(a['dayOfWeek']?.toString() ?? '') ?? 0)
+                      .compareTo(int.tryParse(b['dayOfWeek']?.toString() ?? '') ?? 0);
+                  if (day != 0) return day;
+                }
+                return (int.tryParse(a['period']?.toString() ?? '') ?? 0)
+                    .compareTo(int.tryParse(b['period']?.toString() ?? '') ?? 0);
+              });
             final room = data['classRoom'] is Map
                 ? Map<String, dynamic>.from(data['classRoom'] as Map)
                 : <String, dynamic>{};
@@ -347,6 +390,99 @@ class ParentDashboardPage extends ConsumerWidget {
                       ),
                     ]),
                   ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SegmentedButton<bool>(
+                          segments: const [
+                            ButtonSegment(
+                              value: false,
+                              label: Text('Daily'),
+                              icon: Icon(Icons.today_outlined),
+                            ),
+                            ButtonSegment(
+                              value: true,
+                              label: Text('Weekly'),
+                              icon: Icon(Icons.calendar_view_week_outlined),
+                            ),
+                          ],
+                          selected: {showWeekly},
+                          onSelectionChanged: (selection) => setLocalState(
+                            () => showWeekly = selection.first,
+                          ),
+                          style: ButtonStyle(
+                            foregroundColor:
+                                WidgetStatePropertyAll(primary),
+                          ),
+                        ),
+                        if (!showWeekly) ...[
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            height: 40,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              itemCount: 7,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(width: 7),
+                              itemBuilder: (context, index) {
+                                final day = index + 1;
+                                final selected = day == selectedDay;
+                                return ChoiceChip(
+                                  label: Text(const [
+                                    'Mon',
+                                    'Tue',
+                                    'Wed',
+                                    'Thu',
+                                    'Fri',
+                                    'Sat',
+                                    'Sun',
+                                  ][index]),
+                                  selected: selected,
+                                  showCheckmark: false,
+                                  selectedColor: primary,
+                                  labelStyle: TextStyle(
+                                    color: selected ? Colors.white : textDark,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                  onSelected: (_) => setLocalState(
+                                    () => selectedDay = day,
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 10),
+                        TextField(
+                          onChanged: (value) =>
+                              setLocalState(() => query = value),
+                          decoration: InputDecoration(
+                            hintText: 'Search subject, teacher, or time',
+                            prefixIcon: const Icon(Icons.search_rounded),
+                            isDense: true,
+                            filled: true,
+                            fillColor: AppColors.background,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide.none,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          showWeekly
+                              ? 'Weekly schedule · ${items.length} periods'
+                              : '${_weekDay(selectedDay)} schedule · ${items.length} periods',
+                          style: TextStyle(
+                            color: textDark,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                   if (items.isEmpty)
                     const Padding(
                       padding: EdgeInsets.all(20),
@@ -360,8 +496,9 @@ class ParentDashboardPage extends ConsumerWidget {
                         headingRowColor: WidgetStatePropertyAll(primary),
                         headingTextStyle: const TextStyle(
                             color: Colors.white, fontWeight: FontWeight.w700),
-                        columns: const [
-                          DataColumn(label: Text('DAY')),
+                        columns: [
+                          if (showWeekly)
+                            const DataColumn(label: Text('DAY')),
                           DataColumn(label: Text('PERIOD')),
                           DataColumn(label: Text('TIME')),
                           DataColumn(label: Text('SUBJECT')),
@@ -369,7 +506,10 @@ class ParentDashboardPage extends ConsumerWidget {
                         ],
                         rows: items
                             .map((item) => DataRow(cells: [
-                                  DataCell(Text(_weekDay(item['dayOfWeek']))),
+                                  if (showWeekly)
+                                    DataCell(
+                                      Text(_weekDay(item['dayOfWeek'])),
+                                    ),
                                   DataCell(
                                       Text(item['period']?.toString() ?? '—')),
                                   DataCell(Text(
@@ -387,8 +527,9 @@ class ParentDashboardPage extends ConsumerWidget {
               ),
             );
           },
-        );
-      },
+          );
+        },
+      ),
     );
   }
 
