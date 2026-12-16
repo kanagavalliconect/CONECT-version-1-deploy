@@ -1985,7 +1985,7 @@ export class CampusService {
         orderBy: {
           date: 'desc',
         },
-        take: 60,
+        take: 120,
       });
 
     const total = records.length;
@@ -2003,6 +2003,7 @@ export class CampusService {
       records: records.map((record) => ({
         id: record.id,
         date: record.date.toISOString(),
+        session: record.session,
         status: record.status,
         gate: record.gate,
         checkIn:

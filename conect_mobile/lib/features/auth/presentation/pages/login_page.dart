@@ -183,7 +183,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
       .replaceFirst('DioException: ', '')
       .trim();
 
-  String _loginDestination(String fallback) {
+  String _loginDestination(String fallback, {bool adminOnly = false}) {
     final requested = GoRouterState.of(context).uri.queryParameters['redirect'];
     if (requested == null) return fallback;
     final uri = Uri.tryParse(requested);
@@ -191,6 +191,11 @@ class _LoginPageState extends ConsumerState<LoginPage>
         uri.hasScheme ||
         uri.hasAuthority ||
         !uri.path.startsWith('/')) {
+      return fallback;
+    }
+    // An institution admin must land inside the school administration area,
+    // even when login was opened from a stale or cross-role deep link.
+    if (adminOnly && uri.path != '/admin' && !uri.path.startsWith('/admin/')) {
       return fallback;
     }
     return uri.toString();
@@ -282,9 +287,23 @@ class _LoginPageState extends ConsumerState<LoginPage>
           case UserRole.superAdmin:
             context.go(_loginDestination('/admin/dashboard'));
             break;
-
-          default:
+          case UserRole.admin:
+            context.go(_loginDestination('/admin/home', adminOnly: true));
+            break;
+          case UserRole.teacher:
+            context.go(_loginDestination('/teacher/dashboard'));
+            break;
+          case UserRole.student:
+            context.go(_loginDestination('/student/dashboard'));
+            break;
+          case UserRole.parent:
+            context.go(_loginDestination('/parent/dashboard'));
+            break;
+          case UserRole.collegeAdmin:
+          case UserRole.collegeFaculty:
+          case UserRole.collegeStudent:
             context.go(_loginDestination('/campus'));
+            break;
         }
       } else {
         final msg = ref.read(authProvider).error ?? 'Login failed';
@@ -741,6 +760,10 @@ class _LoginPageState extends ConsumerState<LoginPage>
               controller: _pwd,
               focusNode: _pwdFocus,
               obscureText: _obscure,
+              keyboardType: TextInputType.visiblePassword,
+              textCapitalization: TextCapitalization.none,
+              autocorrect: false,
+              enableSuggestions: false,
               enabled: !_loading,
               textInputAction: TextInputAction.done,
               autofillHints: const [AutofillHints.password],

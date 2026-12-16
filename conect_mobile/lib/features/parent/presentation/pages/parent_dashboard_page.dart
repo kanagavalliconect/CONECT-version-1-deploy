@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/theme_tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../shared/timetable_pdf_export.dart';
+import '../../../../shared/widgets/weekly_timetable_grid.dart';
 
+import 'package:conect_mobile/features/shell/presentation/shell_page.dart';
 import 'package:conect_mobile/shared/widgets/app_drawer.dart';
 import 'package:conect_mobile/features/notifications/presentation/widgets/notification_bell.dart';
 
@@ -46,7 +49,7 @@ class ParentDashboardPage extends ConsumerWidget {
         leading: IconButton(
           tooltip: 'Open navigation menu',
           icon: const Icon(Icons.menu_rounded, color: Colors.white),
-          onPressed: () => shellScaffoldKey.currentState?.openDrawer(),
+          onPressed: () => ShellPage.shellScaffoldKey.currentState?.openDrawer(),
         ),
         title: const Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -487,6 +490,15 @@ class ParentDashboardPage extends ConsumerWidget {
                       child: Text(
                           'No published timetable is available for this class yet.'),
                     )
+                  else if (showWeekly)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+                      child: WeeklyTimetableGrid(
+                        entries: items,
+                        theme: ref.watch(themeTokensProvider),
+                        className: classLabel,
+                      ),
+                    )
                   else
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
@@ -495,8 +507,6 @@ class ParentDashboardPage extends ConsumerWidget {
                         headingTextStyle: const TextStyle(
                             color: Colors.white, fontWeight: FontWeight.w700),
                         columns: [
-                          if (showWeekly)
-                            const DataColumn(label: Text('DAY')),
                           DataColumn(label: Text('PERIOD')),
                           DataColumn(label: Text('TIME')),
                           DataColumn(label: Text('SUBJECT')),
@@ -504,10 +514,6 @@ class ParentDashboardPage extends ConsumerWidget {
                         ],
                         rows: items
                             .map((item) => DataRow(cells: [
-                                  if (showWeekly)
-                                    DataCell(
-                                      Text(_weekDay(item['dayOfWeek'])),
-                                    ),
                                   DataCell(
                                       Text(item['period']?.toString() ?? '—')),
                                   DataCell(Text(

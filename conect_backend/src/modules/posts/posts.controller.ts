@@ -11,6 +11,7 @@
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { r2Storage } from '../feeds/r2-storage.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtUser } from '../../common/interfaces/jwt-user.interface';
@@ -122,6 +123,10 @@ export class PostsController {
       throw new ForbiddenException('Your account is blocked');
     }
 
+    const mediaUrl = body.mediaUrl?.startsWith('data:')
+      ? await r2Storage.uploadDataUri(body.mediaUrl, user.id, 'feeds', 'post-media')
+      : body.mediaUrl;
+
     let targetSchoolId = user.schoolId;
     let isPlatformWide = false;
 
@@ -146,7 +151,7 @@ export class PostsController {
         category: body.category ?? 'ALL',
         title: body.title ?? null,
         hashtags: body.hashtags ?? null,
-        mediaUrl: body.mediaUrl ?? null,
+        mediaUrl: mediaUrl ?? null,
         audience: isPlatformWide
             ? (body.audience ?? 'PLATFORM')
             : (body.audience ?? 'INSTITUTION'),

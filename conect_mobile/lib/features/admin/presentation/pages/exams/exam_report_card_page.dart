@@ -590,6 +590,10 @@ class ExamReportCardPage extends ConsumerWidget {
     String error,
     VoidCallback onRetry,
   ) {
+    final resultsNotPublished =
+        error.toLowerCase().contains('report card will be available') &&
+            error.toLowerCase().contains('published');
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(25),
@@ -597,13 +601,17 @@ class ExamReportCardPage extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              Icons.cloud_off_rounded,
-              color: t.danger,
+              resultsNotPublished
+                  ? Icons.pending_actions_rounded
+                  : Icons.cloud_off_rounded,
+              color: resultsNotPublished ? _examPrimary : t.danger,
               size: 46,
             ),
             const SizedBox(height: 13),
             Text(
-              'Unable to load report card',
+              resultsNotPublished
+                  ? 'Results not published yet'
+                  : 'Unable to load report card',
               style: TextStyle(
                 color: _examText,
                 fontSize: 16,
@@ -612,7 +620,9 @@ class ExamReportCardPage extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              error,
+              resultsNotPublished
+                  ? 'This report card will appear after the class exam results are published.'
+                  : error,
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: _examMuted,
@@ -634,7 +644,7 @@ class ExamReportCardPage extends ConsumerWidget {
               ),
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Try Again'),
+              label: Text(resultsNotPublished ? 'Check again' : 'Try Again'),
             ),
           ],
         ),

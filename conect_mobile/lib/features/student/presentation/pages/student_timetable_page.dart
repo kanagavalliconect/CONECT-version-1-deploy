@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/theme_tokens.dart';
 import '../../../../shared/widgets/app_drawer.dart';
+import '../../../../shared/widgets/weekly_timetable_grid.dart';
 import '../../../../shared/timetable_pdf_export.dart';
 import '../providers/student_dashboard_provider.dart';
 
@@ -295,11 +296,22 @@ class _StudentTimetablePageState extends ConsumerState<StudentTimetablePage> {
                   const SizedBox(height: 14),
                   if (periods.isEmpty)
                     _EmptySchedule(t: t, filtered: query.isNotEmpty)
+                  else if (_showWeekly)
+                    WeeklyTimetableGrid(
+                      entries: periods,
+                      theme: t,
+                      className: [
+                        schedule.classRoom?['name'],
+                        schedule.classRoom?['section'],
+                      ]
+                          .where((value) =>
+                              value != null && value.toString().isNotEmpty)
+                          .join(' '),
+                    )
                   else
                     _StudentTimetableTable(
                       periods: periods,
                       t: t,
-                      showDay: _showWeekly,
                     ),
                 ],
               ),
@@ -394,12 +406,10 @@ class _StudentTimetableTable extends StatelessWidget {
   const _StudentTimetableTable({
     required this.periods,
     required this.t,
-    this.showDay = false,
   });
 
   final List<Map<String, dynamic>> periods;
   final ThemeTokens t;
-  final bool showDay;
 
   @override
   Widget build(BuildContext context) {
@@ -427,7 +437,6 @@ class _StudentTimetableTable extends StatelessWidget {
             dataRowMinHeight: 56,
             dataRowMaxHeight: 64,
             columns: [
-              if (showDay) const DataColumn(label: Text('DAY')),
               const DataColumn(label: Text('PERIOD')),
               DataColumn(label: Text('TIME')),
               DataColumn(label: Text('SUBJECT')),
@@ -458,9 +467,6 @@ class _StudentTimetableTable extends StatelessWidget {
                   teacher: teacher,
                 ),
                 cells: [
-                  if (showDay)
-                    DataCell(Text(
-                        _dayName((period['dayOfWeek'] as num?)?.toInt() ?? 1))),
                   DataCell(Text(number,
                       style: TextStyle(
                           color: t.primary, fontWeight: FontWeight.w800))),
@@ -476,16 +482,6 @@ class _StudentTimetableTable extends StatelessWidget {
       ),
     );
   }
-
-  String _dayName(int day) => const [
-        'Monday',
-        'Tuesday',
-        'Wednesday',
-        'Thursday',
-        'Friday',
-        'Saturday',
-        'Sunday',
-      ][day.clamp(1, 7).toInt() - 1];
 
   void _showPeriodDetails(
     BuildContext context, {

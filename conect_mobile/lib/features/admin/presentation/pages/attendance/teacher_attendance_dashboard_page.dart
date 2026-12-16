@@ -15,13 +15,16 @@ class TeacherAttendanceDashboardPage extends ConsumerStatefulWidget {
 class _TeacherAttendanceDashboardPageState
     extends ConsumerState<TeacherAttendanceDashboardPage> {
   DateTime _date = DateTime.now();
+  String _session = 'MORNING';
   String? _teacherId;
   String? _department;
   final TextEditingController _cutoffController = TextEditingController();
   bool _savingCutoff = false;
+  final Set<String> _savingTeacherIds = <String>{};
 
   TeacherAttendanceFilter get _filter => TeacherAttendanceFilter(
         date: _date,
+        session: _session,
         teacherId: _teacherId,
         department: _department,
       );
@@ -53,13 +56,16 @@ class _TeacherAttendanceDashboardPageState
     final value = _cutoffController.text.trim();
     if (!RegExp(r'^([01]\d|2[0-3]):[0-5]\d$').hasMatch(value)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter the time in 24-hour HH:MM format.')),
+        const SnackBar(
+            content: Text('Enter the time in 24-hour HH:MM format.')),
       );
       return;
     }
     setState(() => _savingCutoff = true);
     try {
-      await ref.read(attendanceRepositoryProvider).updateTeacherLateCutoff(value);
+      await ref
+          .read(attendanceRepositoryProvider)
+          .updateTeacherLateCutoff(value);
       ref.invalidate(teacherRecordsProvider(_filter));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -77,8 +83,46 @@ class _TeacherAttendanceDashboardPageState
     }
   }
 
-  String _dateLabel(DateTime date) =>
-      '${date.day}/${date.month}/${date.year}';
+  Future<void> _markTeacherAttendance(
+    Map<String, dynamic> item,
+    String status,
+  ) async {
+    final teacher = item['teacher'] is Map
+        ? Map<String, dynamic>.from(item['teacher'] as Map)
+        : <String, dynamic>{};
+    final teacherId = teacher['id']?.toString() ?? '';
+    if (teacherId.isEmpty || _savingTeacherIds.contains(teacherId)) return;
+    setState(() => _savingTeacherIds.add(teacherId));
+    try {
+      await ref.read(attendanceRepositoryProvider).markTeacherAttendance(
+            teacherId: teacherId,
+            date: _date,
+            session: _session,
+            status: status,
+          );
+      ref.invalidate(teacherRecordsProvider(_filter));
+      await ref.read(teacherRecordsProvider(_filter).future);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text('${teacher['name'] ?? 'Teacher'} marked $status.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text('Could not update teacher attendance: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _savingTeacherIds.remove(teacherId));
+    }
+  }
+
+  String _dateLabel(DateTime date) => '${date.day}/${date.month}/${date.year}';
+  String _sessionLabel(String session) =>
+      session == 'EVENING' ? 'Evening session' : 'Morning session';
 
   @override
   Widget build(BuildContext context) {
@@ -103,7 +147,8 @@ class _TeacherAttendanceDashboardPageState
                   textAlign: TextAlign.center),
               Center(
                 child: TextButton(
-                  onPressed: () => ref.invalidate(teacherRecordsProvider(_filter)),
+                  onPressed: () =>
+                      ref.invalidate(teacherRecordsProvider(_filter)),
                   child: const Text('Retry'),
                 ),
               ),
@@ -129,38 +174,44 @@ class _TeacherAttendanceDashboardPageState
               _cutoffController.text = lateAfter;
             }
 
-            return ListView(
+            return ListView.builder(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
-              children: [
-                _filterCard(t, teachers, departments),
-                const SizedBox(height: 14),
-                _cutoffCard(t, lateAfter),
-                const SizedBox(height: 16),
-                _stats(t, stats),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Attendance · ${_dateLabel(_date)}',
-                        style: TextStyle(
-                          color: t.textPrimary,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
+              itemCount: 8 + (items.isEmpty ? 1 : items.length),
+              itemBuilder: (context, index) {
+                if (index == 0) return _filterCard(t, teachers, departments);
+                if (index == 1) return const SizedBox(height: 14);
+                if (index == 2) return _cutoffCard(t, lateAfter);
+                if (index == 3) return const SizedBox(height: 16);
+                if (index == 4) return _stats(t, stats);
+                if (index == 5) return const SizedBox(height: 18);
+                if (index == 6) {
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Attendance · ${_dateLabel(_date)} · ${_sessionLabel(_session)}',
+                          style: TextStyle(
+                            color: t.textPrimary,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
-                    ),
-                    Text('Auto refresh 20s',
-                        style: TextStyle(color: t.textSecondary, fontSize: 11)),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                if (items.isEmpty)
-                  _empty(t, 'No teachers match these filters.')
-                else
-                  ...items.map((item) => _teacherRow(t, item)),
-              ],
+                      Text('Auto refresh 20s',
+                          style:
+                              TextStyle(color: t.textSecondary, fontSize: 11)),
+                    ],
+                  );
+                }
+                if (index == 7) {
+                  return const SizedBox(height: 10);
+                }
+                if (index == 8 && items.isEmpty) {
+                  return _empty(t, 'No teachers match these filters.');
+                }
+                return _teacherRow(t, items[index - 8]);
+              },
             );
           },
         ),
@@ -198,6 +249,24 @@ class _TeacherAttendanceDashboardPageState
                 ],
               ),
             ),
+          ),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            initialValue: _session,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Attendance session',
+              prefixIcon: Icon(Icons.wb_sunny_outlined),
+              border: OutlineInputBorder(),
+              isDense: true,
+            ),
+            items: const [
+              DropdownMenuItem(value: 'MORNING', child: Text('Morning')),
+              DropdownMenuItem(value: 'EVENING', child: Text('Evening')),
+            ],
+            onChanged: (value) {
+              if (value != null) setState(() => _session = value);
+            },
           ),
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
@@ -341,16 +410,7 @@ class _TeacherAttendanceDashboardPageState
       'LATE' => t.warning,
       _ => t.textSecondary,
     };
-    final checkIn = DateTime.tryParse(item['checkIn']?.toString() ?? '')?.toLocal();
-    final checkOut = DateTime.tryParse(item['checkOut']?.toString() ?? '')?.toLocal();
-    String clockLabel(DateTime value) =>
-        '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
-    final checkInLabel = checkIn == null ? 'No check-in' : 'In ${clockLabel(checkIn)}';
-    final checkOutLabel = checkOut != null
-        ? 'Out ${clockLabel(checkOut)}'
-        : (status == 'PRESENT' || status == 'LATE')
-            ? 'Check-out pending'
-            : 'No check-out';
+    final isSaving = _savingTeacherIds.contains(teacher['id']?.toString());
 
     return Container(
       margin: const EdgeInsets.only(bottom: 9),
@@ -388,8 +448,51 @@ class _TeacherAttendanceDashboardPageState
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: t.textSecondary, fontSize: 11),
                 ),
-                Text('$checkInLabel  ·  $checkOutLabel',
-                    style: TextStyle(color: t.textSecondary, fontSize: 11)),
+                Text(
+                  status == 'UNMARKED'
+                      ? 'Attendance has not been marked'
+                      : 'Marked by school administration · ${_sessionLabel(_session)}',
+                  style: TextStyle(color: t.textSecondary, fontSize: 11),
+                ),
+                const SizedBox(height: 7),
+                if (isSaving)
+                  const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _attendanceStatusButton(
+                        t,
+                        item,
+                        'P',
+                        'PRESENT',
+                        t.success,
+                        status == 'PRESENT',
+                      ),
+                      const SizedBox(width: 6),
+                      _attendanceStatusButton(
+                        t,
+                        item,
+                        'A',
+                        'ABSENT',
+                        t.danger,
+                        status == 'ABSENT',
+                      ),
+                      const SizedBox(width: 6),
+                      _attendanceStatusButton(
+                        t,
+                        item,
+                        'L',
+                        'LATE',
+                        t.warning,
+                        status == 'LATE',
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),
@@ -405,6 +508,43 @@ class _TeacherAttendanceDashboardPageState
                     color: color, fontSize: 10, fontWeight: FontWeight.w800)),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _attendanceStatusButton(
+    ThemeTokens t,
+    Map<String, dynamic> item,
+    String label,
+    String status,
+    Color color,
+    bool selected,
+  ) {
+    return Tooltip(
+      message: switch (status) {
+        'PRESENT' => 'Mark Present',
+        'ABSENT' => 'Mark Absent',
+        _ => 'Mark Late',
+      },
+      child: SizedBox(
+        width: 38,
+        height: 32,
+        child: OutlinedButton(
+          onPressed: () => _markTeacherAttendance(item, status),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: color,
+            backgroundColor:
+                selected ? color.withValues(alpha: .12) : t.surface,
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(38, 32),
+            side: BorderSide(
+                color: selected ? color : color.withValues(alpha: .45)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          ),
+          child:
+              Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
+        ),
       ),
     );
   }

@@ -120,36 +120,33 @@ class TeacherExamsPage extends ConsumerWidget {
               ref.invalidate(teacherExamsProvider);
               await ref.read(teacherExamsProvider.future);
             },
-            child: ListView(
+            child: ListView.builder(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(18),
-              children: [
-                _buildOverview(exams.length),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Assigned Examinations',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: _text,
+              itemCount: 4 + exams.length,
+              itemBuilder: (context, index) {
+                if (index == 0) return _buildOverview(exams.length);
+                if (index == 1) return const SizedBox(height: 20);
+                if (index == 2) {
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Assigned Examinations',
+                          style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: _text),
                         ),
                       ),
-                    ),
-                    Text(
-                      '${exams.length} exams',
-                      style: TextStyle(
-                        color: _muted,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                ...exams.map((exam) => _examCard(context, exam)),
-              ],
+                      Text('${exams.length} exams',
+                          style: TextStyle(color: _muted, fontSize: 12)),
+                    ],
+                  );
+                }
+                if (index == 3) return const SizedBox(height: 14);
+                return _examCard(context, exams[index - 4]);
+              },
             ),
           );
         },

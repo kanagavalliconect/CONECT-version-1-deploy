@@ -443,6 +443,7 @@ final feeReceiptProvider =
 class AttendanceModel {
   final String id;
   final DateTime date;
+  final String session;
   final String status;
   final String? gate;
   final DateTime? checkIn;
@@ -451,6 +452,7 @@ class AttendanceModel {
   const AttendanceModel({
     required this.id,
     required this.date,
+    this.session = 'MORNING',
     required this.status,
     this.gate,
     this.checkIn,
@@ -462,6 +464,7 @@ class AttendanceModel {
       id: json['id']?.toString() ?? '',
       date: DateTime.tryParse(json['date']?.toString() ?? '') ??
           DateTime.now(),
+      session: json['session']?.toString().toUpperCase() ?? 'MORNING',
       status: json['status']?.toString() ?? 'ABSENT',
       gate: json['gate']?.toString(),
       checkIn: DateTime.tryParse(json['checkIn']?.toString() ?? ''),

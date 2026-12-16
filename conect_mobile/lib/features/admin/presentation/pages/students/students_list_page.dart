@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -347,7 +349,7 @@ class _StudentsToolbar extends StatelessWidget {
   }
 }
 
-class _SearchField extends StatelessWidget {
+class _SearchField extends StatefulWidget {
   const _SearchField({
     required this.theme,
     required this.value,
@@ -359,42 +361,79 @@ class _SearchField extends StatelessWidget {
   final ValueChanged<String> onChanged;
 
   @override
+  State<_SearchField> createState() => _SearchFieldState();
+}
+
+class _SearchFieldState extends State<_SearchField> {
+  late final TextEditingController _controller;
+  Timer? _debounce;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.value);
+  }
+
+  @override
+  void didUpdateWidget(covariant _SearchField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.value != oldWidget.value && _controller.text != widget.value) {
+      _debounce?.cancel();
+      _controller.value = TextEditingValue(
+        text: widget.value,
+        selection: TextSelection.collapsed(offset: widget.value.length),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onChanged(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) widget.onChanged(value);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     return TextField(
-      controller: TextEditingController(text: value)
-        ..selection = TextSelection.collapsed(
-          offset: value.length,
-        ),
-      onChanged: onChanged,
+      controller: _controller,
+      onChanged: _onChanged,
       decoration: InputDecoration(
         hintText: 'Search by name or roll number...',
         hintStyle: TextStyle(
-          color: theme.textMuted,
+          color: widget.theme.textMuted,
           fontSize: 13,
         ),
         prefixIcon: Icon(
           Icons.search_rounded,
           size: 20,
-          color: theme.textMuted,
+          color: widget.theme.textMuted,
         ),
         filled: true,
-        fillColor: theme.surface,
+        fillColor: widget.theme.surface,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
           vertical: 12,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: theme.border),
+          borderSide: BorderSide(color: widget.theme.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: theme.border),
+          borderSide: BorderSide(color: widget.theme.border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
           borderSide: BorderSide(
-            color: theme.primary,
+            color: widget.theme.primary,
             width: 1.3,
           ),
         ),

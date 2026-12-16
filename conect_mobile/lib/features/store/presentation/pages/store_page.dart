@@ -118,6 +118,38 @@ class _StorePageState extends ConsumerState<StorePage> {
     }
   }
 
+  Future<void> _cancelOrder(String id) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Cancel this order?'),
+        content: const Text(
+          'This will cancel the order and return the reserved items to stock.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Keep order'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Cancel order'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      await _dio.post('/store/orders/$id/cancel');
+      if (!mounted) return;
+      _message('Order cancelled.');
+      await _loadOrders();
+    } on DioException catch (e) {
+      if (mounted) _message(DioClient.handleError(e).toString());
+    }
+  }
+
   Future<void> _createOrder() async {
     final childId = _selectedChild;
     if (childId == null) {
@@ -928,6 +960,10 @@ class _StorePageState extends ConsumerState<StorePage> {
                       o['status'] == 'PENDING'
                   ? 'READY_FOR_PICKUP'
                   : '${o['status'] ?? 'PENDING'}';
+              final rawStatus = '${o['status'] ?? 'PENDING'}'.toUpperCase();
+              final canParentCancel = _isParent &&
+                  o['paymentStatus'] != 'PAID' &&
+                  (rawStatus == 'PENDING' || rawStatus == 'APPROVED');
               final items = (o['items'] as List? ?? [])
                   .whereType<Map>()
                   .map(_map)
@@ -1105,16 +1141,43 @@ class _StorePageState extends ConsumerState<StorePage> {
                                         label: const Text('Update status'))),
                               ]),
                             if (_isParent &&
-                                o['paymentStatus'] != 'PAID' &&
-                                o['status'] != 'CANCELLED')
+                                (canParentCancel ||
+                                    (o['paymentStatus'] != 'PAID' &&
+                                        rawStatus != 'CANCELLED')))
                               Align(
-                                  alignment: Alignment.centerRight,
-                                  child: TextButton.icon(
-                                      onPressed: () =>
-                                          _submitPayment('${o['id']}'),
-                                      icon: const Icon(Icons.payment_outlined),
-                                      label: const Text(
-                                          'Submit payment details'))),
+                                alignment: Alignment.centerRight,
+                                child: Wrap(
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  alignment: WrapAlignment.end,
+                                  children: [
+                                    if (canParentCancel)
+                                      TextButton.icon(
+                                        onPressed: () =>
+                                            _cancelOrder('${o['id']}'),
+                                        icon: const Icon(
+                                          Icons.cancel_outlined,
+                                        ),
+                                        label: const Text('Cancel order'),
+                                        style: TextButton.styleFrom(
+                                          foregroundColor: t.danger,
+                                        ),
+                                      ),
+                                    if (o['paymentStatus'] != 'PAID' &&
+                                        rawStatus != 'CANCELLED')
+                                      TextButton.icon(
+                                        onPressed: () =>
+                                            _submitPayment('${o['id']}'),
+                                        icon: const Icon(
+                                          Icons.payment_outlined,
+                                        ),
+                                        label: const Text(
+                                          'Submit payment details',
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
                           ])));
             }));
   }

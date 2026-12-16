@@ -18,6 +18,28 @@ class SuperAdminShell extends ConsumerStatefulWidget {
 }
 
 class _SuperAdminShellState extends ConsumerState<SuperAdminShell> {
+  final TextEditingController _searchController = TextEditingController();
+  String _drawerSearchQuery = '';
+  int _visibleSearchMatches = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController.addListener(_handleSearchChanged);
+  }
+
+  void _handleSearchChanged() {
+    setState(() => _drawerSearchQuery = _searchController.text.trim());
+  }
+
+  @override
+  void dispose() {
+    _searchController
+      ..removeListener(_handleSearchChanged)
+      ..dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.sizeOf(context).width;
@@ -33,6 +55,7 @@ class _SuperAdminShellState extends ConsumerState<SuperAdminShell> {
       '/admin/users': 'User Management',
       '/admin/reports': 'Reports & Analytics',
       '/admin/settings': 'Platform Settings',
+      '/admin/subscriptions': 'Subscription / Plan Management',
       '/admin/super/create-post': 'Create Post',
       '/admin/super/content-moderation': 'Content Moderation',
       '/admin/super/moderation': 'Content Moderation',
@@ -265,10 +288,13 @@ class _SuperAdminShellState extends ConsumerState<SuperAdminShell> {
   }
 
   Widget _buildNavList(BuildContext context, String location) {
+    final tokens = ref.watch(themeTokensProvider);
+    _visibleSearchMatches = 0;
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
         children: [
+          _buildDrawerSearch(tokens),
           _buildNavItem(context, 'Dashboard', Icons.dashboard_rounded,
               '/admin/dashboard', location),
 
@@ -287,19 +313,78 @@ class _SuperAdminShellState extends ConsumerState<SuperAdminShell> {
 
           _buildNavItem(context, 'Institution Management',
               Icons.school_outlined, '/admin/institutions', location),
+          _buildNavItem(context, 'Subscription / Plan Management',
+              Icons.card_membership_outlined, '/admin/subscriptions', location),
           _buildNavItem(context, 'User Management', Icons.people_outline,
               '/admin/users', location),
           _buildNavItem(context, 'Reports & Analytics', Icons.insights_outlined,
               '/admin/reports', location),
           _buildNavItem(context, 'Settings', Icons.settings_outlined,
               '/admin/settings', location),
+          if (_drawerSearchQuery.isNotEmpty && _visibleSearchMatches == 0)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 18),
+              child: Text(
+                'No menu items found',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.62),
+                  fontSize: 13,
+                ),
+              ),
+            ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildDrawerSearch(ThemeTokens tokens) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 12, 0, 12),
+      child: TextField(
+        controller: _searchController,
+        textInputAction: TextInputAction.search,
+        style: const TextStyle(color: Colors.white, fontSize: 14),
+        decoration: InputDecoration(
+          hintText: 'Search menu',
+          hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.58)),
+          prefixIcon: Icon(Icons.search_rounded,
+              color: Colors.white.withValues(alpha: 0.68), size: 21),
+          suffixIcon: _searchController.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Clear search',
+                  onPressed: _searchController.clear,
+                  icon: Icon(Icons.close_rounded,
+                      color: Colors.white.withValues(alpha: 0.68), size: 19),
+                ),
+          filled: true,
+          fillColor: Colors.white.withValues(alpha: 0.08),
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(13),
+            borderSide:
+                BorderSide(color: Colors.white.withValues(alpha: 0.13)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(13),
+            borderSide: BorderSide(
+              color: tokens.textOnPrimary.withValues(alpha: 0.75),
+              width: 1.4,
+            ),
+          ),
+        ),
       ),
     );
   }
 
   Widget _buildNavItem(BuildContext context, String title, IconData icon,
       String path, String currentLocation) {
+    final query = _drawerSearchQuery.toLowerCase();
+    if (query.isNotEmpty && !title.toLowerCase().contains(query)) {
+      return const SizedBox.shrink();
+    }
+    if (query.isNotEmpty) _visibleSearchMatches++;
+
     // ✅ Fixed: Uses startsWith to correctly highlight nested and exact routes
     final isActive =
         currentLocation == path || currentLocation.startsWith('$path/');
@@ -308,7 +393,10 @@ class _SuperAdminShellState extends ConsumerState<SuperAdminShell> {
       padding: const EdgeInsets.only(bottom: 5),
       child: InkWell(
         onTap: () {
-          if (Scaffold.maybeOf(context) != null) Navigator.pop(context);
+          final scaffold = SuperAdminShell.shellScaffoldKey.currentState;
+          if (scaffold?.isDrawerOpen == true) {
+            scaffold!.closeDrawer();
+          }
           context.push(path);
         },
         borderRadius: BorderRadius.circular(14),
@@ -375,6 +463,10 @@ class _SuperAdminShellState extends ConsumerState<SuperAdminShell> {
             color: Colors.transparent,
             child: InkWell(
               onTap: () async {
+                final scaffold = SuperAdminShell.shellScaffoldKey.currentState;
+                if (scaffold?.isDrawerOpen == true) {
+                  scaffold!.closeDrawer();
+                }
                 await ref.read(authProvider.notifier).logout();
                 if (context.mounted) context.go('/login');
               },

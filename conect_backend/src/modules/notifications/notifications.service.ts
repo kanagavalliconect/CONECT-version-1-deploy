@@ -22,6 +22,10 @@ export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
   constructor(private readonly prisma: PrismaService) {}
 
+  async sendPushNotification(userIds: string[], payload: NotificationPayload) {
+    await this.sendPush([...new Set(userIds)], payload);
+  }
+
   async registerDeviceToken(userId: string, token: string, platform?: string) {
     return this.prisma.devicePushToken.upsert({
       where: { token },

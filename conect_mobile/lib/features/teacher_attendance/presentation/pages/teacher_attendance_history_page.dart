@@ -312,6 +312,11 @@ class _TeacherAttendanceHistoryPageState
                                 ? date.substring(0, 10)
                                 : date,
                           ),
+                          subtitle: Text(
+                            record['session']?.toString() == 'EVENING'
+                                ? 'Evening session'
+                                : 'Morning session',
+                          ),
                           trailing: Text(
                             status.replaceAll('_', ' '),
                             style: TextStyle(

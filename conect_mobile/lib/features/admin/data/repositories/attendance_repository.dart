@@ -17,6 +17,7 @@ class AttendanceRepository {
 
   Future<Map<String, dynamic>> teacherRecords({
     required DateTime date,
+    String session = 'MORNING',
     String? teacherId,
     String? department,
   }) async {
@@ -27,6 +28,7 @@ class AttendanceRepository {
         '/admin/attendance/teachers',
         queryParameters: {
           'date': dateStr,
+          'session': session,
           if (teacherId != null && teacherId.isNotEmpty) 'teacherId': teacherId,
           if (department != null && department.isNotEmpty)
             'department': department,
@@ -49,16 +51,41 @@ class AttendanceRepository {
     }
   }
 
+  Future<void> markTeacherAttendance({
+    required String teacherId,
+    required DateTime date,
+    String session = 'MORNING',
+    required String status,
+  }) async {
+    try {
+      final dateStr =
+          '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+      await _dio.put('/admin/attendance/teachers/mark', data: {
+        'teacherId': teacherId,
+        'date': dateStr,
+        'session': session,
+        'status': status,
+      });
+    } on DioException catch (e) {
+      throw DioClient.handleError(e);
+    }
+  }
+
   Future<DailyAttendanceModel> daily({
     required String classRoomId,
     required DateTime date,
+    String session = 'MORNING',
   }) async {
     try {
       final dateStr =
           '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
       final res = await _dio.get(
         '/admin/attendance/daily',
-        queryParameters: {'classRoomId': classRoomId, 'date': dateStr},
+        queryParameters: {
+          'classRoomId': classRoomId,
+          'date': dateStr,
+          'session': session,
+        },
       );
       return DailyAttendanceModel.fromJson(res.data as Map<String, dynamic>);
     } on DioException catch (e) {
@@ -69,6 +96,7 @@ class AttendanceRepository {
   Future<void> markDaily({
     required String classRoomId,
     required DateTime date,
+    String session = 'MORNING',
     required List<Map<String, String>> records,
   }) async {
     try {
@@ -77,6 +105,7 @@ class AttendanceRepository {
       await _dio.post('/admin/attendance/daily', data: {
         'classRoomId': classRoomId,
         'date': dateStr,
+        'session': session,
         'records': records,
       });
     } on DioException catch (e) {

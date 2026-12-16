@@ -19,9 +19,16 @@ class DailyAttendancePage extends ConsumerStatefulWidget {
 class _DailyAttendancePageState extends ConsumerState<DailyAttendancePage> {
   String? _classRoomId;
   DateTime _date = DateTime.now();
+  String _session = 'MORNING';
   // local overrides: studentUserId -> status
   final Map<String, String> _overrides = {};
   bool _saving = false;
+
+  DailyAttendanceParams get _attendanceParams => DailyAttendanceParams(
+        classRoomId: _classRoomId!,
+        date: _date,
+        session: _session,
+      );
 
   @override
   void initState() {
@@ -59,11 +66,12 @@ class _DailyAttendancePageState extends ConsumerState<DailyAttendancePage> {
       await ref.read(attendanceRepositoryProvider).markDaily(
             classRoomId: m.classRoomId,
             date: m.date,
+            session: _session,
             records: records,
           );
       _overrides.clear();
       ref.invalidate(dailyAttendanceProvider(
-        DailyAttendanceParams(classRoomId: m.classRoomId, date: m.date),
+        _attendanceParams,
       ));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -151,6 +159,25 @@ class _DailyAttendancePageState extends ConsumerState<DailyAttendancePage> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  initialValue: _session,
+                  decoration: _dropDecoration(t, 'Attendance session'),
+                  items: const [
+                    DropdownMenuItem(
+                        value: 'MORNING', child: Text('Morning')),
+                    DropdownMenuItem(
+                        value: 'EVENING', child: Text('Evening')),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) {
+                      setState(() {
+                        _session = value;
+                        _overrides.clear();
+                      });
+                    }
+                  },
+                ),
               ],
             ),
           ),
@@ -177,8 +204,7 @@ class _DailyAttendancePageState extends ConsumerState<DailyAttendancePage> {
                     child: Text('Select a class to mark attendance',
                         style: TextStyle(color: t.textMuted)))
                 : ref
-                    .watch(dailyAttendanceProvider(DailyAttendanceParams(
-                        classRoomId: _classRoomId!, date: _date)))
+                    .watch(dailyAttendanceProvider(_attendanceParams))
                     .when(
                       loading: () => Center(
                           child: CircularProgressIndicator(color: t.primary)),
@@ -203,8 +229,7 @@ class _DailyAttendancePageState extends ConsumerState<DailyAttendancePage> {
                         ? null
                         : () async {
                             final m = await ref.read(
-                              dailyAttendanceProvider(DailyAttendanceParams(
-                                      classRoomId: _classRoomId!, date: _date))
+                              dailyAttendanceProvider(_attendanceParams)
                                   .future,
                             );
                             _save(m);

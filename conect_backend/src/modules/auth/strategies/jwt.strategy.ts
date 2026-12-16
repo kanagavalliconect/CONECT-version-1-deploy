@@ -4,10 +4,15 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../../database/prisma.service';
 import { JwtUser } from '../../../common/interfaces/jwt-user.interface';
+import { SubscriptionsService } from '../../subscriptions/subscriptions.service';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-  constructor(private prisma: PrismaService, config: ConfigService) {
+  constructor(
+    private prisma: PrismaService,
+    config: ConfigService,
+    private readonly subscriptions: SubscriptionsService,
+  ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
@@ -35,6 +40,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (user.status === 'BLOCKED') {
       throw new UnauthorizedException('Your account has been blocked. Contact support.');
     }
+
+    await this.subscriptions.assertInstitutionAccess(user.schoolId, user.role);
 
     return {
       id: user.id,

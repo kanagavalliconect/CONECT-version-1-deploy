@@ -31,7 +31,6 @@ import '../../features/admin/presentation/pages/super_admin/all_permissions_page
 import '../../features/feeds/presentation/pages/feed_page.dart';
 import '../../features/events/presentation/pages/events_page.dart';
 import '../../features/careers/presentation/pages/careers_page.dart';
-import '../../features/feeds/presentation/pages/saved_posts_page.dart';
 // â”€â”€â”€ Reused Admin Pages â”€â”€â”€
 import '../../features/admin/presentation/pages/admin_management_page.dart';
 import '../../features/admin/presentation/pages/theme_management_page.dart';
@@ -51,6 +50,7 @@ import '../../features/colleges/presentation/pages/college_detail_page.dart';
 import '../../features/colleges/presentation/pages/college_modules_page.dart';
 import '../../features/colleges/presentation/pages/college_admins_page.dart';
 import '../../features/admin/presentation/pages/super_admin/content_moderation_page.dart';
+import '../../features/admin/presentation/pages/super_admin/subscription_plan_management_page.dart';
 
 final superAdminRoutes = ShellRoute(
   builder: (_, __, child) => SuperAdminShell(child: child),
@@ -70,7 +70,7 @@ final superAdminRoutes = ShellRoute(
         builder: (_, __) => const AdminManagementPage(initialTab: 0)),
     GoRoute(
         path: '/admin/subscriptions',
-        builder: (_, __) => const AdminManagementPage(initialTab: 0)),
+        builder: (_, __) => const SubscriptionPlanManagementPage()),
     GoRoute(
         path: '/admin/payments',
         builder: (_, __) => const AdminManagementPage(initialTab: 1)),
@@ -101,7 +101,7 @@ final superAdminRoutes = ShellRoute(
         path: '/admin/super/careers', builder: (_, __) => const CareersPage()),
     GoRoute(
         path: '/admin/super/saved-posts',
-        builder: (_, __) => const SavedPostsPage()),
+        builder: (_, __) => const SuperAdminSavedPostsPage()),
 
     // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
     // 2. INSTITUTION MANAGEMENT

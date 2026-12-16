@@ -1,6 +1,5 @@
 import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Query, ServiceUnavailableException, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { v2 as cloudinary } from 'cloudinary';
 import { Role } from '@prisma/client';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -8,6 +7,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { JwtUser } from '../../common/interfaces/jwt-user.interface';
 import { StoreService } from './store.service';
+import { r2Storage } from '../feeds/r2-storage.service';
 
 const ADMIN_ROLES = [Role.ADMIN, Role.SUPER_ADMIN];
 const SHOPPER_ROLES = [Role.PARENT, Role.TEACHER, Role.STUDENT];
@@ -102,25 +102,11 @@ export class StoreController {
   }))
   async uploadProductImage(@UploadedFile() file: Express.Multer.File) {
     if (!file?.buffer) throw new BadRequestException('Choose a product image first.');
-    const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
-    const apiKey = process.env.CLOUDINARY_API_KEY;
-    const apiSecret = process.env.CLOUDINARY_API_SECRET;
-    if (!cloudName || !apiKey || !apiSecret) {
-      throw new ServiceUnavailableException('Product image upload is not configured. Add CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET to conect_backend/.env, then restart the backend.');
-    }
-    cloudinary.config({ cloud_name: cloudName, api_key: apiKey, api_secret: apiSecret });
-    return new Promise<{ publicUrl: string }>((resolve, reject) => {
-      const stream = cloudinary.uploader.upload_stream(
-        { resource_type: 'image', folder: 'conect_school_store' },
-        (error, result) => {
-          if (error || !result?.secure_url) {
-            return reject(new BadRequestException('Product image upload failed.'));
-          }
-          resolve({ publicUrl: result.secure_url });
-        },
-      );
-      stream.end(file.buffer);
+    const publicUrl = await r2Storage.uploadBuffer({
+      buffer: file.buffer, ownerId: 'store', originalName: file.originalname,
+      contentType: file.mimetype, folder: 'store-products',
     });
+    return { publicUrl };
   }
 
   @Patch('admin/products/:id')

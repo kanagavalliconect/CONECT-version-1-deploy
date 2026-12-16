@@ -13,7 +13,6 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { v2 as cloudinary } from 'cloudinary';
 
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -22,12 +21,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtUser } from '../../common/interfaces/jwt-user.interface';
 
 import { AboutSchoolService } from './about-school.service';
-
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
-});
+import { r2Storage } from '../feeds/r2-storage.service';
 
 @Controller('about-school')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -58,18 +52,11 @@ export class AboutSchoolController {
       throw new BadRequestException('Please select an image.');
     }
 
-    return new Promise((resolve, reject) => {
-      const stream = cloudinary.uploader.upload_stream(
-        { resource_type: 'image', folder: 'conect_about_school' },
-        (error, result) => {
-          if (error || !result?.secure_url) {
-            return reject(new BadRequestException('Image upload failed.'));
-          }
-          resolve({ publicUrl: result.secure_url });
-        },
-      );
-      stream.end(file.buffer);
+    const publicUrl = await r2Storage.uploadBuffer({
+      buffer: file.buffer, ownerId: 'school', originalName: file.originalname,
+      contentType: file.mimetype, folder: 'about-school',
     });
+    return { publicUrl };
   }
 
   // Admin can see drafts. Teachers and students can see published profiles.

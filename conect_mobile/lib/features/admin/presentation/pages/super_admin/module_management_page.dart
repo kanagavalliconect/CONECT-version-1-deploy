@@ -19,62 +19,37 @@ class _SuperAdminModuleManagementPageState
   String? _selectedInstitutionName;
 
   Map<String, bool> _workingModules = {};
+  List<Map<String, dynamic>> _allModules = [];
   bool _isSaving = false;
+  bool _catalogLoading = true;
 
-  // This should eventually come from a global module catalogue endpoint
-  // Hardcoded as fallback for now to match your backend enum
-  final List<Map<String, dynamic>> _allModules = [
-    {
-      'key': 'STUDENT_MGMT',
-      'name': 'Student Management',
-      'price': 0,
-      'category': 'Core'
-    },
-    {
-      'key': 'TEACHER_MGMT',
-      'name': 'Teacher Management',
-      'price': 0,
-      'category': 'Core'
-    },
-    {
-      'key': 'ATTENDANCE',
-      'name': 'Attendance',
-      'price': 500,
-      'category': 'Core'
-    },
-    {
-      'key': 'EXAMS',
-      'name': 'Examinations',
-      'price': 1000,
-      'category': 'Academic'
-    },
-    {
-      'key': 'FEES',
-      'name': 'Fees Management',
-      'price': 1500,
-      'category': 'Finance'
-    },
-    {
-      'key': 'LMS',
-      'name': 'Learning Management',
-      'price': 2000,
-      'category': 'Academic'
-    },
-    {
-      'key': 'TRANSPORT',
-      'name': 'Transport',
-      'price': 800,
-      'category': 'Operations'
-    },
-    {'key': 'HOSTEL', 'name': 'Hostel', 'price': 800, 'category': 'Operations'},
-    {'key': 'LIBRARY', 'name': 'Library', 'price': 600, 'category': 'Academic'},
-    {
-      'key': 'CAMPUS_FEED',
-      'name': 'Campus Feed',
-      'price': 0,
-      'category': 'Social'
-    },
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _loadModuleCatalog();
+  }
+
+  Future<void> _loadModuleCatalog() async {
+    try {
+      final response =
+          await DioClient.instance.client.get('/schools/modules/catalog');
+      final catalog = (response.data as List)
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList();
+      if (mounted)
+        setState(() {
+          _allModules = catalog;
+          _catalogLoading = false;
+        });
+    } catch (error) {
+      if (mounted) {
+        setState(() => _catalogLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Unable to load module catalog: $error')),
+        );
+      }
+    }
+  }
 
   Future<void> _saveModules() async {
     if (_selectedInstitutionId == null) return;
@@ -82,7 +57,7 @@ class _SuperAdminModuleManagementPageState
     setState(() => _isSaving = true);
     try {
       final payload = _workingModules.entries
-          .map((e) => {'moduleKey': e.key, 'enabled': e.value.toString()})
+          .map((e) => {'moduleKey': e.key, 'enabled': e.value})
           .toList();
 
       await DioClient.instance.client.put(
@@ -111,19 +86,37 @@ class _SuperAdminModuleManagementPageState
     }
   }
 
-  void _selectInstitution(InstitutionModel institution) {
+  Future<void> _selectInstitution(InstitutionModel institution) async {
     setState(() {
       _selectedInstitutionId = institution.id;
       _selectedInstitutionName = institution.name;
-
-      // Initialize toggles based on what the school currently has enabled
-      _workingModules = {};
-      for (var mod in _allModules) {
-        // If the institution has this module enabled, show true
-        // Note: You might need to adjust this based on how your backend returns modules
-        _workingModules[mod['key']] = false;
-      }
+      _workingModules = {
+        for (final mod in _allModules) mod['key'] as String: false
+      };
     });
+    try {
+      final response = await DioClient.instance.client.get(
+        '/schools/${institution.id}/modules',
+      );
+      final data = Map<String, dynamic>.from(response.data as Map);
+      final categories = Map<String, dynamic>.from(data['categories'] as Map);
+      final values = categories.values
+          .expand((items) => items as List)
+          .map((item) => Map<String, dynamic>.from(item as Map));
+      if (!mounted || _selectedInstitutionId != institution.id) return;
+      setState(() {
+        _workingModules = {
+          for (final module in values)
+            module['moduleKey'].toString(): module['enabled'] == true,
+        };
+      });
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Unable to load institution modules: $error')),
+        );
+      }
+    }
   }
 
   @override
@@ -148,6 +141,37 @@ class _SuperAdminModuleManagementPageState
               ),
             ),
             const SizedBox(height: 24),
+            if (isMobile)
+              institutionsAsync.when(
+                loading: () => const LinearProgressIndicator(),
+                error: (e, _) => Text('Unable to load institutions: $e'),
+                data: (institutions) => Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: DropdownButtonFormField<String>(
+                    value: institutions
+                            .any((item) => item.id == _selectedInstitutionId)
+                        ? _selectedInstitutionId
+                        : null,
+                    decoration: const InputDecoration(
+                      labelText: 'Select institution',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: institutions
+                        .map((institution) => DropdownMenuItem(
+                              value: institution.id,
+                              child: Text(institution.name,
+                                  overflow: TextOverflow.ellipsis),
+                            ))
+                        .toList(),
+                    onChanged: (id) {
+                      if (id == null) return;
+                      final institution =
+                          institutions.firstWhere((item) => item.id == id);
+                      _selectInstitution(institution);
+                    },
+                  ),
+                ),
+              ),
             Expanded(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -224,7 +248,9 @@ class _SuperAdminModuleManagementPageState
                                     TextStyle(color: SuperAdminTheme.textMuted),
                               ),
                             )
-                          : _buildModuleConfigPane(),
+                          : _catalogLoading
+                              ? const Center(child: CircularProgressIndicator())
+                              : _buildModuleConfigPane(),
                     ),
                   ),
                 ],

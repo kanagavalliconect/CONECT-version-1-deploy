@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/theme_tokens.dart';
 import '../../../shell/presentation/shell_page.dart';
+import '../providers/teacher_attendance_providers.dart';
 import '../widgets/teacher_self_attendance_card.dart';
 
 class TeacherSelfAttendancePage extends ConsumerWidget {
@@ -31,6 +32,13 @@ class TeacherSelfAttendancePage extends ConsumerWidget {
           'My Attendance',
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh attendance',
+            onPressed: () => ref.invalidate(teacherSelfAttendanceProvider),
+            icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+          ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),

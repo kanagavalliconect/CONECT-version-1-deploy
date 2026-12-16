@@ -2,6 +2,7 @@ import { Controller, Get, Param, Post, Patch, Delete, Query, Body, Req, UseGuard
 import { Request } from 'express';
 import { CommunityAuthGuard, CommunityActor, CommunitySource } from './community-auth.guard';
 import { CommunityService } from './community.service';
+import { r2Storage } from '../feeds/r2-storage.service';
 
 interface CommunityRequest extends Request { communityActor: CommunityActor; }
 
@@ -99,13 +100,16 @@ export class CommunityController {
   }
 
   @Post('careers/:source/:id/apply')
-  applyCareer(
+  async applyCareer(
     @Req() req: CommunityRequest,
     @Param('source') source: CommunitySource,
     @Param('id') id: string,
     @Body() body: any,
   ) {
-    return this.community.applyForCareer(req.communityActor, source, id, body);
+    const resumeUrl = typeof body?.resumeUrl === 'string' && body.resumeUrl.startsWith('data:')
+      ? await r2Storage.uploadDataUri(body.resumeUrl, req.communityActor.id, 'career-resumes', body.resumeFileName || 'resume')
+      : body?.resumeUrl;
+    return this.community.applyForCareer(req.communityActor, source, id, { ...body, resumeUrl });
   }
 
   @Get('events/:source/:id')

@@ -13,6 +13,7 @@ import { RegisterDto } from './dto/register.dto';
 import { createHash, randomBytes } from 'crypto';
 import { getFirebaseAdminApp } from '../../common/firebase-admin-app';
 import { getAuth } from 'firebase-admin/auth';
+import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 
 function getFirebaseAdminAuth() {
   return getAuth(getFirebaseAdminApp());
@@ -25,6 +26,7 @@ export class AuthService {
     private jwt: JwtService,
     private redis: RedisService,
     private institutionContext: InstitutionContextService,
+    private readonly subscriptions: SubscriptionsService,
   ) {}
 
 
@@ -238,6 +240,7 @@ async loginWithGoogle(idToken: string) {
     role: Role,
     schoolId: string,
   ) {
+    await this.subscriptions.assertInstitutionAccess(schoolId, role);
     const payload = { sub: userId, email, role, schoolId };
     const accessToken = await this.jwt.signAsync(payload, {
       expiresIn: '15m',

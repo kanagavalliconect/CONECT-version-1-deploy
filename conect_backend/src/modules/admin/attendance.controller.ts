@@ -25,8 +25,24 @@ export class AttendanceController {
     @Query('date') date?: string,
     @Query('teacherId') teacherId?: string,
     @Query('department') department?: string,
+    @Query('session') session?: string,
   ) {
-    return this.attendance.teacherAttendanceRecords(u, { date, teacherId, department });
+    return this.attendance.teacherAttendanceRecords(u, { date, teacherId, department, session });
+  }
+
+  @Put('teachers/mark')
+  markTeacher(
+    @CurrentUser() u: JwtUser,
+    @Body()
+    body: {
+      teacherId: string;
+      date: string;
+      session?: string;
+      status: string;
+      note?: string;
+    },
+  ) {
+    return this.attendance.markTeacherAttendance(u, body);
   }
 
   @Put('teachers/late-cutoff')
@@ -39,8 +55,9 @@ export class AttendanceController {
     @CurrentUser() u: JwtUser,
     @Query('classRoomId') classRoomId: string,
     @Query('date') date: string,
+    @Query('session') session?: string,
   ) {
-    return this.attendance.dailyForClass(u, classRoomId, date);
+    return this.attendance.dailyForClass(u, classRoomId, date, session);
   }
 
   @Post('daily')

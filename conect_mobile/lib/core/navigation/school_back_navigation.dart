@@ -111,13 +111,16 @@ class SchoolBackNavigationScope extends StatelessWidget {
     String normalizedRole,
     bool isHome,
   ) async {
-    final previous = SchoolNavigationHistory.takePrevious(
-      role: normalizedRole,
-      current: location,
-    );
-    if (previous != null) {
-      if (context.mounted) context.go(previous);
-      return;
+    final isStudentHome = normalizedRole == 'STUDENT' && isHome;
+    if (!isStudentHome) {
+      final previous = SchoolNavigationHistory.takePrevious(
+        role: normalizedRole,
+        current: location,
+      );
+      if (previous != null) {
+        if (context.mounted) context.go(previous);
+        return;
+      }
     }
 
     if (!isHome && (onBack?.call() ?? false)) return;
@@ -133,15 +136,19 @@ class SchoolBackNavigationScope extends StatelessWidget {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Exit app'),
-        content: const Text('Do you want to exit the app?'),
+        content: Text(
+          isStudentHome
+              ? 'Are you sure you want to exit the app?'
+              : 'Do you want to exit the app?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('No'),
+            child: Text(isStudentHome ? 'Cancel' : 'No'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Yes'),
+            child: Text(isStudentHome ? 'Exit' : 'Yes'),
           ),
         ],
       ),

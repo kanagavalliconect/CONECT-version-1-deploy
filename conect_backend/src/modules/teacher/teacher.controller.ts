@@ -8,6 +8,7 @@ import {
   Post,
   Query,
   UseGuards,
+  ForbiddenException,
 } from '@nestjs/common';
 
 import { TeacherService } from './teacher.service';
@@ -34,13 +35,13 @@ export class TeacherController {
   }
 
   @Post('self-attendance')
-  markSelfAttendance(@CurrentUser() user: JwtUser, @Body() body: { status: string }) {
-    return this.teacherService.markSelfAttendance(user, body?.status ?? '');
+  markSelfAttendance() {
+    throw new ForbiddenException('Teacher attendance can only be marked by school administration.');
   }
 
   @Post('self-attendance/checkout')
-  checkoutSelfAttendance(@CurrentUser() user: JwtUser) {
-    return this.teacherService.checkoutSelfAttendance(user);
+  checkoutSelfAttendance() {
+    throw new ForbiddenException('Teacher attendance can only be marked by school administration.');
   }
 
 
@@ -133,8 +134,9 @@ submitExamSubject(
     @CurrentUser() user: JwtUser,
     @Query('classRoomId') classRoomId: string,
     @Query('date') date: string,
+    @Query('session') session?: string,
   ) {
-    return this.teacherService.getAttendance(user, classRoomId, date);
+    return this.teacherService.getAttendance(user, classRoomId, date, session);
   }
 
   @Post('attendance')

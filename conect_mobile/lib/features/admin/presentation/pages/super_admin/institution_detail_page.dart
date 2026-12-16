@@ -104,7 +104,7 @@ class SuperAdminInstitutionDetailPage extends ConsumerWidget {
                 children: [
                   _buildOverviewTab(school, context, ref),
                   _buildContactTab(school),
-                  _buildSubscriptionTab(school, context),
+                  _buildSubscriptionTab(school, context, ref),
                 ],
               ),
             ),
@@ -845,6 +845,7 @@ class SuperAdminInstitutionDetailPage extends ConsumerWidget {
   Widget _buildSubscriptionTab(
     SchoolDetail school,
     BuildContext context,
+    WidgetRef ref,
   ) {
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
@@ -872,6 +873,19 @@ class SuperAdminInstitutionDetailPage extends ConsumerWidget {
                     : 'N/A',
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: () => _editSubscription(context, school, ref),
+              icon: const Icon(Icons.edit_calendar_outlined),
+              label: const Text('Change Plan or Extend Subscription'),
+              style: FilledButton.styleFrom(
+                backgroundColor: SuperAdminTheme.maroonPrimary,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+            ),
           ),
           const SizedBox(height: 14),
           Container(
@@ -962,6 +976,142 @@ class SuperAdminInstitutionDetailPage extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _editSubscription(
+    BuildContext context,
+    SchoolDetail school,
+    WidgetRef ref,
+  ) async {
+    try {
+      final responses = await Future.wait([
+        DioClient.instance.client
+            .get('/schools/subscriptions/plans?active=true'),
+        DioClient.instance.client
+            .get('/schools/subscriptions/institutions/${school.id}'),
+      ]);
+      final plans = (responses[0].data as List).cast<Map>();
+      final subscription = Map<String, dynamic>.from(responses[1].data as Map);
+      if (plans.isEmpty) {
+        throw StateError('No active subscription plans are available.');
+      }
+      final currentPlan = subscription['plan'] as Map?;
+      var planId = currentPlan?['id']?.toString() ??
+          plans
+              .cast<Map>()
+              .firstWhere(
+                (plan) =>
+                    plan['name'].toString().toLowerCase() ==
+                    school.subscriptionPlan.toLowerCase(),
+                orElse: () => plans.first,
+              )['id']
+              .toString();
+      var start =
+          DateTime.tryParse(subscription['startsAt']?.toString() ?? '') ??
+              school.subscriptionStart ??
+              DateTime.now();
+      var expiry =
+          DateTime.tryParse(subscription['expiresAt']?.toString() ?? '') ??
+              school.subscriptionEnd ??
+              DateTime.now().add(const Duration(days: 365));
+      if (!context.mounted) return;
+      final result = await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: Text('Subscription · ${school.name}'),
+            content: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<String>(
+                    value: planId,
+                    decoration: const InputDecoration(labelText: 'Plan'),
+                    items: plans
+                        .map((plan) => DropdownMenuItem<String>(
+                              value: plan['id'].toString(),
+                              child: Text(plan['name'].toString()),
+                            ))
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null) setDialogState(() => planId = value);
+                    },
+                  ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Subscription start date'),
+                    subtitle: Text(DateFormat('MMM dd, yyyy').format(start)),
+                    trailing: const Icon(Icons.calendar_today_outlined),
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: start,
+                        firstDate: DateTime(2000),
+                        lastDate: DateTime(2100),
+                      );
+                      if (picked != null) setDialogState(() => start = picked);
+                    },
+                  ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Subscription expiry date'),
+                    subtitle: Text(DateFormat('MMM dd, yyyy').format(expiry)),
+                    trailing: const Icon(Icons.event_available_outlined),
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: expiry,
+                        firstDate: DateTime(2000),
+                        lastDate: DateTime(2100),
+                      );
+                      if (picked != null) setDialogState(() => expiry = picked);
+                    },
+                  ),
+                  if (expiry.isBefore(start))
+                    const Text('Expiry must be on or after the start date.',
+                        style: TextStyle(color: Colors.red)),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Cancel')),
+              FilledButton(
+                onPressed: expiry.isBefore(start)
+                    ? null
+                    : () => Navigator.pop(dialogContext, {
+                          'planId': planId,
+                          'startsAt':
+                              DateTime.utc(start.year, start.month, start.day)
+                                  .toIso8601String(),
+                          'expiresAt': DateTime.utc(
+                                  expiry.year, expiry.month, expiry.day)
+                              .toIso8601String(),
+                        }),
+                child: const Text('Save subscription'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (result == null) return;
+      await DioClient.instance.client.post(
+        '/schools/subscriptions/institutions/${school.id}/assign',
+        data: result,
+      );
+      ref.invalidate(schoolDetailProvider(school.id));
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Subscription updated and modules synchronized.')));
+      }
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Unable to update subscription: $error')));
+      }
+    }
   }
 
   // ---------------------------------------------------------

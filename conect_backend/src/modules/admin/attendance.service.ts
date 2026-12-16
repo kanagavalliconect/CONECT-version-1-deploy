@@ -26,11 +26,25 @@ export class AttendanceService {
     return date;
   }
 
+  private attendanceSession(value?: string): 'MORNING' | 'EVENING' {
+    const session = String(value ?? 'MORNING').trim().toUpperCase();
+    if (session !== 'MORNING' && session !== 'EVENING') {
+      throw new BadRequestException('Session must be MORNING or EVENING.');
+    }
+    return session;
+  }
+
   async teacherAttendanceRecords(
     user: JwtUser,
-    filters: { date?: string; teacherId?: string; department?: string },
+    filters: {
+      date?: string;
+      teacherId?: string;
+      department?: string;
+      session?: string;
+    },
   ) {
     const { schoolId } = this.schoolScope.scope(user);
+    const session = this.attendanceSession(filters.session);
     const today = new Date();
     const defaultDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     const date = this.startOfDay(filters.date ?? defaultDate);
@@ -78,6 +92,7 @@ export class AttendanceService {
             schoolId,
             teacherId: { in: visibleIds },
             date: { gte: date, lt: next },
+            session,
           },
         })
       : [];
@@ -88,6 +103,7 @@ export class AttendanceService {
         teacher,
         id: record?.id ?? null,
         date: date.toISOString(),
+        session,
         status: record?.status ?? 'UNMARKED',
         checkIn: record?.checkIn?.toISOString() ?? null,
         checkOut: record?.checkOut?.toISOString() ?? null,
@@ -109,6 +125,71 @@ export class AttendanceService {
       },
       items,
     };
+  }
+
+  async markTeacherAttendance(
+    user: JwtUser,
+    input: {
+      teacherId: string;
+      date: string;
+      session?: string;
+      status: string;
+      note?: string;
+    },
+  ) {
+    const { schoolId } = this.schoolScope.scope(user);
+    const teacherId = String(input?.teacherId ?? '').trim();
+    const status = String(input?.status ?? '').trim().toUpperCase();
+    const allowedStatuses = new Set(['PRESENT', 'ABSENT', 'LATE', 'LEAVE']);
+    if (!teacherId) throw new BadRequestException('Teacher is required.');
+    if (!allowedStatuses.has(status)) {
+      throw new BadRequestException('Status must be Present, Absent, Late, or Leave.');
+    }
+
+    const date = this.startOfDay(input.date);
+    const session = this.attendanceSession(input.session);
+    const teacher = await this.prisma.teacherProfile.findFirst({
+      where: { userId: teacherId, schoolId, status: 'ACTIVE' },
+      select: { userId: true },
+    });
+    if (!teacher) throw new NotFoundException('Active teacher not found in this school.');
+    const existing = await this.prisma.teacherAttendance.findUnique({
+      where: { teacherId_date_session: { teacherId, date, session } },
+      select: { schoolId: true },
+    });
+    if (existing && existing.schoolId !== schoolId) {
+      throw new NotFoundException('Teacher attendance record not found in this school.');
+    }
+
+    const record = await this.prisma.teacherAttendance.upsert({
+      where: { teacherId_date_session: { teacherId, date, session } },
+      create: {
+        schoolId,
+        teacherId,
+        date,
+        session,
+        status,
+        note: input.note?.trim() || null,
+      },
+      update: {
+        schoolId,
+        session,
+        status,
+        note: input.note?.trim() || null,
+        checkIn: null,
+        checkOut: null,
+      },
+    });
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: user.id,
+        action: 'teacher_attendance.marked_by_admin',
+        targetType: 'TeacherAttendance',
+        targetId: record.id,
+        metadata: { teacherId, date: date.toISOString(), session, status },
+      },
+    });
+    return { success: true, record };
   }
 
   async setTeacherAttendanceLateAfter(user: JwtUser, value: string) {
@@ -224,8 +305,14 @@ export class AttendanceService {
     };
   }
 
-  async dailyForClass(user: JwtUser, classRoomId: string, dateStr: string) {
+  async dailyForClass(
+    user: JwtUser,
+    classRoomId: string,
+    dateStr: string,
+    sessionValue?: string,
+  ) {
     const { schoolId } = this.schoolScope.scope(user);
+    const session = this.attendanceSession(sessionValue);
     const date = this.startOfDay(dateStr);
     const next = new Date(date.getTime() + 86400000);
 
@@ -241,12 +328,13 @@ export class AttendanceService {
     });
 
     const existing = await this.prisma.attendance.findMany({
-      where: { schoolId, date: { gte: date, lt: next } },
+      where: { schoolId, date: { gte: date, lt: next }, session },
     });
     const existingMap = new Map(existing.map((a) => [a.studentId, a]));
 
     return {
       date: date.toISOString(),
+      session,
       classRoom: { id: classRoom.id, label: `${classRoom.name}-${classRoom.section}` },
       students: students.map((s) => {
         const rec = existingMap.get(s.userId);
@@ -265,19 +353,33 @@ export class AttendanceService {
     };
   }
 
-  async markDaily(user: JwtUser, body: { classRoomId: string; date: string; records: { studentUserId: string; status: string }[] }) {
+  async markDaily(
+    user: JwtUser,
+    body: {
+      classRoomId: string;
+      date: string;
+      session?: string;
+      records: { studentUserId: string; status: string }[];
+    },
+  ) {
     const { schoolId } = this.schoolScope.scope(user);
+    const session = this.attendanceSession(body.session);
     const date = this.startOfDay(body.date);
     const next = new Date(date.getTime() + 86400000);
 
-    // Because the schema has no @@unique on (studentId, date), we handle manually:
+    // Attendance is stored once per student, date, and session.
     let created = 0;
     let updated = 0;
     await this.prisma.$transaction(async (tx) => {
       for (const r of body.records) {
         const status = r.status as AttendanceStatus;
         const existing = await tx.attendance.findFirst({
-          where: { schoolId, studentId: r.studentUserId, date: { gte: date, lt: next } },
+          where: {
+            schoolId,
+            studentId: r.studentUserId,
+            date: { gte: date, lt: next },
+            session,
+          },
         });
         if (existing) {
           await tx.attendance.update({
@@ -291,6 +393,7 @@ export class AttendanceService {
               schoolId,
               studentId: r.studentUserId,
               date,
+              session,
               status,
               checkIn: r.status === 'PRESENT' || r.status === 'LATE' ? new Date() : null,
             },
@@ -304,7 +407,7 @@ export class AttendanceService {
           action: 'attendance.marked',
           targetType: 'Attendance',
           targetId: body.classRoomId,
-          metadata: { date: date.toISOString(), created, updated },
+          metadata: { date: date.toISOString(), session, created, updated },
         },
       });
     });
@@ -400,7 +503,12 @@ export class AttendanceService {
         action: 'attendance.corrected',
         targetType: 'Attendance',
         targetId: attendanceId,
-        metadata: { before, after: body.status, note: body.note ?? null },
+        metadata: {
+          before,
+          after: body.status,
+          session: att.session,
+          note: body.note ?? null,
+        },
       },
     });
     return { success: true };

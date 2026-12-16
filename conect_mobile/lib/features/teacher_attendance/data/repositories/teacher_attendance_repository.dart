@@ -1,4 +1,3 @@
-
 import 'package:dio/dio.dart';
 import '../../../../core/network/dio_client.dart';
 
@@ -8,27 +7,6 @@ class TeacherAttendanceRepository {
   Future<Map<String, dynamic>> getSelfAttendance() async {
     try {
       final response = await _dio.get('/teacher/self-attendance');
-      return _object(response.data);
-    } on DioException catch (e) {
-      throw DioClient.handleError(e);
-    }
-  }
-
-  Future<Map<String, dynamic>> markSelfAttendance(String status) async {
-    try {
-      final response = await _dio.post(
-        '/teacher/self-attendance',
-        data: {'status': status},
-      );
-      return _object(response.data);
-    } on DioException catch (e) {
-      throw DioClient.handleError(e);
-    }
-  }
-
-  Future<Map<String, dynamic>> checkoutSelfAttendance() async {
-    try {
-      final response = await _dio.post('/teacher/self-attendance/checkout');
       return _object(response.data);
     } on DioException catch (e) {
       throw DioClient.handleError(e);
@@ -49,6 +27,7 @@ class TeacherAttendanceRepository {
   Future<Map<String, dynamic>> getAttendance({
     required String classRoomId,
     required String date,
+    String session = 'MORNING',
   }) async {
     try {
       final response = await _dio.get(
@@ -56,6 +35,7 @@ class TeacherAttendanceRepository {
         queryParameters: {
           'classRoomId': classRoomId,
           'date': date,
+          'session': session,
         },
       );
       return _object(response.data);
@@ -67,6 +47,7 @@ class TeacherAttendanceRepository {
   Future<void> saveAttendance({
     required String classRoomId,
     required String date,
+    String session = 'MORNING',
     required List<Map<String, dynamic>> records,
   }) async {
     try {
@@ -75,6 +56,7 @@ class TeacherAttendanceRepository {
         data: {
           'classRoomId': classRoomId,
           'date': date,
+          'session': session,
           'records': records,
         },
       );

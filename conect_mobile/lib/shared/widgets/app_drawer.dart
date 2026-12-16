@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -20,8 +21,57 @@ class AppDrawer extends ConsumerStatefulWidget {
   ConsumerState<AppDrawer> createState() => _AppDrawerState();
 }
 
-class _AppDrawerState extends ConsumerState<AppDrawer> {
+class _AppDrawerState extends ConsumerState<AppDrawer>
+    with WidgetsBindingObserver {
   bool _isLoggingOut = false;
+  bool _refreshingSchoolModules = false;
+  final TextEditingController _searchController = TextEditingController();
+  String _drawerSearchQuery = '';
+  int _visibleSearchMatches = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _searchController.addListener(_handleSearchChanged);
+  }
+
+  void _handleSearchChanged() {
+    setState(() => _drawerSearchQuery = _searchController.text.trim());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _searchController
+      ..removeListener(_handleSearchChanged)
+      ..dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshSchoolModules());
+    }
+  }
+
+  Future<void> _refreshSchoolModules() async {
+    if (_refreshingSchoolModules) return;
+    final user = ref.read(authProvider).user;
+    if (user == null ||
+        user.role.toUpperCase() == 'SUPER_ADMIN' ||
+        user.role.toUpperCase().startsWith('COLLEGE_')) {
+      return;
+    }
+
+    _refreshingSchoolModules = true;
+    try {
+      await ref.read(authProvider.notifier).refreshUser();
+    } finally {
+      _refreshingSchoolModules = false;
+    }
+  }
 
   String _currentPath(BuildContext context) {
     try {
@@ -36,6 +86,28 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
         (route != '/' && currentPath.startsWith('$route/'));
   }
 
+  bool _isModuleEnabled(String? moduleKey) {
+    if (moduleKey == null) return true;
+    final user = ref.read(authProvider).user;
+    if (user == null || user.role.toUpperCase() == 'SUPER_ADMIN') return true;
+    if (user.role.toUpperCase().startsWith('COLLEGE_')) return true;
+
+    final key = moduleKey.toLowerCase();
+    final disabled = user.disabledModules
+        .map((module) => module.toLowerCase())
+        .contains(key);
+    if (disabled) return false;
+
+    final enabled =
+        user.modules.map((module) => module.toLowerCase()).contains(key);
+    if (enabled || user.modules.contains('*')) return true;
+
+    // Keep the existing drawer intact for institutions that have not yet
+    // received a module configuration. Explicitly disabled modules remain
+    // hidden above; configured plans continue to show only assigned modules.
+    return user.modules.isEmpty;
+  }
+
   void _navigate(BuildContext context, String route) {
     final currentPath = _currentPath(context);
     final router = GoRouter.of(context);
@@ -48,8 +120,9 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
     Navigator.of(context).pop();
     if (currentPath == route) return;
 
-    // Drawer items are destinations, not detail pages. Replace the active
-    // location so repeated selections cannot stack stale drawer routes.
+    // Drawer destinations are tracked by SchoolNavigationHistory above.
+    // Replace the active location instead of stacking duplicate pages across
+    // StatefulShellRoute branches; device Back uses that School-only history.
     router.go(route);
   }
 
@@ -130,6 +203,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
     }
 
     final screenWidth = MediaQuery.sizeOf(context).width;
+    _visibleSearchMatches = 0;
 
     final drawerWidth = screenWidth >= 1200
         ? 340.0
@@ -166,6 +240,8 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                     user: user,
                     t: t,
                   ),
+
+                  _buildDrawerSearch(t),
 
                   if (isParent) const _ParentChildrenSwitcher(),
 
@@ -222,6 +298,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                       () => _navigate(context, '/social-chat'),
                       route: '/social-chat',
                       currentPath: currentPath,
+                      moduleKey: 'chat',
                     ),
                   ],
 
@@ -286,6 +363,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                           ),
                           route: '/chat',
                           currentPath: currentPath,
+                          moduleKey: 'chat',
                         ),
                     ],
                   ],
@@ -306,11 +384,13 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                           Icons.dashboard_rounded,
                           'Admission Dashboard',
                           '/admin/admissions',
+                          moduleKey: 'admission_crm',
                         ),
                         _entry(
                           Icons.person_add_alt_1_rounded,
                           'New Admission Form',
                           '/admin/admissions/form',
+                          moduleKey: 'admission_crm',
                         ),
                       ],
                     ),
@@ -329,6 +409,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                       () => _navigate(context, '/admin/store'),
                       route: '/admin/store',
                       currentPath: currentPath,
+                      moduleKey: 'school_store',
                     ),
                     _buildGroup(
                       t: t,
@@ -355,6 +436,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                       () => _navigate(context, '/admin/discipline'),
                       route: '/admin/discipline',
                       currentPath: currentPath,
+                      moduleKey: 'discipline',
                     ),
                     _buildGroup(
                       t: t,
@@ -379,18 +461,27 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                         ),
                         _entry(
                           Icons.assignment_rounded,
+                          'Homework',
+                          '/admin/homework',
+                          moduleKey: 'homework',
+                        ),
+                        _entry(
+                          Icons.assignment_rounded,
                           'Examinations',
                           '/admin/exams',
+                          moduleKey: 'exam_results',
                         ),
                         _entry(
                           Icons.fact_check_rounded,
                           'Class Exam Review',
                           '/admin/exam-review',
+                          moduleKey: 'exam_results',
                         ),
                         _entry(
                           Icons.calendar_month_rounded,
                           'Timetable Management',
                           '/admin/timetable',
+                          moduleKey: 'timetable',
                         ),
                       ],
                     ),
@@ -404,21 +495,25 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                           Icons.dashboard_rounded,
                           'Attendance Overview',
                           '/admin/attendance',
+                          moduleKey: 'attendance',
                         ),
                         _entry(
                           Icons.today_rounded,
                           'Daily Attendance',
                           '/admin/attendance/daily',
+                          moduleKey: 'attendance',
                         ),
                         _entry(
                           Icons.calendar_month_rounded,
                           'Monthly Attendance',
                           '/admin/attendance/monthly',
+                          moduleKey: 'attendance',
                         ),
                         _entry(
                           Icons.edit_calendar_rounded,
                           'Attendance Corrections',
                           '/admin/attendance/corrections',
+                          moduleKey: 'attendance',
                         ),
                       ],
                     ),
@@ -432,26 +527,31 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                           Icons.receipt_long_rounded,
                           'Fees Overview',
                           '/admin/fees',
+                          moduleKey: 'fees',
                         ),
                         _entry(
                           Icons.add_card_rounded,
                           'Assign Fees',
                           '/admin/fees/assign',
+                          moduleKey: 'fees',
                         ),
                         _entry(
                           Icons.payments_rounded,
                           'Fee Collection',
                           '/admin/fees/list',
+                          moduleKey: 'fees',
                         ),
                         _entry(
                           Icons.fact_check_outlined,
                           'Payment Verification',
                           '/admin/fees/verification',
+                          moduleKey: 'online_payment',
                         ),
                         _entry(
                           Icons.bar_chart_rounded,
                           'Fee Analytics',
                           '/admin/fees/analytics',
+                          moduleKey: 'fees',
                         ),
                       ],
                     ),
@@ -460,26 +560,31 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                       currentPath: currentPath,
                       title: 'Staff Management',
                       icon: Icons.badge_rounded,
+                      expandByDefault: true,
                       children: [
                         _entry(
                           Icons.person_rounded,
                           'Teachers',
                           '/admin/teachers',
+                          moduleKey: 'employee_manager',
                         ),
                         _entry(
                           Icons.trending_up_rounded,
                           'Teacher Performance',
                           '/admin/teacher-performance',
+                          moduleKey: 'employee_manager',
                         ),
                         _entry(
                           Icons.co_present_rounded,
                           'Teacher Attendance',
                           '/admin/attendance/teachers',
+                          moduleKey: 'attendance',
                         ),
                         _entry(
                           Icons.switch_account_rounded,
                           'Substitute Teachers',
                           '/admin/attendance/substitutes',
+                          moduleKey: 'attendance',
                         ),
                       ],
                     ),
@@ -493,11 +598,13 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                           Icons.people_alt_rounded,
                           'Social Chat',
                           '/social-chat',
+                          moduleKey: 'chat',
                         ),
                         _entry(
                           Icons.chat_rounded,
                           'Messages',
                           '/chat',
+                          moduleKey: 'chat',
                         ),
                         _entry(
                           Icons.campaign_rounded,
@@ -516,6 +623,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                           Icons.dynamic_feed_rounded,
                           'Campus Feed Admin',
                           '/admin/feed',
+                          moduleKey: 'feed',
                         ),
                       ],
                     ),
@@ -598,6 +706,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                       () => _navigate(context, '/teacher/store'),
                       route: '/teacher/store',
                       currentPath: currentPath,
+                      moduleKey: 'school_store',
                     ),
                     _buildGroup(
                       t: t,
@@ -619,21 +728,25 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                           Icons.calendar_month_rounded,
                           'My Timetable',
                           '/teacher/timetable',
+                          moduleKey: 'timetable',
                         ),
                         _entry(
                           Icons.assignment_rounded,
                           'My Homework',
                           '/teacher/homework',
+                          moduleKey: 'homework',
                         ),
                         _entry(
                           Icons.rate_review_rounded,
                           'Review Submissions',
                           '/teacher/homework/reviews',
+                          moduleKey: 'homework',
                         ),
                         _entry(
                           Icons.quiz_rounded,
                           'Examinations',
                           '/teacher/exams',
+                          moduleKey: 'exam_results',
                         ),
                       ],
                     ),
@@ -647,21 +760,25 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                           Icons.fact_check_rounded,
                           'My Attendance',
                           '/teacher/my-attendance',
+                          moduleKey: 'attendance',
                         ),
                         _entry(
                           Icons.fact_check_rounded,
                           'Student Attendance',
                           '/teacher/attendance',
+                          moduleKey: 'attendance',
                         ),
                         _entry(
                           Icons.switch_account_rounded,
                           'Substitute Attendance',
                           '/teacher/substitute-attendance',
+                          moduleKey: 'attendance',
                         ),
                         _entry(
                           Icons.history_rounded,
                           'Attendance History',
                           '/teacher/attendance/history',
+                          moduleKey: 'attendance',
                         ),
                       ],
                     ),
@@ -680,6 +797,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                           Icons.gavel_rounded,
                           'Student Discipline',
                           '/teacher/discipline',
+                          moduleKey: 'discipline',
                         ),
                         _entry(
                           Icons.badge_rounded,
@@ -721,6 +839,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                       () => _navigate(context, '/student/store'),
                       route: '/student/store',
                       currentPath: currentPath,
+                      moduleKey: 'school_store',
                     ),
                     _buildGroup(
                       t: t,
@@ -732,21 +851,25 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                           Icons.calendar_month_rounded,
                           'My Timetable',
                           '/student/timetable',
+                          moduleKey: 'timetable',
                         ),
                         _entry(
                           Icons.assignment_rounded,
                           'My Homework',
                           '/homework',
+                          moduleKey: 'homework',
                         ),
                         _entry(
                           Icons.quiz_rounded,
                           'Examinations',
                           '/student/exams',
+                          moduleKey: 'exam_results',
                         ),
                         _entry(
                           Icons.assessment_rounded,
                           'Report Card',
                           '/report-card',
+                          moduleKey: 'report_card',
                         ),
                       ],
                     ),
@@ -757,14 +880,22 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                       icon: Icons.apartment_rounded,
                       children: [
                         _entry(
+                          Icons.directions_bus_rounded,
+                          'Transport',
+                          '/bus',
+                          moduleKey: 'transport',
+                        ),
+                        _entry(
                           Icons.fact_check_rounded,
                           'My Attendance',
                           '/attendance',
+                          moduleKey: 'attendance',
                         ),
                         _entry(
                           Icons.receipt_long_rounded,
                           'My Fees',
                           '/fees',
+                          moduleKey: 'fees',
                         ),
                         _entry(
                           Icons.badge_rounded,
@@ -788,6 +919,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                           Icons.gavel_rounded,
                           'My Discipline',
                           '/student/discipline',
+                          moduleKey: 'discipline',
                         ),
                       ],
                     ),
@@ -814,6 +946,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                       () => _navigate(context, '/parent/store'),
                       route: '/parent/store',
                       currentPath: currentPath,
+                      moduleKey: 'school_store',
                     ),
                     _buildGroup(
                       t: t,
@@ -825,21 +958,25 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                           Icons.assignment_rounded,
                           'Child Homework',
                           '/homework',
+                          moduleKey: 'homework',
                         ),
                         _entry(
                           Icons.assessment_rounded,
                           'Child Report Card & Results',
                           '/parent/report-card',
+                          moduleKey: 'report_card',
                         ),
                         _entry(
                           Icons.fact_check_rounded,
                           'Child Attendance',
                           '/attendance',
+                          moduleKey: 'attendance',
                         ),
                         _entry(
                           Icons.gavel_rounded,
                           'Child Discipline',
                           '/parent/discipline',
+                          moduleKey: 'discipline',
                         ),
                       ],
                     ),
@@ -853,6 +990,21 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                           Icons.receipt_long_rounded,
                           'Child Fees',
                           '/fees',
+                          moduleKey: 'fees',
+                        ),
+                      ],
+                    ),
+                    _buildGroup(
+                      t: t,
+                      currentPath: currentPath,
+                      title: 'Campus Life & Facilities',
+                      icon: Icons.apartment_rounded,
+                      children: [
+                        _entry(
+                          Icons.directions_bus_rounded,
+                          'Transport',
+                          '/bus',
+                          moduleKey: 'transport',
                         ),
                       ],
                     ),
@@ -871,6 +1023,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                           Icons.chat_rounded,
                           'Messages',
                           '/chat',
+                          moduleKey: 'chat',
                         ),
                       ],
                     ),
@@ -980,6 +1133,19 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                     ),
                   ],
 
+                  if (_drawerSearchQuery.isNotEmpty &&
+                      _visibleSearchMatches == 0)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(22, 18, 18, 18),
+                      child: Text(
+                        'No menu items found',
+                        style: TextStyle(
+                          color: t.textMuted,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+
                   const SizedBox(height: 18),
 
                   Padding(
@@ -1039,12 +1205,48 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
   _DrawerEntry _entry(
     IconData icon,
     String title,
-    String route,
-  ) {
+    String route, {
+    String? moduleKey,
+  }) {
     return _DrawerEntry(
       icon: icon,
       title: title,
       route: route,
+      moduleKey: moduleKey,
+    );
+  }
+
+  Widget _buildDrawerSearch(ThemeTokens t) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+      child: TextField(
+        controller: _searchController,
+        textInputAction: TextInputAction.search,
+        style: TextStyle(color: t.textPrimary, fontSize: 14),
+        decoration: InputDecoration(
+          hintText: 'Search menu',
+          hintStyle: TextStyle(color: t.textMuted, fontSize: 14),
+          prefixIcon: Icon(Icons.search_rounded, color: t.textMuted, size: 21),
+          suffixIcon: _searchController.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Clear search',
+                  onPressed: _searchController.clear,
+                  icon: Icon(Icons.close_rounded, color: t.textMuted, size: 19),
+                ),
+          filled: true,
+          fillColor: t.background,
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(13),
+            borderSide: BorderSide(color: t.border.withOpacity(0.75)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(13),
+            borderSide: BorderSide(color: t.primary, width: 1.4),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1058,13 +1260,26 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
     required String title,
     required IconData icon,
     required List<_DrawerEntry> children,
+    bool expandByDefault = false,
   }) {
-    if (children.isEmpty) {
+    final visibleChildren =
+        children.where((entry) => _isModuleEnabled(entry.moduleKey)).toList();
+    final query = _drawerSearchQuery.toLowerCase();
+    final groupMatches = query.isNotEmpty && title.toLowerCase().contains(query);
+    final matchingChildren = query.isEmpty || groupMatches
+        ? visibleChildren
+        : visibleChildren
+            .where((entry) => entry.title.toLowerCase().contains(query))
+            .toList();
+    if (matchingChildren.isEmpty) {
       return const SizedBox.shrink();
     }
+    if (query.isNotEmpty) _visibleSearchMatches += matchingChildren.length;
 
     final isActive = children.any(
-      (entry) => _isSelected(currentPath, entry.route),
+      (entry) =>
+          _isModuleEnabled(entry.moduleKey) &&
+          _isSelected(currentPath, entry.route),
     );
 
     return Padding(
@@ -1090,8 +1305,8 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
             highlightColor: t.primary.withOpacity(0.04),
           ),
           child: ExpansionTile(
-            key: PageStorageKey<String>('drawer-$title'),
-            initiallyExpanded: isActive,
+            key: PageStorageKey<String>('drawer-$title-$query'),
+            initiallyExpanded: isActive || query.isNotEmpty || expandByDefault,
             tilePadding: const EdgeInsets.symmetric(
               horizontal: 11,
             ),
@@ -1128,7 +1343,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
               color: isActive ? t.primary : t.textMuted,
               size: 22,
             ),
-            children: children.map((entry) {
+            children: matchingChildren.map((entry) {
               return _buildSubItem(
                 t,
                 entry,
@@ -1435,6 +1650,10 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
     ThemeTokens t,
     String label,
   ) {
+    final query = _drawerSearchQuery.toLowerCase();
+    if (query.isNotEmpty && !label.toLowerCase().contains(query)) {
+      return const SizedBox.shrink();
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(22, 18, 18, 7),
       child: Row(
@@ -1479,7 +1698,14 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
     String currentPath = '',
     Color? color,
     bool isQuickAction = false,
+    String? moduleKey,
   }) {
+    if (!_isModuleEnabled(moduleKey)) return const SizedBox.shrink();
+    final query = _drawerSearchQuery.toLowerCase();
+    if (query.isNotEmpty && !label.toLowerCase().contains(query)) {
+      return const SizedBox.shrink();
+    }
+    if (query.isNotEmpty) _visibleSearchMatches++;
     final selected = route != null && _isSelected(currentPath, route);
 
     final foreground = color ?? (selected ? t.primary : t.textPrimary);
@@ -1655,11 +1881,13 @@ class _DrawerEntry {
   final IconData icon;
   final String title;
   final String route;
+  final String? moduleKey;
 
   const _DrawerEntry({
     required this.icon,
     required this.title,
     required this.route,
+    this.moduleKey,
   });
 }
 

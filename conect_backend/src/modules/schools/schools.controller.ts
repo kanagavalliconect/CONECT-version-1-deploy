@@ -17,6 +17,7 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtUser } from '../../common/interfaces/jwt-user.interface';
+import { r2Storage } from '../feeds/r2-storage.service';
 
 @Controller('schools')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -202,14 +203,14 @@ export class SchoolsController {
 
   @Post('draft')
   @Roles('SUPER_ADMIN')
-  saveDraft(@CurrentUser() user: JwtUser, @Body() body: Partial<CreateSchoolDto>) {
-    return this.schoolsService.saveDraft(user, body);
+  async saveDraft(@CurrentUser() user: JwtUser, @Body() body: Partial<CreateSchoolDto>) {
+    return this.schoolsService.saveDraft(user, await this.moveSchoolImagesToR2(user.id, body));
   }
 
   @Post()
   @Roles('SUPER_ADMIN')
-  create(@CurrentUser() user: JwtUser, @Body() dto: CreateSchoolDto) {
-    return this.schoolsService.create(user, dto);
+  async create(@CurrentUser() user: JwtUser, @Body() dto: CreateSchoolDto) {
+    return this.schoolsService.create(user, await this.moveSchoolImagesToR2(user.id, dto));
   }
 
   @Get(':id/admin-profile')
@@ -364,7 +365,7 @@ updateAdminDetails(
 
   @Patch(':id/basic-info')
   @Roles('SUPER_ADMIN')
-  updateBasicInfo(
+  async updateBasicInfo(
     @CurrentUser() user: JwtUser,
     @Param('id') id: string,
     @Body()
@@ -380,7 +381,23 @@ updateAdminDetails(
       bannerUrl?: string | null;
     },
   ) {
-    return this.schoolsService.updateBasicInfo(user, id, body);
+    const logoUrl = body.logoUrl?.startsWith('data:')
+      ? await r2Storage.uploadDataUri(body.logoUrl, user.id, 'school-branding', 'logo')
+      : body.logoUrl;
+    const bannerUrl = body.bannerUrl?.startsWith('data:')
+      ? await r2Storage.uploadDataUri(body.bannerUrl, user.id, 'school-branding', 'banner')
+      : body.bannerUrl;
+    return this.schoolsService.updateBasicInfo(user, id, { ...body, logoUrl, bannerUrl });
+  }
+
+  private async moveSchoolImagesToR2<T extends { logoUrl?: string; bannerUrl?: string }>(ownerId: string, body: T): Promise<T> {
+    const logoUrl = body.logoUrl?.startsWith('data:')
+      ? await r2Storage.uploadDataUri(body.logoUrl, ownerId, 'school-branding', 'logo')
+      : body.logoUrl;
+    const bannerUrl = body.bannerUrl?.startsWith('data:')
+      ? await r2Storage.uploadDataUri(body.bannerUrl, ownerId, 'school-branding', 'banner')
+      : body.bannerUrl;
+    return { ...body, logoUrl, bannerUrl };
   }
 
   @Get(':id')

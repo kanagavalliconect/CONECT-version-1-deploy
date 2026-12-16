@@ -9,6 +9,7 @@ import {
   RequireModule,
 } from '../../common/guards/module-access.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { r2Storage } from '../feeds/r2-storage.service';
 
 class ApplyDto {
   // The mobile app uploads small resumes as data URIs; IsUrl rejects those.
@@ -93,12 +94,15 @@ export class CareersController {
  
 
   @Post(':id/apply')
-  apply(
+  async apply(
     @CurrentUser() user: JwtUser,
     @Param('id') id: string,
     @Body() dto: ApplyDto,
   ) {
-    return this.careers.apply(user, id, dto);
+    const resumeUrl = dto.resumeUrl.startsWith('data:')
+      ? await r2Storage.uploadDataUri(dto.resumeUrl, user.id, 'career-resumes', dto.resumeFileName || 'resume')
+      : dto.resumeUrl;
+    return this.careers.apply(user, id, { ...dto, resumeUrl });
   }
 
   @Post(':id/save')

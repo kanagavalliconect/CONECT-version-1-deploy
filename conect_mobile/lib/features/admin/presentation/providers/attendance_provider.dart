@@ -15,11 +15,13 @@ final attendanceDashboardProvider =
 
 class TeacherAttendanceFilter {
   final DateTime date;
+  final String session;
   final String? teacherId;
   final String? department;
 
   const TeacherAttendanceFilter({
     required this.date,
+    this.session = 'MORNING',
     this.teacherId,
     this.department,
   });
@@ -30,11 +32,13 @@ class TeacherAttendanceFilter {
       other.date.year == date.year &&
       other.date.month == date.month &&
       other.date.day == date.day &&
+      other.session == session &&
       other.teacherId == teacherId &&
       other.department == department;
 
   @override
-  int get hashCode => Object.hash(date.year, date.month, date.day, teacherId, department);
+  int get hashCode =>
+      Object.hash(date.year, date.month, date.day, session, teacherId, department);
 }
 
 final teacherRecordsProvider = FutureProvider.autoDispose
@@ -45,6 +49,7 @@ final teacherRecordsProvider = FutureProvider.autoDispose
   ref.onDispose(timer.cancel);
   return ref.watch(attendanceRepositoryProvider).teacherRecords(
         date: filter.date,
+        session: filter.session,
         teacherId: filter.teacherId,
         department: filter.department,
       );
@@ -58,7 +63,12 @@ final attendanceCorrectionsProvider =
 class DailyAttendanceParams {
   final String classRoomId;
   final DateTime date;
-  const DailyAttendanceParams({required this.classRoomId, required this.date});
+  final String session;
+  const DailyAttendanceParams({
+    required this.classRoomId,
+    required this.date,
+    this.session = 'MORNING',
+  });
 
   @override
   bool operator ==(Object other) =>
@@ -66,17 +76,23 @@ class DailyAttendanceParams {
       other.classRoomId == classRoomId &&
       other.date.year == date.year &&
       other.date.month == date.month &&
-      other.date.day == date.day;
+      other.date.day == date.day &&
+      other.session == session;
 
   @override
-  int get hashCode => classRoomId.hashCode ^ date.year ^ date.month ^ date.day;
+  int get hashCode =>
+      Object.hash(classRoomId, date.year, date.month, date.day, session);
 }
 
 final dailyAttendanceProvider = FutureProvider.autoDispose
     .family<DailyAttendanceModel, DailyAttendanceParams>((ref, p) async {
   return ref
       .watch(attendanceRepositoryProvider)
-      .daily(classRoomId: p.classRoomId, date: p.date);
+      .daily(
+        classRoomId: p.classRoomId,
+        date: p.date,
+        session: p.session,
+      );
 });
 
 class MonthlyParams {

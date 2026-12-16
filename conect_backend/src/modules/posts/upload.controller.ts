@@ -7,9 +7,10 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { diskStorage } from 'multer';
-import { extname } from 'path';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { JwtUser } from '../../common/interfaces/jwt-user.interface';
+import { r2Storage } from '../feeds/r2-storage.service';
 
 @Controller('upload')
 @UseGuards(JwtAuthGuard)
@@ -17,21 +18,18 @@ export class UploadController {
   @Post()
   @UseInterceptors(
     FileInterceptor('file', {
-      storage: diskStorage({
-        destination: './uploads',
-        filename: (req, file, cb) => {
-          const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-          cb(null, `${uniqueSuffix}${extname(file.originalname)}`);
-        },
-      }),
       limits: { fileSize: 50 * 1024 * 1024 }, // 50MB
     }),
   )
-  uploadFile(@UploadedFile() file: Express.Multer.File) {
+  async uploadFile(@CurrentUser() user: JwtUser, @UploadedFile() file: Express.Multer.File) {
     if (!file) throw new BadRequestException('No file uploaded');
+    const url = await r2Storage.uploadBuffer({
+      buffer: file.buffer, ownerId: user.id, originalName: file.originalname,
+      contentType: file.mimetype, folder: 'uploads',
+    });
     return {
-      url: `/uploads/${file.filename}`,
-      filename: file.filename,
+      url,
+      filename: file.originalname,
       mimetype: file.mimetype,
       size: file.size,
     };

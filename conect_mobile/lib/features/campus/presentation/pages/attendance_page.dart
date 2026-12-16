@@ -19,6 +19,13 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   String _query = '';
   String _status = 'ALL';
   String _dateRange = 'All dates';
+  DateTime _calendarMonth = DateTime(DateTime.now().year, DateTime.now().month);
+  DateTime? _selectedDate;
+  List<AttendanceModel>? _cachedSource;
+  List<AttendanceModel> _cachedFilteredRecords = const [];
+  String? _cachedQuery;
+  String? _cachedStatus;
+  String? _cachedDateRange;
   static const _dateRanges = [
     'All dates',
     'Last 30 days',
@@ -52,12 +59,20 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
   }
 
   List<AttendanceModel> _filter(List<AttendanceModel> records) {
+    if (identical(records, _cachedSource) &&
+        _cachedQuery == _query &&
+        _cachedStatus == _status &&
+        _cachedDateRange == _dateRange) {
+      return _cachedFilteredRecords;
+    }
     final filtered = records.where((record) {
       final statusMatch =
           _status == 'ALL' || record.status.toUpperCase() == _status;
       final searchable = <String>[
         DateFormat('EEE, dd MMM yyyy').format(record.date),
         record.status,
+        record.session,
+        record.session == 'EVENING' ? 'Evening' : 'Morning',
         record.gate ?? '',
         if (record.checkIn != null)
           DateFormat('hh:mm a').format(record.checkIn!),
@@ -69,11 +84,12 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
       return statusMatch && _withinRange(record.date) && queryMatch;
     }).toList()
       ..sort((a, b) => b.date.compareTo(a.date));
-    return filtered;
+    _cachedSource = records;
+    _cachedQuery = _query;
+    _cachedStatus = _status;
+    _cachedDateRange = _dateRange;
+    return _cachedFilteredRecords = filtered;
   }
-
-  int _count(List<AttendanceModel> records, String status) =>
-      records.where((record) => record.status.toUpperCase() == status).length;
 
   Color _statusColor(ThemeTokens t, String status) {
     switch (status.toUpperCase()) {
@@ -121,7 +137,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
           IconButton(
               tooltip: 'Refresh attendance',
               onPressed: _refresh,
-              icon: Icon(Icons.refresh_rounded, color: isParent ? Colors.white : t.appBarIcon)),
+              icon: Icon(Icons.refresh_rounded,
+                  color: isParent ? Colors.white : t.appBarIcon)),
           const SizedBox(width: 4),
         ],
       ),
@@ -131,9 +148,28 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         error: (error, _) => _errorView(t, error),
         data: (data) {
           final records = _filter(data.records);
-          final present = _count(data.records, 'PRESENT');
-          final absent = _count(data.records, 'ABSENT');
-          final late = _count(data.records, 'LATE');
+          if (_selectedDate == null && data.records.isNotEmpty) {
+            final latestDate = data.records
+                .map((record) => record.date)
+                .reduce((a, b) => a.isAfter(b) ? a : b);
+            _selectedDate = DateTime(
+              latestDate.year,
+              latestDate.month,
+              latestDate.day,
+            );
+            _calendarMonth =
+                DateTime(latestDate.year, latestDate.month);
+          }
+          final counts = <String, int>{'PRESENT': 0, 'ABSENT': 0, 'LATE': 0};
+          for (final record in data.records) {
+            final status = record.status.toUpperCase();
+            if (counts.containsKey(status)) {
+              counts[status] = counts[status]! + 1;
+            }
+          }
+          final present = counts['PRESENT']!;
+          final absent = counts['ABSENT']!;
+          final late = counts['LATE']!;
           return RefreshIndicator(
             color: t.primary,
             onRefresh: _refresh,
@@ -162,8 +198,8 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                             spacing: 10,
                             runSpacing: 10,
                             children: [
-                              _stat(t, cardWidth, 'PRESENT', present, t.success,
-                                  Icons.check_circle_outline),
+                              _stat(t, cardWidth, 'PRESENT', present,
+                                  t.success, Icons.check_circle_outline),
                               _stat(t, cardWidth, 'ABSENT', absent, t.danger,
                                   Icons.cancel_outlined),
                               _stat(t, cardWidth, 'LATE', late, t.warning,
@@ -174,25 +210,25 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                         const SizedBox(height: 18),
                         Row(children: [
                           Expanded(
-                              child: Text('Attendance history',
-                                  style: TextStyle(
-                                      color: t.textPrimary,
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w800))),
-                          Text('${records.length} records',
-                              style:
-                                  TextStyle(color: t.textMuted, fontSize: 12)),
+                            child: Text(
+                              'Attendance history',
+                              style: TextStyle(
+                                color: t.textPrimary,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            '${records.length} sessions',
+                            style: TextStyle(color: t.textMuted, fontSize: 12),
+                          ),
                         ]),
                         const SizedBox(height: 10),
                         _filters(t),
                         const SizedBox(height: 10),
-                        if (records.isEmpty)
-                          _emptyView(t)
-                        else
-                          ...records.map((record) => Padding(
-                                padding: const EdgeInsets.only(bottom: 8),
-                                child: _record(t, record),
-                              )),
+                        if (records.isEmpty) _emptyView(t),
+                        _attendanceCalendar(t, records),
                       ],
                     ),
                   ),
@@ -235,7 +271,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
               valueColor: AlwaysStoppedAnimation<Color>(t.primary)),
         ),
         const SizedBox(height: 7),
-        Text('$present present out of ${data.total} recorded days',
+        Text('$present present out of ${data.total} recorded sessions',
             style: TextStyle(color: t.textMuted, fontSize: 12)),
       ]),
     );
@@ -376,6 +412,269 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         ]),
       ]);
 
+  Widget _attendanceCalendar(
+    ThemeTokens t,
+    List<AttendanceModel> records,
+  ) {
+    final recordsByDay = <String, List<AttendanceModel>>{};
+    for (final record in records) {
+      recordsByDay.putIfAbsent(_dayKey(record.date), () => []).add(record);
+    }
+
+    final firstDay = DateTime(_calendarMonth.year, _calendarMonth.month, 1);
+    final leadingDays = firstDay.weekday - 1;
+    final daysInMonth =
+        DateTime(_calendarMonth.year, _calendarMonth.month + 1, 0).day;
+    final selectedDate = _selectedDate ?? DateTime.now();
+    final selectedRecords =
+        recordsByDay[_dayKey(selectedDate)] ?? const <AttendanceModel>[];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+          decoration: BoxDecoration(
+            color: t.surface,
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: t.border),
+          ),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Previous month',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => _changeCalendarMonth(-1),
+                    icon: Icon(Icons.chevron_left_rounded, color: t.textPrimary),
+                  ),
+                  Expanded(
+                    child: Text(
+                      DateFormat('MMMM yyyy').format(_calendarMonth),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: t.textPrimary,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Next month',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => _changeCalendarMonth(1),
+                    icon:
+                        Icon(Icons.chevron_right_rounded, color: t.textPrimary),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+                    .map(
+                      (day) => Expanded(
+                        child: Center(
+                          child: Text(
+                            day,
+                            style: TextStyle(
+                              color: t.textMuted,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+              const SizedBox(height: 8),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: leadingDays + daysInMonth,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 7,
+                  childAspectRatio: 1,
+                  mainAxisSpacing: 4,
+                  crossAxisSpacing: 2,
+                ),
+                itemBuilder: (context, index) {
+                  if (index < leadingDays) return const SizedBox.shrink();
+                  final day = index - leadingDays + 1;
+                  final date = DateTime(
+                    _calendarMonth.year,
+                    _calendarMonth.month,
+                    day,
+                  );
+                  final dayRecords =
+                      recordsByDay[_dayKey(date)] ?? const <AttendanceModel>[];
+                  final selected = _sameDay(date, selectedDate);
+                  final statusColor = dayRecords.isEmpty
+                      ? t.textMuted
+                      : _statusColor(t, dayRecords.first.status);
+
+                  return Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(24),
+                      onTap: () => setState(() => _selectedDate = date),
+                      child: Center(
+                        child: Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: selected
+                                ? t.primary
+                                : dayRecords.isEmpty
+                                    ? Colors.transparent
+                                    : statusColor.withValues(alpha: 0.12),
+                          ),
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              Text(
+                                '$day',
+                                style: TextStyle(
+                                  color: selected
+                                      ? Colors.white
+                                      : dayRecords.isEmpty
+                                          ? t.textPrimary
+                                          : statusColor,
+                                  fontSize: 12,
+                                  fontWeight: selected || dayRecords.isNotEmpty
+                                      ? FontWeight.w800
+                                      : FontWeight.w500,
+                                ),
+                              ),
+                              if (dayRecords.length > 1)
+                                Positioned(
+                                  bottom: 3,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 2,
+                                      vertical: 1,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: selected
+                                          ? t.primary
+                                          : t.surface,
+                                      borderRadius: BorderRadius.circular(5),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: dayRecords.take(2).map(
+                                        (record) {
+                                          return Container(
+                                            width: 4,
+                                            height: 4,
+                                            margin:
+                                                const EdgeInsets.only(right: 1),
+                                            decoration: BoxDecoration(
+                                              color: selected
+                                                  ? Colors.white
+                                                  : _statusColor(
+                                                      t, record.status),
+                                              shape: BoxShape.circle,
+                                            ),
+                                          );
+                                        },
+                                      ).toList(),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 14,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  _calendarLegend(t, 'Present', t.success),
+                  _calendarLegend(t, 'Absent', t.danger),
+                  _calendarLegend(t, 'Late', t.warning),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          DateFormat('EEEE, dd MMM yyyy').format(selectedDate),
+          style: TextStyle(
+            color: t.textPrimary,
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (selectedRecords.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: t.surface,
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: t.border),
+            ),
+            child: Text(
+              'No attendance recorded for this day.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: t.textMuted, fontSize: 12),
+            ),
+          )
+        else
+          ...selectedRecords.map(
+            (record) => Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _record(t, record),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _calendarLegend(ThemeTokens t, String label, Color color) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 5),
+        Text(label, style: TextStyle(color: t.textMuted, fontSize: 10)),
+      ],
+    );
+  }
+
+  void _changeCalendarMonth(int amount) {
+    final next = DateTime(
+      _calendarMonth.year,
+      _calendarMonth.month + amount,
+    );
+    setState(() {
+      _calendarMonth = next;
+      _selectedDate = next;
+    });
+  }
+
+  String _dayKey(DateTime date) =>
+      '${date.year}-${date.month}-${date.day}';
+
+  bool _sameDay(DateTime first, DateTime second) =>
+      first.year == second.year &&
+      first.month == second.month &&
+      first.day == second.day;
+
   Widget _record(ThemeTokens t, AttendanceModel record) {
     final status = record.status.toUpperCase();
     final color = _statusColor(t, status);
@@ -411,6 +710,11 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                   fontWeight: FontWeight.w700)),
           const SizedBox(height: 5),
           Wrap(spacing: 9, runSpacing: 3, children: [
+            _meta(
+              t,
+              Icons.wb_sunny_outlined,
+              record.session == 'EVENING' ? 'Evening' : 'Morning',
+            ),
             _meta(t, Icons.login_rounded, 'In $inTime'),
             _meta(t, Icons.logout_rounded, 'Out $outTime'),
             if (record.gate?.trim().isNotEmpty == true)

@@ -17,12 +17,14 @@ class TeacherAttendancePage extends ConsumerStatefulWidget {
 class _TeacherAttendancePageState extends ConsumerState<TeacherAttendancePage> {
   String? _classRoomId;
   DateTime _date = DateTime.now();
+  String _session = 'MORNING';
   final Map<String, String> _statuses = {};
   bool _saving = false;
 
   String get _dateKey => '${_date.year.toString().padLeft(4, '0')}-'
       '${_date.month.toString().padLeft(2, '0')}-'
       '${_date.day.toString().padLeft(2, '0')}';
+  String get _attendanceKey => '$_classRoomId::$_dateKey::$_session';
 
   String _className(Map<String, dynamic> item) {
     final name = item['name'] ?? item['className'] ?? 'Class';
@@ -86,11 +88,12 @@ class _TeacherAttendancePageState extends ConsumerState<TeacherAttendancePage> {
       await ref.read(teacherAttendanceRepositoryProvider).saveAttendance(
             classRoomId: _classRoomId!,
             date: _dateKey,
+            session: _session,
             records: records,
           );
 
       ref.invalidate(
-        teacherAttendanceProvider('$_classRoomId::$_dateKey'),
+        teacherAttendanceProvider(_attendanceKey),
       );
 
       if (mounted) {
@@ -150,9 +153,7 @@ class _TeacherAttendancePageState extends ConsumerState<TeacherAttendancePage> {
             onPressed: () {
               if (_classRoomId != null) {
                 ref.invalidate(
-                  teacherAttendanceProvider(
-                    '$_classRoomId::$_dateKey',
-                  ),
+                    teacherAttendanceProvider(_attendanceKey),
                 );
               } else {
                 ref.invalidate(teacherClassesProvider);
@@ -266,6 +267,33 @@ class _TeacherAttendancePageState extends ConsumerState<TeacherAttendancePage> {
                   ),
                 ),
                 const SizedBox(height: 14),
+                DropdownButtonFormField<String>(
+                  initialValue: _session,
+                  decoration: InputDecoration(
+                    labelText: 'Attendance session',
+                    prefixIcon: const Icon(Icons.wb_sunny_outlined),
+                    filled: true,
+                    fillColor: t.surface,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                        value: 'MORNING', child: Text('Morning')),
+                    DropdownMenuItem(
+                        value: 'EVENING', child: Text('Evening')),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) {
+                      setState(() {
+                        _session = value;
+                        _statuses.clear();
+                      });
+                    }
+                  },
+                ),
+                const SizedBox(height: 14),
                 if (selectedId == null)
                   const Center(
                     child: Text('Select a class to view students.'),
@@ -287,7 +315,7 @@ class _TeacherAttendancePageState extends ConsumerState<TeacherAttendancePage> {
       (value: 'ABSENT', label: 'Absent', short: 'A'),
       (value: 'LATE', label: 'Late', short: 'L'),
     ];
-    final key = '$classRoomId::$_dateKey';
+    final key = '$classRoomId::$_dateKey::$_session';
     final attendanceAsync = ref.watch(teacherAttendanceProvider(key));
 
     return attendanceAsync.when(

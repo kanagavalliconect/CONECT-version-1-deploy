@@ -13,7 +13,6 @@ import {
 } from '@nestjs/common';
 
 import { FileInterceptor } from '@nestjs/platform-express';
-import { v2 as cloudinary } from 'cloudinary';
 
 import { CampusService } from './campus.service';
 
@@ -29,11 +28,7 @@ import {
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
 
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
-});
+import { r2Storage } from '../feeds/r2-storage.service';
 
 @Controller('campus')
 @UseGuards(JwtAuthGuard, ModuleAccessGuard)
@@ -241,35 +236,11 @@ export class CampusController {
       );
     }
 
-    const resourceType = ['.jpg', '.jpeg', '.png'].includes(extension)
-      ? 'image'
-      : 'raw';
-
-    return new Promise((resolve, reject) => {
-      const uploadStream = cloudinary.uploader.upload_stream(
-        {
-          resource_type: resourceType,
-          folder: 'conect_homework',
-        },
-        (error, result) => {
-          if (error || !result) {
-            return reject(
-              new BadRequestException('File upload failed'),
-            );
-          }
-
-          resolve({
-            fileName: file.originalname,
-            fileUrl: result.secure_url,
-            publicId: result.public_id,
-            mimeType: file.mimetype,
-            fileSize: file.size,
-          });
-        },
-      );
-
-      uploadStream.end(file.buffer);
+    const fileUrl = await r2Storage.uploadBuffer({
+      buffer: file.buffer, ownerId: user.id, originalName: file.originalname,
+      contentType: file.mimetype, folder: 'homework',
     });
+    return { fileName: file.originalname, fileUrl, mimeType: file.mimetype, fileSize: file.size };
   }
 
   // ============================================================

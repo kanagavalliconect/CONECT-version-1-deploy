@@ -329,6 +329,12 @@ class NotificationBell extends ConsumerWidget {
         return '/social-chat/' + Uri.encodeComponent(socialUserId);
       case 'ANNOUNCEMENT':
         return '/announcements';
+      case 'INSTITUTION_SUBSCRIPTION':
+        final institutionId = notification.entityId;
+        if (role?.toUpperCase() != 'SUPER_ADMIN' ||
+            institutionId == null ||
+            institutionId.isEmpty) return null;
+        return '/admin/schools/${Uri.encodeComponent(institutionId)}';
       case 'FEED_ANNOUNCEMENT':
         return '/feeds';
       case 'HOMEWORK':

@@ -13,17 +13,18 @@ final teacherSelfAttendanceProvider =
   return ref.read(teacherAttendanceRepositoryProvider).getSelfAttendance();
 });
 
-// Key format: classRoomId::YYYY-MM-DD
+// Key format: classRoomId::YYYY-MM-DD::MORNING|EVENING
 final teacherAttendanceProvider =
     FutureProvider.family<Map<String, dynamic>, String>((ref, key) async {
   final parts = key.split('::');
-  if (parts.length != 2) {
+  if (parts.length < 2 || parts.length > 3) {
     throw Exception('Invalid attendance request');
   }
 
   return ref.read(teacherAttendanceRepositoryProvider).getAttendance(
         classRoomId: parts[0],
         date: parts[1],
+        session: parts.length == 3 ? parts[2] : 'MORNING',
       );
 });
 

@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -169,105 +168,52 @@ export class TeacherService {
     return new Date(now.getFullYear(), now.getMonth(), now.getDate());
   }
 
-  private minutesOfDay(date: Date) {
-    return date.getHours() * 60 + date.getMinutes();
-  }
-
-  private cutoffMinutes(value: string) {
-    const [hours, minutes] = value.split(':').map(Number);
-    return hours * 60 + minutes;
-  }
-
   async getSelfAttendance(user: JwtUser) {
     const teacher = await this.getTeacher(user);
     const today = this.localAttendanceDay();
-    const [record, school] = await Promise.all([
-      this.prisma.teacherAttendance.findUnique({
-        where: { teacherId_date: { teacherId: user.id, date: today } },
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const [records, school, groupedAttendance] = await Promise.all([
+      this.prisma.teacherAttendance.findMany({
+        where: { teacherId: user.id, date: today },
+        orderBy: { session: 'asc' },
       }),
       this.prisma.school.findUnique({
         where: { id: teacher.schoolId },
         select: { teacherAttendanceLateAfter: true },
       }),
+      this.prisma.teacherAttendance.groupBy({
+        by: ['status'],
+        where: { schoolId: teacher.schoolId, teacherId: user.id, date: { lt: tomorrow } },
+        _count: { _all: true },
+      }),
     ]);
+
+    const counts = new Map(groupedAttendance.map((row) => [row.status, row._count._all]));
+    const presentDays = counts.get('PRESENT') ?? 0;
+    const absentDays = counts.get('ABSENT') ?? 0;
+    const lateDays = counts.get('LATE') ?? 0;
+    const leaveDays = counts.get('LEAVE') ?? 0;
+    const totalSessions = presentDays + absentDays + lateDays;
+    const record = records.find((item) => item.session === 'MORNING') ?? null;
 
     return {
       date: today.toISOString(),
       lateAfter: school?.teacherAttendanceLateAfter ?? '09:00',
       record,
-    };
-  }
-
-  async markSelfAttendance(user: JwtUser, requestedStatus: string) {
-    const teacher = await this.getTeacher(user);
-    const status = requestedStatus.trim().toUpperCase();
-    if (!['PRESENT', 'ABSENT'].includes(status)) {
-      throw new BadRequestException('Choose Present or Absent.');
-    }
-
-    const now = new Date();
-    const date = this.localAttendanceDay(now);
-    const school = await this.prisma.school.findUnique({
-      where: { id: teacher.schoolId },
-      select: { teacherAttendanceLateAfter: true },
-    });
-    const lateAfter = school?.teacherAttendanceLateAfter ?? '09:00';
-    const recordedStatus = status === 'PRESENT' &&
-        this.minutesOfDay(now) > this.cutoffMinutes(lateAfter)
-      ? 'LATE'
-      : status;
-
-    try {
-      const record = await this.prisma.teacherAttendance.create({
-        data: {
-          schoolId: teacher.schoolId,
-          teacherId: user.id,
-          date,
-          status: recordedStatus,
-          checkIn: status === 'PRESENT' ? now : null,
-        },
-      });
-
-      return { success: true, date: date.toISOString(), lateAfter, record };
-    } catch (error) {
-      if ((error as any)?.code === 'P2002') {
-        throw new ConflictException('Your attendance has already been marked for today.');
-      }
-      throw error;
-    }
-  }
-
-  async checkoutSelfAttendance(user: JwtUser) {
-    const teacher = await this.getTeacher(user);
-    const date = this.localAttendanceDay();
-    const existing = await this.prisma.teacherAttendance.findUnique({
-      where: { teacherId_date: { teacherId: user.id, date } },
-    });
-    if (!existing || !existing.checkIn || existing.status === 'ABSENT') {
-      throw new ConflictException('Mark Present before checking out.');
-    }
-    if (existing.checkOut) {
-      throw new ConflictException('Your check-out has already been recorded for today.');
-    }
-
-    const checkOut = new Date();
-    // Atomic conditional update prevents simultaneous taps from overwriting a checkout.
-    const updated = await this.prisma.teacherAttendance.updateMany({
-      where: {
-        id: existing.id,
-        schoolId: teacher.schoolId,
-        teacherId: user.id,
-        checkOut: null,
+      records,
+      attendanceSummary: {
+        presentDays,
+        absentDays,
+        lateDays,
+        leaveDays,
+        totalWorkingDays: totalSessions,
+        totalSessions,
+        percentage: totalSessions
+          ? Math.round(((presentDays + lateDays) / totalSessions) * 100)
+          : 0,
       },
-      data: { checkOut },
-    });
-    if (updated.count !== 1) {
-      throw new ConflictException('Your check-out has already been recorded for today.');
-    }
-    const record = await this.prisma.teacherAttendance.findUnique({
-      where: { id: existing.id },
-    });
-    return { success: true, date: date.toISOString(), record };
+    };
   }
 
 
@@ -833,11 +779,13 @@ async submitExamSubject(
     user: JwtUser,
     classRoomId: string,
     dateStr: string,
+    sessionValue?: string,
   ) {
     const { teacher, classroom } = await this.getAssignedClass(
       user,
       classRoomId,
     );
+    const session = this.attendanceSession(sessionValue);
 
     if (!dateStr) {
       throw new BadRequestException('date is required (YYYY-MM-DD)');
@@ -875,6 +823,7 @@ async submitExamSubject(
         schoolId: teacher.schoolId,
         studentId: { in: students.map((s) => s.userId) },
         date: { gte: date, lt: nextDate },
+        session,
       },
     });
 
@@ -889,6 +838,7 @@ async submitExamSubject(
         section: classroom.section,
       },
       date: dateStr,
+      session,
       totalStudents: students.length,
       students: students.map((student) => {
         const record = attendanceMap.get(student.userId);
@@ -901,6 +851,7 @@ async submitExamSubject(
           rollNo: student.rollNo,
           status: record?.status ?? null,
           attendanceId: record?.id ?? null,
+          session,
         };
       }),
     };
@@ -911,6 +862,7 @@ async submitExamSubject(
       user,
       body.classRoomId,
     );
+    const session = this.attendanceSession(body.session);
 
     if (!body.date || !Array.isArray(body.records)) {
       throw new BadRequestException(
@@ -979,6 +931,7 @@ async submitExamSubject(
             schoolId: teacher.schoolId,
             studentId: record.studentId,
             date: { gte: date, lt: nextDate },
+            session,
           },
         });
 
@@ -994,6 +947,7 @@ async submitExamSubject(
               schoolId: teacher.schoolId,
               studentId: record.studentId,
               date,
+              session,
               status: record.status,
             },
           });
@@ -1005,10 +959,19 @@ async submitExamSubject(
         message: 'Attendance saved successfully',
         classRoomId: classroom.id,
         date: body.date,
+        session,
         updatedCount: results.length,
         records: results,
       };
     });
+  }
+
+  private attendanceSession(value?: string): 'MORNING' | 'EVENING' {
+    const session = String(value ?? 'MORNING').trim().toUpperCase();
+    if (session !== 'MORNING' && session !== 'EVENING') {
+      throw new BadRequestException('Session must be MORNING or EVENING');
+    }
+    return session;
   }
 
   async attendanceHistory(

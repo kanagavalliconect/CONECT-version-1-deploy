@@ -12,15 +12,14 @@ import {
   UploadedFile,
   UseInterceptors,
   BadRequestException,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { v2 as cloudinary } from 'cloudinary';
 
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { JwtUser } from '../common/interfaces/jwt-user.interface';
 import { ProfilesService } from './profiles.service';
+import { r2Storage } from '../modules/feeds/r2-storage.service';
 
 @Controller('profiles')
 @UseGuards(JwtAuthGuard)
@@ -52,40 +51,22 @@ export class ProfilesController {
       },
     }),
   )
-  async uploadMyProfileImage(@UploadedFile() file: Express.Multer.File) {
+  async uploadMyProfileImage(
+    @CurrentUser() user: JwtUser,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
     if (!file?.buffer) {
       throw new BadRequestException('Please select an image.');
     }
 
-    const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
-    const apiKey = process.env.CLOUDINARY_API_KEY;
-    const apiSecret = process.env.CLOUDINARY_API_SECRET;
-    if (!cloudName || !apiKey || !apiSecret) {
-      throw new ServiceUnavailableException(
-        'Profile photo upload is not configured. Add CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET to conect_backend/.env, then restart the backend.',
-      );
-    }
-
-    // Configure at request time so values loaded from the Nest .env file are
-    // available. Module-level configuration can run before ConfigModule loads.
-    cloudinary.config({
-      cloud_name: cloudName,
-      api_key: apiKey,
-      api_secret: apiSecret,
+    const publicUrl = await r2Storage.uploadBuffer({
+      buffer: file.buffer,
+      ownerId: user.id,
+      originalName: file.originalname,
+      contentType: file.mimetype,
+      folder: 'profiles',
     });
-
-    return new Promise<{ publicUrl: string }>((resolve, reject) => {
-      const stream = cloudinary.uploader.upload_stream(
-        { resource_type: 'image', folder: 'conect_profile' },
-        (error, result) => {
-          if (error || !result?.secure_url) {
-            return reject(new BadRequestException('Profile image upload failed.'));
-          }
-          resolve({ publicUrl: result.secure_url });
-        },
-      );
-      stream.end(file.buffer);
-    });
+    return { publicUrl };
   }
 
     // Search users
@@ -110,7 +91,7 @@ export class ProfilesController {
 
   // Update logged-in user's profile
   @Patch('me')
-  updateMyProfile(
+  async updateMyProfile(
     @CurrentUser() user: JwtUser,
     @Body()
     body: {
@@ -121,7 +102,13 @@ export class ProfilesController {
       coverImageUrl?: string;
     },
   ) {
-    return this.profilesService.updateMyProfile(user, body);
+    const avatarUrl = body.avatarUrl?.startsWith('data:')
+      ? await r2Storage.uploadDataUri(body.avatarUrl, user.id, 'profiles', 'avatar')
+      : body.avatarUrl;
+    const coverImageUrl = body.coverImageUrl?.startsWith('data:')
+      ? await r2Storage.uploadDataUri(body.coverImageUrl, user.id, 'profiles', 'cover')
+      : body.coverImageUrl;
+    return this.profilesService.updateMyProfile(user, { ...body, avatarUrl, coverImageUrl });
   }
 
   @Post(':userId/follow')

@@ -280,6 +280,63 @@ import '../../features/teacher/presentation/pages/teacher_profile_page.dart'
     as teacher_profile;
 import '../../features/teacher_attendance/presentation/pages/teacher_substitute_attendance_page.dart';
 
+String? _requiredSchoolModuleForPath(String path) {
+  if (path == '/events' || path.startsWith('/events/')) return 'events';
+  if (path == '/games' || path.startsWith('/games/')) return 'games';
+  if (path == '/feeds' || path.startsWith('/feeds/')) return 'feed';
+  if (path == '/careers' || path.startsWith('/careers/')) return 'careers';
+  if (path == '/chat' || path.startsWith('/chat/') ||
+      path == '/social-chat' || path.startsWith('/social-chat/')) {
+    return 'chat';
+  }
+  if (path == '/admin/store' || path == '/parent/store' ||
+      path == '/student/store' || path == '/teacher/store') {
+    return 'school_store';
+  }
+  if (path == '/admin/admissions' || path.startsWith('/admin/admissions/')) {
+    return 'admission_crm';
+  }
+  if (path == '/bus' || path.startsWith('/bus/')) return 'transport';
+  if (path == '/admin/fees/verification') return 'online_payment';
+  if (path == '/admin/fees' || path.startsWith('/admin/fees/') ||
+      path == '/fees') {
+    return 'fees';
+  }
+  if (path == '/admin/attendance' || path.startsWith('/admin/attendance/') ||
+      path == '/teacher/attendance' || path.startsWith('/teacher/attendance/') ||
+      path == '/teacher/my-attendance' || path == '/teacher/substitute-attendance' ||
+      path == '/attendance') {
+    return 'attendance';
+  }
+  if (path == '/admin/homework' || path.startsWith('/admin/homework/') ||
+      path == '/teacher/homework' || path.startsWith('/teacher/homework/') ||
+      path == '/homework') {
+    return 'homework';
+  }
+  if (path == '/admin/timetable' || path == '/teacher/timetable' ||
+      path == '/student/timetable') {
+    return 'timetable';
+  }
+  if (path == '/admin/exams' || path.startsWith('/admin/exams/') ||
+      path == '/admin/exam-review' || path.startsWith('/admin/exam-review/') ||
+      path == '/teacher/exams' || path.startsWith('/teacher/exams/') ||
+      path == '/student/exams') {
+    return 'exam_results';
+  }
+  if (path == '/report-card' || path == '/parent/report-card') {
+    return 'report_card';
+  }
+  if (path == '/admin/discipline' || path == '/teacher/discipline' ||
+      path == '/student/discipline' || path == '/parent/discipline') {
+    return 'discipline';
+  }
+  if (path == '/admin/teachers' || path.startsWith('/admin/teachers/') ||
+      path == '/admin/teacher-performance') {
+    return 'employee_manager';
+  }
+  return null;
+}
+
 // ==========================================
 // ROUTER PROVIDER
 // ==========================================
@@ -505,6 +562,25 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (path == '/events/create' &&
           !['ADMIN', 'COLLEGE_ADMIN', 'SUPER_ADMIN'].contains(role)) {
         return fallbackRoute;
+      }
+
+      final requiredModule = _requiredSchoolModuleForPath(path);
+      if (requiredModule != null &&
+          role != 'SUPER_ADMIN' &&
+          !role.startsWith('COLLEGE_')) {
+        final moduleKey = requiredModule.toLowerCase();
+        final isDisabled = user.disabledModules
+            .map((module) => module.toLowerCase())
+            .contains(moduleKey);
+        final isEnabled = user.modules
+            .map((module) => module.toLowerCase())
+            .contains(moduleKey) ||
+            user.modules.contains('*');
+        final legacyDefaultEnabled =
+            const {'fees', 'chat', 'feed', 'careers'}.contains(moduleKey);
+        if (isDisabled || (!isEnabled && !legacyDefaultEnabled)) {
+          return fallbackRoute;
+        }
       }
 
       if (!matchesAny(allowedRoutes)) return fallbackRoute;

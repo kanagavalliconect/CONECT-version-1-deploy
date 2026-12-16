@@ -22,6 +22,12 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtUser } from '../../common/interfaces/jwt-user.interface';
 import { v2 as cloudinary } from 'cloudinary';
 import { StorageEngine } from 'multer';
+import { createWriteStream } from 'node:fs';
+import { unlink } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { feedR2Storage } from './r2-storage.service';
 import {
   ModuleAccessGuard,
   RequireModule,
@@ -113,6 +119,75 @@ const cloudinaryStreamStorage: StorageEngine = {
   },
 };
 
+// Spool each incoming video to a temporary file first so the S3-compatible
+// PutObject call has a known content length without buffering it in memory.
+const feedMediaStorage: StorageEngine = {
+  _handleFile(request: any, file, callback) {
+    let useR2: boolean;
+    try {
+      useR2 = feedR2Storage.hasConfiguration();
+    } catch (error) {
+      callback(error as Error);
+      return;
+    }
+    if (!useR2) {
+      callback(new ServiceUnavailableException('Cloudflare R2 is not configured.'));
+      return;
+    }
+
+    const temporaryPath = join(tmpdir(), `conect-feed-${randomUUID()}`);
+    const output = createWriteStream(temporaryPath, { flags: 'wx' });
+    let size = 0;
+    let finished = false;
+    const cleanup = () => unlink(temporaryPath).catch(() => undefined);
+    const fail = (error: Error) => {
+      if (finished) return;
+      finished = true;
+      output.destroy();
+      void cleanup().finally(() => callback(error));
+    };
+
+    file.stream.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+    });
+    file.stream.once('error', fail);
+    output.once('error', fail);
+    output.once('finish', () => {
+      void (async () => {
+        try {
+          const publicUrl = await feedR2Storage.uploadFile({
+            path: temporaryPath,
+            ownerId: String(request.user?.id ?? 'user'),
+            originalName: file.originalname,
+            contentType: file.mimetype,
+            contentLength: size,
+          });
+          await cleanup();
+          if (finished) return;
+          finished = true;
+          callback(null, {
+            size,
+            publicUrl,
+            mimetype: file.mimetype,
+            originalname: file.originalname,
+          } as Partial<Express.Multer.File>);
+        } catch (error) {
+          fail(error as Error);
+        }
+      })();
+    });
+    file.stream.pipe(output);
+  },
+
+  _removeFile(_request, file: Express.Multer.File, callback) {
+    if (!file.path) {
+      callback(null);
+      return;
+    }
+    void unlink(file.path).then(() => callback(null)).catch(() => callback(null));
+  },
+};
+
 class CreatePostDto {
   @IsString()
   @Length(1, 2000)
@@ -185,17 +260,20 @@ export class FeedsController {
   // ---------------------------------------------------------
 
   @Post()
-  createPost(
+  async createPost(
     @CurrentUser() user: JwtUser,
     @Body() dto: CreatePostDto,
   ) {
+    const mediaUrl = dto.mediaUrl
+      ? await feedR2Storage.uploadDataUri(dto.mediaUrl, user.id, 'feeds', 'post-image')
+      : undefined;
     return this.feeds.createPost(
       user,
       dto.content,
       dto.title,
       dto.category,
       dto.hashtags,
-      dto.mediaUrl,
+      mediaUrl,
     );
   }
 
@@ -206,7 +284,7 @@ export class FeedsController {
 
   @Post('upload-video')
   @UseInterceptors(
-    FileInterceptor('file', { storage: cloudinaryStreamStorage }),
+    FileInterceptor('file', { storage: feedMediaStorage }),
   )
   async uploadVideo(
     @UploadedFile() file: Express.Multer.File,

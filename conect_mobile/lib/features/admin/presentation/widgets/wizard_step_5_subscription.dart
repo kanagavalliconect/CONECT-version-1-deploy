@@ -18,13 +18,14 @@ class _WizardStep5SubscriptionState
   // 1. Make plans mutable so we can update prices from the DB
   List<_Plan> _plans = [];
   bool _loadingPlans = true;
+  String? _plansError;
 
   static const _statuses = ['PENDING', 'ACTIVE', 'SUSPENDED'];
 
   @override
   void initState() {
     super.initState();
-    _fetchPlans(); // Fetch real prices on load
+    _fetchPlans();
 
     // Default subscription dates if not set
     Future.microtask(() {
@@ -44,96 +45,53 @@ class _WizardStep5SubscriptionState
     });
   }
 
-  // 2. Fetch prices from DB
   Future<void> _fetchPlans() async {
     try {
-      final res =
-          await DioClient.instance.client.get('/schools/subscriptions/plans');
-      final dbPlans = res.data as List;
-
+      final res = await DioClient.instance.client
+          .get('/schools/subscriptions/plans?active=true');
+      final rows = (res.data as List).cast<Map>();
+      final colors = [
+        AppColors.accent,
+        AppColors.primary,
+        AppColors.warning,
+        AppColors.purple
+      ];
+      final plans = rows.asMap().entries.map((entry) {
+        final row = entry.value;
+        final modules = (row['modules'] as List? ?? const [])
+            .map((item) =>
+                item['module']?['name']?.toString() ??
+                item['moduleKey'].toString())
+            .toList();
+        return _Plan(
+          name: row['name'].toString(),
+          price: (row['price'] as num? ?? 0).toInt(),
+          features: modules,
+          color: colors[entry.key % colors.length],
+        );
+      }).toList();
+      if (!mounted) return;
       setState(() {
-        _plans = [
-          _Plan(
-            name: 'Basic',
-            price: _findPrice(dbPlans, 'Basic', 9999),
-            features: const [
-              'Digital Diary',
-              'Attendance',
-              'Up to 300 students'
-            ],
-            color: AppColors.accent,
-          ),
-          _Plan(
-            name: 'Standard',
-            price: _findPrice(dbPlans, 'Standard', 24999),
-            features: const [
-              'Everything in Basic',
-              'Fee Management',
-              'Transport & Library',
-              'Up to 800 students'
-            ],
-            color: AppColors.primary,
-          ),
-          _Plan(
-            name: 'Premium',
-            price: _findPrice(dbPlans, 'Premium', 49999),
-            features: const [
-              'Everything in Standard',
-              'Live GPS + Camera',
-              'Admission CRM',
-              'Unlimited students'
-            ],
-            color: AppColors.warning,
-          ),
-          const _Plan(
-            name: 'Custom',
-            price: -1, // -1 means "Contact Sales"
-            features: [
-              'Fully configurable',
-              'White-glove onboarding',
-              'SLA guarantees',
-              'Dedicated support'
-            ],
-            color: AppColors.purple,
-          ),
-        ];
+        _plans = plans;
+        _plansError = plans.isEmpty
+            ? 'No active subscription plans are available.'
+            : null;
         _loadingPlans = false;
       });
-    } catch (_) {
-      // Fallback to default if API fails
+      if (plans.isNotEmpty &&
+          !plans.any((plan) =>
+              plan.name == ref.read(addInstitutionProvider).subscriptionPlan)) {
+        ref.read(addInstitutionProvider.notifier).update(
+              (state) => state.copyWith(subscriptionPlan: plans.first.name),
+            );
+      }
+    } catch (error) {
+      if (!mounted) return;
       setState(() {
-        _plans = [
-          _Plan(
-              name: 'Basic',
-              price: 9999,
-              features: const ['Digital Diary', 'Attendance'],
-              color: AppColors.accent),
-          _Plan(
-              name: 'Standard',
-              price: 24999,
-              features: const ['Fee Management'],
-              color: AppColors.primary),
-          _Plan(
-              name: 'Premium',
-              price: 49999,
-              features: const ['Admission CRM'],
-              color: AppColors.warning),
-          const _Plan(
-              name: 'Custom',
-              price: -1,
-              features: ['Contact sales'],
-              color: AppColors.purple),
-        ];
+        _plansError = 'Unable to load active subscription plans: $error';
         _loadingPlans = false;
       });
     }
-  }
-
-  int _findPrice(List dbPlans, String name, int fallback) {
-    for (final p in dbPlans) {
-      if (p['name'] == name) return (p['price'] as num).toInt();
-    }
-    return fallback;
   }
 
   // 3. The Edit Dialog
@@ -163,10 +121,13 @@ class _WizardStep5SubscriptionState
       ),
     );
 
-    if (newPrice != null && newPrice != plan.price && mounted) {
+    if (newPrice != null &&
+        newPrice >= 0 &&
+        newPrice != plan.price &&
+        mounted) {
       try {
         await DioClient.instance.client.post(
-          '/schools/subscriptions/plans/${plan.name}/price',
+          '/schools/subscriptions/plans/${Uri.encodeComponent(plan.name)}/price',
           data: {'price': newPrice},
         );
         setState(() {
@@ -229,6 +190,20 @@ class _WizardStep5SubscriptionState
 
     if (_loadingPlans) {
       return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_plansError != null) {
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(_plansError!, textAlign: TextAlign.center),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+            onPressed: () {
+              setState(() => _loadingPlans = true);
+              _fetchPlans();
+            },
+            icon: const Icon(Icons.refresh),
+            label: const Text('Retry')),
+      ]);
     }
 
     return Column(
@@ -356,7 +331,6 @@ class _PlanCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isCustom = plan.price == -1;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: GestureDetector(
@@ -408,7 +382,7 @@ class _PlanCard extends StatelessWidget {
                         const SizedBox(width: 8),
                         // 👇 The interactive price pill
                         GestureDetector(
-                          onTap: isCustom ? null : onEditPrice,
+                          onTap: onEditPrice,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 6, vertical: 2),
@@ -420,18 +394,14 @@ class _PlanCard extends StatelessWidget {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  isCustom
-                                      ? 'Contact Sales'
-                                      : '₹${plan.price}/year',
+                                  '₹${plan.price}/year',
                                   style: TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w800,
                                       color: plan.color),
                                 ),
-                                if (!isCustom) ...[
-                                  const SizedBox(width: 4),
-                                  Icon(Icons.edit, size: 10, color: plan.color),
-                                ],
+                                const SizedBox(width: 4),
+                                Icon(Icons.edit, size: 10, color: plan.color),
                               ],
                             ),
                           ),

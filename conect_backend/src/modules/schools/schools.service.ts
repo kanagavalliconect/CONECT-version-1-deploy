@@ -5,30 +5,43 @@ import { JwtUser } from '../../common/interfaces/jwt-user.interface';
 import { DEFAULT_SCHOOL_THEME } from './theme.constants';
 import * as bcrypt from 'bcrypt';
 
-const VALID_MODULES = [
-  'diary', 'attendance', 'fees', 'lms', 'transport', 'library',
-  'hostel', 'discipline', 'camera', 'feed_ads', 'admission_crm',
-  'payroll', 'events', 'games', 'feed', 'careers', 'chat',
+const LEGACY_MODULE_KEYS = [
+  'diary', 'lms', 'library', 'camera', 'feed_ads', 'payroll',
+  'games', 'feed', 'careers',
 ];
 
 const DEFAULT_SCHOOL_MODULE_CATALOG = [
-  ['diary', 'Student Diary', 'Daily updates and family communication.', 'Academic', 'menu_book'],
-  ['attendance', 'Attendance', 'Track student and staff attendance.', 'Academic', 'fact_check'],
-  ['fees', 'Fees Management', 'Manage fee plans, collections, and receipts.', 'Finance', 'receipt_long'],
-  ['lms', 'Learning Management', 'Digital lessons, resources, and assignments.', 'Academic', 'assessment'],
-  ['transport', 'Transport', 'School transport routes and operations.', 'Operations', 'directions_bus'],
-  ['library', 'Library', 'Library resources and circulation.', 'Academic', 'local_library'],
-  ['hostel', 'Hostel', 'Student accommodation management.', 'Operations', 'bed'],
-  ['discipline', 'Discipline', 'Student conduct reports and follow-up.', 'Student Support', 'balance'],
-  ['camera', 'Campus Camera', 'Campus camera and safety tools.', 'Operations', 'videocam'],
-  ['feed_ads', 'Campus Feed Promotions', 'Promoted announcements in the campus feed.', 'Communications', 'campaign'],
-  ['feed', 'Campus Feed', 'Campus posts, photos, and videos.', 'Communications', 'dynamic_feed'],
-  ['careers', 'Campus Careers', 'Browse and manage campus job opportunities.', 'Campus Life', 'work'],
-  ['chat', 'Messages', 'Messages between parents, students, teachers, and staff.', 'Communications', 'chat'],
-  ['admission_crm', 'Admissions CRM', 'Admission enquiries and applicant follow-up.', 'Admissions', 'person_add'],
-  ['payroll', 'Payroll', 'Staff payroll and payment administration.', 'Finance', 'payments'],
-  ['events', 'Events', 'Create and manage school events.', 'Campus Life', 'event'],
-  ['games', 'Games', 'Student games and engagement activities.', 'Campus Life', 'sports_esports'],
+  ['attendance', 'Attendance', 'Track and manage student attendance.', 'Academic Management', 'fact_check'],
+  ['homework', 'Homework', 'Manage daily homework and submissions.', 'Academic Management', 'menu_book'],
+  ['timetable', 'Timetable', 'View and manage class schedules.', 'Academic Management', 'calendar_month'],
+  ['exam_timetable', 'Exam Timetable', 'Organise examination schedules.', 'Academic Management', 'event_note'],
+  ['lesson_plan', 'Lesson Plan', 'Plan lessons and classroom activities.', 'Academic Management', 'edit_note'],
+  ['question_bank', 'Question Bank', 'Access questions and learning resources.', 'Academic Management', 'library_books'],
+  ['virtual_classroom', 'Virtual Classroom', 'Conduct online learning sessions.', 'Academic Management', 'video_call'],
+  ['exam_results', 'Exam Results', 'View and manage examination results.', 'Student Progress & Opportunities', 'description'],
+  ['report_card', 'Report Card', 'Maintain student academic report cards.', 'Student Progress & Opportunities', 'assessment'],
+  ['discipline', 'Discipline', 'Manage student behaviour and discipline records.', 'Student Progress & Opportunities', 'shield'],
+  ['scholarship', 'Scholarship', 'Manage scholarship details and eligibility.', 'Student Progress & Opportunities', 'school'],
+  ['credits', 'Credits', 'Award points for student achievements.', 'Student Progress & Opportunities', 'military_tech'],
+  ['campus_interview', 'Campus Interview', 'Manage campus interview activities.', 'Student Progress & Opportunities', 'work'],
+  ['transport', 'Transport', 'Manage transport routes and vehicle details.', 'Campus Life & Facilities', 'directions_bus'],
+  ['gps_tracking', 'GPS Tracking', 'Track, monitor routes, and view arrival times.', 'Campus Life & Facilities', 'location_on'],
+  ['events', 'Upcoming Events', 'Share campus events and important activities.', 'Campus Life & Facilities', 'celebration'],
+  ['hostel', 'Hostel', 'Manage hostel facilities and student records.', 'Campus Life & Facilities', 'hotel'],
+  ['lost_found', 'Lost & Found', 'Record and track lost and found belongings.', 'Campus Life & Facilities', 'search'],
+  ['gallery', 'Gallery', 'Share memorable campus moments.', 'Campus Life & Facilities', 'photo_library'],
+  ['school_store', 'School Store', 'Order uniforms, stationery, and supplies.', 'Campus Life & Facilities', 'store'],
+  ['task_management', 'Task Management', 'Assign and monitor institutional tasks.', 'Administration & Operations', 'checklist'],
+  ['leave_management', 'Leave Management', 'Manage student and employee leave requests.', 'Administration & Operations', 'event_busy'],
+  ['employee_manager', 'Employee Manager', 'Manage employee information and records.', 'Administration & Operations', 'groups'],
+  ['postal_records', 'Postal Records', 'Maintain incoming and outgoing postal records.', 'Administration & Operations', 'mail'],
+  ['form_builder', 'Form Builder', 'Create and manage digital forms.', 'Administration & Operations', 'post_add'],
+  ['visitor_pass', 'Visitor Pass', 'Manage visitor entries and access passes.', 'Administration & Operations', 'confirmation_number'],
+  ['admission_crm', 'Admission', 'Manage student admission processes.', 'Admissions, Finance & Communication', 'school'],
+  ['fees', 'Fees', 'Manage fee structures and payments.', 'Admissions, Finance & Communication', 'account_balance_wallet'],
+  ['online_payment', 'Online Payment', 'Make secure online fee payments.', 'Admissions, Finance & Communication', 'credit_card'],
+  ['feedback', 'Feedback', 'Collect and manage feedback.', 'Admissions, Finance & Communication', 'chat_bubble_outline'],
+  ['chat', 'Messenger', 'Communication between parents and teachers.', 'Admissions, Finance & Communication', 'forum'],
 ].map(([key, name, description, category, icon], index) => ({
   key,
   name,
@@ -40,6 +53,11 @@ const DEFAULT_SCHOOL_MODULE_CATALOG = [
   isCore: false,
   displayOrder: (index + 1) * 10,
 }));
+
+const SCHOOL_MANAGED_MODULE_KEYS = DEFAULT_SCHOOL_MODULE_CATALOG.map(
+  (module) => module.key,
+);
+const VALID_MODULES = new Set([...SCHOOL_MANAGED_MODULE_KEYS, ...LEGACY_MODULE_KEYS]);
 
 export const PLAN_PRICES: Record<string, number> = {
   Basic: 9999,
@@ -255,6 +273,53 @@ export class SchoolsService {
         },
       });
 
+      const selectedPlan = await tx.subscriptionPlan.findFirst({
+        where: {
+          name: { equals: dto.subscriptionPlan ?? 'Basic', mode: 'insensitive' },
+        },
+        include: { modules: true },
+      });
+      if (!selectedPlan) {
+        throw new BadRequestException('Select an available subscription plan');
+      }
+      if (!selectedPlan.active) {
+        throw new BadRequestException('The selected subscription plan is inactive');
+      }
+      if (selectedPlan) {
+        const startsAt = dto.subscriptionStart
+          ? new Date(dto.subscriptionStart)
+          : new Date();
+        const rawExpiry = dto.subscriptionEnd
+          ? new Date(dto.subscriptionEnd)
+          : new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+        const expiresAt = new Date(Date.UTC(
+          rawExpiry.getUTCFullYear(), rawExpiry.getUTCMonth(), rawExpiry.getUTCDate(),
+          23, 59, 59, 999,
+        ));
+        await tx.institutionSubscription.create({
+          data: { schoolId: school.id, planId: selectedPlan.id, startsAt, expiresAt },
+        });
+        await tx.school.update({
+          where: { id: school.id },
+          data: {
+            subscriptionPlan: selectedPlan.name,
+            subscriptionStart: startsAt,
+            subscriptionEnd: expiresAt,
+          },
+        });
+        const included = new Set(selectedPlan.modules.map((module) => module.moduleKey));
+        const requestedModules = new Map(
+          (dto.modules ?? []).map((module) => [module.moduleKey, module.enabled === 'true']),
+        );
+        await tx.schoolModule.createMany({
+          data: SCHOOL_MANAGED_MODULE_KEYS.map((moduleKey) => ({
+            schoolId: school.id,
+            moduleKey,
+            enabled: included.has(moduleKey) && (requestedModules.get(moduleKey) ?? true),
+          })),
+        });
+      }
+
       const admin = await tx.user.create({
         data: {
           email: normalizedAdminEmail,
@@ -285,15 +350,17 @@ export class SchoolsService {
       });
 
       const modules = dto.modules ?? [];
-      for (const mod of modules) {
-        if (!VALID_MODULES.includes(mod.moduleKey)) continue;
-        await tx.schoolModule.create({
-          data: {
-            schoolId: school.id,
-            moduleKey: mod.moduleKey,
-            enabled: mod.enabled === 'true',
-          },
-        });
+      if (!selectedPlan) {
+        for (const mod of modules) {
+          if (!VALID_MODULES.has(mod.moduleKey)) continue;
+          await tx.schoolModule.create({
+            data: {
+              schoolId: school.id,
+              moduleKey: mod.moduleKey,
+              enabled: mod.enabled === 'true',
+            },
+          });
+        }
       }
 
       await tx.auditLog.create({
@@ -543,12 +610,25 @@ export class SchoolsService {
     const school = await this.prisma.school.findUnique({ where: { id: schoolId } });
     if (!school) throw new NotFoundException('School not found');
 
-    await this.prisma.$transaction(async (tx) => {
-      await tx.schoolModule.deleteMany({ where: { schoolId } });
+    const plan = school.institutionType === 'SCHOOL'
+      ? await this.prisma.institutionSubscription.findUnique({
+          where: { schoolId },
+          include: { plan: { include: { modules: { select: { moduleKey: true } } } } },
+        })
+      : null;
+    const planModules = plan
+      ? new Set(plan.plan.modules.map((module) => module.moduleKey))
+      : null;
 
+    await this.prisma.$transaction(async (tx) => {
       for (const m of modules) {
-        await tx.schoolModule.create({
-          data: { schoolId, moduleKey: m.moduleKey, enabled: m.enabled },
+        if (!VALID_MODULES.has(m.moduleKey)) continue;
+        const enabled = m.enabled &&
+          (!planModules || !SCHOOL_MANAGED_MODULE_KEYS.includes(m.moduleKey) || planModules.has(m.moduleKey));
+        await tx.schoolModule.upsert({
+          where: { schoolId_moduleKey: { schoolId, moduleKey: m.moduleKey } },
+          create: { schoolId, moduleKey: m.moduleKey, enabled },
+          update: { enabled, updatedBy: actor.id },
         });
       }
 
@@ -846,7 +926,16 @@ export class SchoolsService {
         this.prisma.module.upsert({
           where: { key: module.key },
           create: module,
-          update: {},
+          update: {
+            name: module.name,
+            description: module.description,
+            price: module.price,
+            defaultPrice: module.defaultPrice,
+            category: module.category,
+            icon: module.icon,
+            isCore: module.isCore,
+            displayOrder: module.displayOrder,
+          },
         }),
       ),
     );
@@ -854,7 +943,8 @@ export class SchoolsService {
   async getModuleCatalog() {
     await this.ensureSchoolModuleCatalog();
     return this.prisma.module.findMany({
-      orderBy: [{ category: 'asc' }, { displayOrder: 'asc' }],
+      where: { key: { in: SCHOOL_MANAGED_MODULE_KEYS } },
+      orderBy: { displayOrder: 'asc' },
     });
   }
 
@@ -871,7 +961,8 @@ export class SchoolsService {
 
     await this.ensureSchoolModuleCatalog();
     const catalog = await this.prisma.module.findMany({
-      orderBy: [{ category: 'asc' }, { displayOrder: 'asc' }],
+      where: { key: { in: SCHOOL_MANAGED_MODULE_KEYS } },
+      orderBy: { displayOrder: 'asc' },
     });
     const schoolModules = await this.prisma.schoolModule.findMany({
       where: { schoolId },
@@ -890,7 +981,7 @@ export class SchoolsService {
         icon: mod.icon,
         defaultPrice: mod.defaultPrice,
         isCore: mod.isCore,
-        enabled: sm?.enabled ?? ['feed', 'careers', 'fees', 'chat'].includes(mod.key),
+        enabled: sm?.enabled ?? ['fees', 'chat'].includes(mod.key),
         activatedAt: sm?.activatedAt?.toISOString() ?? null,
         expiresAt: sm?.expiresAt?.toISOString() ?? null,
         price: sm?.price ?? null,
@@ -908,7 +999,7 @@ export class SchoolsService {
       totalModules: catalog.length,
       enabledCount: catalog.filter((mod) =>
         moduleMap.get(mod.key)?.enabled ??
-          ['feed', 'careers', 'fees', 'chat'].includes(mod.key),
+          ['fees', 'chat'].includes(mod.key),
       ).length,
     };
   }
@@ -935,6 +1026,9 @@ export class SchoolsService {
 
     const module = await this.prisma.module.findUnique({ where: { key: moduleKey } });
     if (!module) throw new NotFoundException('Module not found');
+    if (enabled && !(await this.isModuleIncludedInAssignedPlan(schoolId, moduleKey))) {
+      throw new ConflictException('This module is not included in the institution\'s subscription plan.');
+    }
     if (module.isCore && !enabled) {
       throw new ConflictException('Core modules cannot be disabled');
     }
@@ -1052,6 +1146,7 @@ export class SchoolsService {
   }
 
   async hasModule(schoolId: string, moduleKey: string): Promise<boolean> {
+    if (!(await this.isModuleIncludedInAssignedPlan(schoolId, moduleKey))) return false;
     const record = await this.prisma.schoolModule.findUnique({
       where: { schoolId_moduleKey: { schoolId, moduleKey } },
     });
@@ -1064,6 +1159,29 @@ export class SchoolsService {
     // them available for existing institutions unless Super Admin explicitly
     // creates a disabled module record.
     return ['feed', 'careers', 'fees', 'chat'].includes(moduleKey);
+  }
+
+  private async isModuleIncludedInAssignedPlan(schoolId: string, moduleKey: string): Promise<boolean> {
+    if (!SCHOOL_MANAGED_MODULE_KEYS.includes(moduleKey)) return true;
+    const subscription = await this.prisma.institutionSubscription.findUnique({
+      where: { schoolId },
+      select: { plan: { select: { modules: { where: { moduleKey }, select: { id: true } } } } },
+    });
+    if (subscription) return subscription.plan.modules.length > 0;
+
+    // Backward compatibility for School institutions created before
+    // InstitutionSubscription was introduced. Their assigned plan is stored
+    // on School.subscriptionPlan, so plan module removals must still apply.
+    const school = await this.prisma.school.findFirst({
+      where: { id: schoolId, institutionType: 'SCHOOL' },
+      select: { subscriptionPlan: true },
+    });
+    if (!school) return true;
+    const legacyPlan = await this.prisma.subscriptionPlan.findFirst({
+      where: { name: { equals: school.subscriptionPlan, mode: 'insensitive' } },
+      select: { modules: { where: { moduleKey }, select: { id: true } } },
+    });
+    return !legacyPlan || legacyPlan.modules.length > 0;
   }
 
   async getAllPayments() {
@@ -1094,23 +1212,63 @@ export class SchoolsService {
     id: string,
     body: { subscriptionPlan: string; subscriptionStart?: string; subscriptionEnd?: string },
   ) {
-    return this.prisma.school.update({
-      where: { id },
-      data: {
-        subscriptionPlan: body.subscriptionPlan,
-        subscriptionStart: body.subscriptionStart ? new Date(body.subscriptionStart) : undefined,
-        subscriptionEnd: body.subscriptionEnd ? new Date(body.subscriptionEnd) : undefined,
-      },
+    const school = await this.prisma.school.findFirst({
+      where: { id, institutionType: 'SCHOOL' },
+      select: { id: true, subscription: { select: { startsAt: true, expiresAt: true } } },
+    });
+    if (!school) throw new NotFoundException('School institution not found');
+    const plan = await this.prisma.subscriptionPlan.findFirst({
+      where: { name: { equals: body.subscriptionPlan, mode: 'insensitive' }, active: true },
+      select: { id: true },
+    });
+    if (!plan) throw new BadRequestException('Select an active subscription plan');
+    const startsAt = body.subscriptionStart ? new Date(body.subscriptionStart) : school.subscription?.startsAt ?? new Date();
+    const expiryInput = body.subscriptionEnd ? new Date(body.subscriptionEnd) : school.subscription?.expiresAt ?? new Date(Date.now() + 365 * 86400000);
+    if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(expiryInput.getTime())) {
+      throw new BadRequestException('Invalid subscription date');
+    }
+    const expiresAt = new Date(Date.UTC(expiryInput.getUTCFullYear(), expiryInput.getUTCMonth(), expiryInput.getUTCDate(), 23, 59, 59, 999));
+    if (expiresAt < startsAt) throw new BadRequestException('Expiry date must be on or after the start date');
+    return this.prisma.$transaction(async (tx) => {
+      await tx.institutionSubscription.upsert({
+        where: { schoolId: id },
+        create: { schoolId: id, planId: plan.id, startsAt, expiresAt },
+        update: { planId: plan.id, startsAt, expiresAt },
+      });
+      const selected = await tx.subscriptionPlanModule.findMany({
+        where: { planId: plan.id }, select: { moduleKey: true },
+      });
+      const allowed = new Set(selected.map((module) => module.moduleKey));
+      for (const moduleKey of SCHOOL_MANAGED_MODULE_KEYS) {
+        await tx.schoolModule.upsert({
+          where: { schoolId_moduleKey: { schoolId: id, moduleKey } },
+          create: { schoolId: id, moduleKey, enabled: allowed.has(moduleKey) },
+          update: { enabled: allowed.has(moduleKey), updatedBy: 'SUBSCRIPTION_PLAN' },
+        });
+      }
+      return tx.school.update({
+        where: { id },
+        data: {
+          subscriptionPlan: body.subscriptionPlan,
+          subscriptionStart: startsAt,
+          subscriptionEnd: expiresAt,
+        },
+      });
     });
   }
 
   async updatePlanPrice(name: string, price: number) {
-    const valid = ['Basic', 'Standard', 'Premium', 'Custom'];
-    if (!valid.includes(name)) {
-      throw new ConflictException(`Invalid plan name: ${name}`);
+    if (!Number.isInteger(price) || price < 0) {
+      throw new BadRequestException('Plan price must be a non-negative integer');
     }
-    PLAN_PRICES[name] = price;
-    return { success: true, name, price };
+    const plan = await this.prisma.subscriptionPlan.findFirst({
+      where: { name: { equals: name, mode: 'insensitive' } },
+    });
+    if (!plan) throw new NotFoundException(`Subscription plan "${name}" not found`);
+    return this.prisma.subscriptionPlan.update({
+      where: { id: plan.id },
+      data: { price },
+    });
   }
 
   async updateModulePrice(key: string, price: number) {

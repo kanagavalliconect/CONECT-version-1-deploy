@@ -34,6 +34,7 @@ import { AboutSchoolModule } from './modules/about-school/about-school.module';
 import { AdmissionsModule } from './modules/admissions/admissions.module';
 import { CommunityModule } from './modules/community/community.module';
 import { StoreModule } from './modules/store/store.module';
+import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -70,6 +71,7 @@ import { StoreModule } from './modules/store/store.module';
     AboutSchoolModule,
     CommunityModule,
     StoreModule,
+    SubscriptionsModule,
     
   ],
   controllers: [

@@ -105,16 +105,18 @@ model School {
   storeCarts                 StoreCart[]
   storeInventoryChanges      StoreInventoryChange[]
 
-  users         User[]
-  posts         Post[]
-  reportedPosts ReportedPost[]
-  events        Event[]
-  jobs          Job[]
-  fees          Fee[]
-  attendances   Attendance[]
-  homeworks     Homework[]
-  modules       SchoolModule[]
-  theme         Theme?
+  users                     User[]
+  posts                     Post[]
+  reportedPosts             ReportedPost[]
+  events                    Event[]
+  jobs                      Job[]
+  fees                      Fee[]
+  attendances               Attendance[]
+  homeworks                 Homework[]
+  modules                   SchoolModule[]
+  subscription              InstitutionSubscription?
+  subscriptionNotifications SubscriptionNotification[]
+  theme                     Theme?
 
   managerAssignments ManagerAssignment[]
 
@@ -376,15 +378,18 @@ model Notification {
   recipient User  @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
   actor     User? @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
 
-  type       String // FOLLOW, LIKE, COMMENT, MESSAGE, etc.
-  title      String
-  message    String
-  entityId   String?
-  entityType String?
+  type                       String // FOLLOW, LIKE, COMMENT, MESSAGE, etc.
+  title                      String
+  message                    String
+  entityId                   String?
+  entityType                 String?
+  subscriptionNotificationId String?
+  subscriptionNotification   SubscriptionNotification? @relation(fields: [subscriptionNotificationId], references: [id], onDelete: SetNull)
 
   isRead    Boolean  @default(false)
   createdAt DateTime @default(now())
 
+  @@unique([recipientId, subscriptionNotificationId])
   @@index([recipientId, isRead, createdAt])
   @@index([actorId])
 }
@@ -598,11 +603,11 @@ model Job {
 }
 
 model JobApplication {
-  id        String   @id @default(cuid())
-  jobId     String
-  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  userId    String
-  user      User     @relation(fields: [userId], references: [id])
+  id             String   @id @default(cuid())
+  jobId          String
+  job            Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User     @relation(fields: [userId], references: [id])
   resumeUrl      String
   resumeFileName String?
   applicantName  String?
@@ -610,7 +615,7 @@ model JobApplication {
   applicantPhone String?
   experience     String?
   linkedin       String?
-  createdAt DateTime @default(now())
+  createdAt      DateTime @default(now())
 
   @@unique([jobId, userId])
 }
@@ -711,6 +716,11 @@ enum AttendanceStatus {
   LEAVE
 }
 
+enum AttendanceSession {
+  MORNING
+  EVENING
+}
+
 model Attendance {
   id                     String                          @id @default(cuid())
   schoolId               String
@@ -718,7 +728,8 @@ model Attendance {
   studentId              String
   student                User                            @relation(fields: [studentId], references: [id])
   date                   DateTime
-  status                 AttendanceStatus                @default(PRESENT) // 👈 ONLY ONE
+  session                AttendanceSession              @default(MORNING)
+  status                 AttendanceStatus                @default(PRESENT)
   gate                   String?
   checkIn                DateTime?
   checkOut               DateTime?
@@ -730,6 +741,7 @@ model Attendance {
   createdAt              DateTime                        @default(now())
 
   @@index([schoolId, studentId, date])
+  @@index([schoolId, studentId, date, session])
   @@index([schoolId, date, status])
 }
 
@@ -740,13 +752,14 @@ model TeacherAttendance {
   teacherId String
   teacher   User      @relation("TeacherAttendance", fields: [teacherId], references: [id], onDelete: Cascade)
   date      DateTime
+  session   AttendanceSession @default(MORNING)
   status    String    @default("PRESENT") // PRESENT | ABSENT | LATE | LEAVE
   checkIn   DateTime?
   checkOut  DateTime?
   note      String?
   createdAt DateTime  @default(now())
 
-  @@unique([teacherId, date])
+  @@unique([teacherId, date, session])
   @@index([schoolId, date])
   @@index([schoolId, date, status])
 }
@@ -955,19 +968,80 @@ model ManagerActivity {
 }
 
 model Module {
-  id           String   @id @default(uuid())
-  key          String   @unique
-  name         String
-  description  String?
-  price        Int      @default(0)
-  defaultPrice Int      @default(0)
-  category     String   @default("Core")
-  icon         String?
-  isCore       Boolean  @default(false)
-  displayOrder Int      @default(0)
-  createdAt    DateTime @default(now())
+  id              String                   @id @default(uuid())
+  key             String                   @unique
+  name            String
+  description     String?
+  price           Int                      @default(0)
+  defaultPrice    Int                      @default(0)
+  category        String                   @default("Core")
+  icon            String?
+  isCore          Boolean                  @default(false)
+  displayOrder    Int                      @default(0)
+  createdAt       DateTime                 @default(now())
+  planAssignments SubscriptionPlanModule[]
 
   @@map("modules")
+}
+
+model SubscriptionPlan {
+  id           String                    @id @default(cuid())
+  name         String                    @unique
+  description  String?
+  price        Int                       @default(0)
+  active       Boolean                   @default(true)
+  isDefault    Boolean                   @default(false)
+  createdAt    DateTime                  @default(now())
+  updatedAt    DateTime                  @updatedAt
+  modules      SubscriptionPlanModule[]
+  institutions InstitutionSubscription[]
+
+  @@index([active, name])
+}
+
+model SubscriptionPlanModule {
+  id        String           @id @default(cuid())
+  planId    String
+  plan      SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  moduleKey String
+  module    Module           @relation(fields: [moduleKey], references: [key], onDelete: Restrict)
+  sortOrder Int              @default(0)
+  createdAt DateTime         @default(now())
+
+  @@unique([planId, moduleKey])
+  @@index([moduleKey])
+}
+
+model InstitutionSubscription {
+  id        String           @id @default(cuid())
+  schoolId  String           @unique
+  school    School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  planId    String
+  plan      SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  startsAt  DateTime
+  expiresAt DateTime
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@index([planId, expiresAt])
+  @@index([expiresAt])
+}
+
+model SubscriptionNotification {
+  id            String         @id @default(cuid())
+  schoolId      String
+  school        School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  planName      String
+  expiryDate    DateTime       @db.Date
+  reminderDate  DateTime       @db.Date
+  daysRemaining Int
+  title         String
+  message       String
+  createdAt     DateTime       @default(now())
+  notifications Notification[]
+
+  @@unique([schoolId, reminderDate])
+  @@index([createdAt])
 }
 
 model GamePuzzle {
@@ -1543,8 +1617,8 @@ model ExamSubject {
   classRoom   ClassRoom @relation(fields: [classRoomId], references: [id], onDelete: Cascade)
 
   subjectName String
-  maxMarks    Int    @default(100)
-  passMarks   Int    @default(33)
+  maxMarks    Int       @default(100)
+  passMarks   Int       @default(33)
   examDate    DateTime?
   startTime   String?
   endTime     String?

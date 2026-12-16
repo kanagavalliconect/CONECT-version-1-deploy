@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/network/dio_client.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../providers/add_institution_provider.dart';
 import 'wizard_shared_widgets.dart';
@@ -13,112 +14,75 @@ class WizardStep6Modules extends ConsumerStatefulWidget {
 }
 
 class _WizardStep6ModulesState extends ConsumerState<WizardStep6Modules> {
-  static const _modules = [
-    _Mod(
-      key: 'diary',
-      name: 'Digital School Diary',
-      desc: 'Daily activities, notes, and student journal',
-      icon: Icons.menu_book_rounded,
-    ),
-    _Mod(
-      key: 'attendance',
-      name: 'Biometric & QR Attendance',
-      desc: 'Fingerprint, face, and QR-based entry logging',
-      icon: Icons.fingerprint_rounded,
-    ),
-    _Mod(
-      key: 'fees',
-      name: 'Fee Payment & Installments',
-      desc: 'Online fee collection with EMI options',
-      icon: Icons.receipt_long_rounded,
-    ),
-    _Mod(
-      key: 'lms',
-      name: 'LMS & Interactive Quizzes',
-      desc: 'Lesson plans, homework, and gamified quizzes',
-      icon: Icons.school_rounded,
-    ),
-    _Mod(
-      key: 'transport',
-      name: 'Transport Fleet & Live GPS',
-      desc: 'Real-time bus tracking for parents',
-      icon: Icons.directions_bus_rounded,
-    ),
-    _Mod(
-      key: 'library',
-      name: 'Library & Barcode Catalog',
-      desc: 'Book issue, return, and inventory tracking',
-      icon: Icons.local_library_rounded,
-    ),
-    _Mod(
-      key: 'hostel',
-      name: 'Hostel & RFID Canteen',
-      desc: 'Room allocation and smart meal cards',
-      icon: Icons.bed_rounded,
-    ),
-    _Mod(
-      key: 'discipline',
-      name: 'Discipline & Merit/Demerit',
-      desc: 'Behaviour tracking with reward system',
-      icon: Icons.balance_rounded,
-    ),
-    _Mod(
-      key: 'camera',
-      name: 'Live Camera Grooming Scanner',
-      desc: 'AI-powered grooming and uniform checks',
-      icon: Icons.videocam_rounded,
-    ),
-    _Mod(
-      key: 'feed_ads',
-      name: 'Campus Feed Advertisement',
-      desc: 'Sponsored posts in the campus social feed',
-      icon: Icons.campaign_rounded,
-    ),
-    _Mod(
-      key: 'feed',
-      name: 'Campus Feed',
-      desc: 'Campus posts, photos, and videos',
-      icon: Icons.dynamic_feed_rounded,
-    ),
-    _Mod(
-      key: 'careers',
-      name: 'Campus Careers',
-      desc: 'Browse and manage campus opportunities',
-      icon: Icons.work_rounded,
-    ),
-    _Mod(
-      key: 'admission_crm',
-      name: 'Admission & CRM Pipeline',
-      desc: 'Lead management and enrollment funnel',
-      icon: Icons.person_add_rounded,
-    ),
-    _Mod(
-      key: 'payroll',
-      name: 'Staff Profiles & Payroll',
-      desc: 'Employee records, slips, and attendance',
-      icon: Icons.payments_rounded,
-    ),
-  ];
+  List<_Mod> _modules = [];
+  Set<String> _planModules = {};
+  bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    // Enable all modules by default
-    Future.microtask(() {
-      final s = ref.read(addInstitutionProvider);
-      if (s.modules.isEmpty) {
-        final defaults = {for (final m in _modules) m.key: true};
-        ref.read(addInstitutionProvider.notifier).update(
-              (s) => s.copyWith(modules: defaults),
-            );
-      }
+    _loadModules();
+  }
+
+  Future<void> _loadModules() async {
+    setState(() {
+      _loading = true;
+      _error = null;
     });
+    try {
+      final results = await Future.wait([
+        DioClient.instance.client.get('/schools/modules/catalog'),
+        DioClient.instance.client
+            .get('/schools/subscriptions/plans?active=true'),
+      ]);
+      final modules = (results[0].data as List).map((row) {
+        final item = Map<String, dynamic>.from(row as Map);
+        return _Mod(
+          key: item['key'].toString(),
+          name: item['name'].toString(),
+          desc: item['description']?.toString() ?? '',
+          icon: Icons.extension_rounded,
+        );
+      }).toList();
+      final plans = (results[1].data as List).cast<Map>();
+      final selected = plans.where((plan) =>
+          plan['name'].toString() ==
+          ref.read(addInstitutionProvider).subscriptionPlan);
+      final plan = selected.isEmpty ? null : selected.first;
+      final included = ((plan?['modules'] as List?) ?? const [])
+          .map((row) => (row as Map)['moduleKey'].toString())
+          .toSet();
+      if (!mounted) return;
+      setState(() {
+        _modules = modules;
+        _planModules = included;
+        _loading = false;
+      });
+      final current = ref.read(addInstitutionProvider);
+      final values = <String, bool>{
+        for (final module in modules)
+          module.key: included.contains(module.key)
+              ? current.modules[module.key] ?? true
+              : false,
+      };
+      ref.read(addInstitutionProvider.notifier).update(
+            (state) => state.copyWith(modules: values),
+          );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.toString();
+        _loading = false;
+      });
+    }
   }
 
   void _toggle(String key) {
     HapticFeedback.selectionClick();
     final s = ref.read(addInstitutionProvider);
     final newModules = Map<String, bool>.from(s.modules);
+    if (!_planModules.contains(key)) return;
     newModules[key] = !(newModules[key] ?? false);
     ref.read(addInstitutionProvider.notifier).update(
           (s) => s.copyWith(modules: newModules),
@@ -127,7 +91,9 @@ class _WizardStep6ModulesState extends ConsumerState<WizardStep6Modules> {
 
   void _selectAll(bool enable) {
     HapticFeedback.mediumImpact();
-    final newModules = {for (final m in _modules) m.key: enable};
+    final newModules = {
+      for (final m in _modules) m.key: enable && _planModules.contains(m.key),
+    };
     ref.read(addInstitutionProvider.notifier).update(
           (s) => s.copyWith(modules: newModules),
         );
@@ -136,8 +102,24 @@ class _WizardStep6ModulesState extends ConsumerState<WizardStep6Modules> {
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(addInstitutionProvider);
-    final enabledCount = s.modules.values.where((v) => v == true).length;
-    final allEnabled = enabledCount == _modules.length;
+    ref.listen(addInstitutionProvider.select((state) => state.subscriptionPlan),
+        (previous, next) {
+      if (previous != next) _loadModules();
+    });
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_error != null) {
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        Text('Unable to load school modules: $_error',
+            textAlign: TextAlign.center),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+            onPressed: _loadModules,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Retry')),
+      ]);
+    }
+    final enabledCount = _modules.where((m) => s.modules[m.key] == true).length;
+    final allEnabled = enabledCount == _planModules.length;
     final noneEnabled = enabledCount == 0;
 
     return Column(
@@ -145,7 +127,8 @@ class _WizardStep6ModulesState extends ConsumerState<WizardStep6Modules> {
       children: [
         WizardSectionTitle(
           title: 'Configure Modules',
-          subtitle: '$enabledCount of ${_modules.length} modules enabled',
+          subtitle:
+              '$enabledCount of ${_planModules.length} modules in the selected plan enabled · ${_modules.length} modules available',
         ),
 
         // Select all / disable all
@@ -187,6 +170,7 @@ class _WizardStep6ModulesState extends ConsumerState<WizardStep6Modules> {
         // Modules list
         ..._modules.map((m) {
           final enabled = s.modules[m.key] == true;
+          final included = _planModules.contains(m.key);
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Container(
@@ -237,7 +221,9 @@ class _WizardStep6ModulesState extends ConsumerState<WizardStep6Modules> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          m.desc,
+                          included
+                              ? m.desc
+                              : 'Not included in ${s.subscriptionPlan}',
                           style: TextStyle(
                             fontSize: 11,
                             color: AppColors.textMuted,
@@ -249,7 +235,7 @@ class _WizardStep6ModulesState extends ConsumerState<WizardStep6Modules> {
                   ),
                   Switch(
                     value: enabled,
-                    onChanged: (_) => _toggle(m.key),
+                    onChanged: included ? (_) => _toggle(m.key) : null,
                     activeColor: AppColors.primary,
                   ),
                 ],

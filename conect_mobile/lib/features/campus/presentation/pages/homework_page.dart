@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -129,7 +128,6 @@ class _HomeworkPageState extends ConsumerState<HomeworkPage> {
                         ),
                       ),
                       const SizedBox(height: 18),
-
                       const Text(
                         'Your Answer',
                         style: TextStyle(
@@ -151,9 +149,7 @@ class _HomeworkPageState extends ConsumerState<HomeworkPage> {
                           alignLabelWithHint: true,
                         ),
                       ),
-
                       const SizedBox(height: 20),
-
                       const Text(
                         'Attachments',
                         style: TextStyle(
@@ -177,7 +173,6 @@ class _HomeworkPageState extends ConsumerState<HomeworkPage> {
                         ),
                       ),
                       const SizedBox(height: 10),
-
                       SizedBox(
                         width: double.infinity,
                         child: OutlinedButton.icon(
@@ -186,7 +181,6 @@ class _HomeworkPageState extends ConsumerState<HomeworkPage> {
                           label: const Text('Choose Files'),
                         ),
                       ),
-
                       if (selectedFiles.isNotEmpty) ...[
                         const SizedBox(height: 12),
                         Text(
@@ -341,8 +335,7 @@ class _HomeworkPageState extends ConsumerState<HomeworkPage> {
           onSendProgress: (sent, total) {
             if (total > 0 && mounted) {
               setState(() {
-                _uploadProgress =
-                    (i + (sent / total)) / files.length;
+                _uploadProgress = (i + (sent / total)) / files.length;
               });
             }
           },
@@ -476,14 +469,14 @@ class _HomeworkPageState extends ConsumerState<HomeworkPage> {
           ),
         ),
         data: (items) {
-          final submittedCount =
-              items.where((item) => item.submitted).length;
+          final submittedCount = items.where((item) => item.submitted).length;
           final pendingCount = items.length - submittedCount;
 
           if (items.isEmpty) {
             return RefreshIndicator(
               onRefresh: () async {
-                await ref.refresh(homeworkProvider.future);
+                ref.invalidate(homeworkProvider);
+                await ref.read(homeworkProvider.future);
               },
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -521,27 +514,27 @@ class _HomeworkPageState extends ConsumerState<HomeworkPage> {
 
           return RefreshIndicator(
             onRefresh: () async {
-              await ref.refresh(homeworkProvider.future);
+              ref.invalidate(homeworkProvider);
+              await ref.read(homeworkProvider.future);
             },
-            child: ListView(
+            child: ListView.builder(
               padding: const EdgeInsets.all(16),
-              children: [
-                _buildSummary(
-                  items.length,
-                  submittedCount,
-                  pendingCount,
-                ),
-                const SizedBox(height: 20),
-                const Text(
-                  'Assigned Homework',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ...items.map(_buildHomeworkCard),
-              ],
+              itemCount: 4 + items.length,
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  return _buildSummary(
+                      items.length, submittedCount, pendingCount);
+                }
+                if (index == 1) return const SizedBox(height: 20);
+                if (index == 2) {
+                  return const Text(
+                    'Assigned Homework',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                  );
+                }
+                if (index == 3) return const SizedBox(height: 12);
+                return _buildHomeworkCard(items[index - 4]);
+              },
             ),
           );
         },
@@ -712,8 +705,7 @@ class _HomeworkPageState extends ConsumerState<HomeworkPage> {
                 'Teacher',
                 homework.teacherName!,
               ),
-            if (homework.className != null &&
-                homework.className!.isNotEmpty)
+            if (homework.className != null && homework.className!.isNotEmpty)
               _infoRow(
                 Icons.school_outlined,
                 'Class',
@@ -733,8 +725,7 @@ class _HomeworkPageState extends ConsumerState<HomeworkPage> {
                 homework.marks!.toString(),
               ),
             ],
-            if (homework.feedback != null &&
-                homework.feedback!.isNotEmpty) ...[
+            if (homework.feedback != null && homework.feedback!.isNotEmpty) ...[
               const SizedBox(height: 10),
               Container(
                 width: double.infinity,
@@ -841,9 +832,8 @@ class _HomeworkPageState extends ConsumerState<HomeworkPage> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
-                  onPressed: isSubmitting
-                      ? null
-                      : () => _submitHomework(homework),
+                  onPressed:
+                      isSubmitting ? null : () => _submitHomework(homework),
                   icon: isSubmitting
                       ? const SizedBox(
                           height: 16,

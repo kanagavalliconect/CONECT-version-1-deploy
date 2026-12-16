@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -105,12 +104,11 @@ class _TeacherClassStudentsPageState
 
     final academicYear = classRoom['academicYear']?.toString() ?? '';
 
+    final query = _searchQuery.toLowerCase().trim();
     final filteredStudents = students.where((student) {
       final name = student['name']?.toString() ?? '';
       final rollNo = student['rollNo']?.toString() ?? '';
       final email = student['email']?.toString() ?? '';
-      final query = _searchQuery.toLowerCase().trim();
-
       return '$name $rollNo $email'.toLowerCase().contains(query);
     }).toList();
 
@@ -124,36 +122,39 @@ class _TeacherClassStudentsPageState
           teacherClassStudentsProvider(widget.classRoomId).future,
         );
       },
-      child: ListView(
+      child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
-        children: [
-          _buildClassHeader(classRoom, academicYear),
-          const SizedBox(height: 18),
-          _buildSummaryCard(students.length),
-          const SizedBox(height: 22),
-          _buildSearchField(),
-          const SizedBox(height: 22),
-          _buildSectionHeader(
-            'Students',
-            '${filteredStudents.length} of ${students.length}',
-          ),
-          const SizedBox(height: 12),
-          if (students.isEmpty)
-            _buildEmptyState(
-              icon: Icons.people_outline_rounded,
-              title: 'No active students',
-              subtitle: 'There are no active students in this class yet.',
-            )
-          else if (filteredStudents.isEmpty)
-            _buildEmptyState(
-              icon: Icons.search_off_rounded,
-              title: 'No matching students',
-              subtitle: 'Try searching with another name, roll number or email.',
-            )
-          else
-            ...filteredStudents.map(_buildStudentCard),
-        ],
+        itemCount: 8 + (filteredStudents.isEmpty ? 1 : filteredStudents.length),
+        itemBuilder: (context, index) {
+          if (index == 0) return _buildClassHeader(classRoom, academicYear);
+          if (index == 1) return const SizedBox(height: 18);
+          if (index == 2) return _buildSummaryCard(students.length);
+          if (index == 3 || index == 5) return const SizedBox(height: 22);
+          if (index == 4) return _buildSearchField();
+          if (index == 6) {
+            return _buildSectionHeader(
+              'Students',
+              '${filteredStudents.length} of ${students.length}',
+            );
+          }
+          if (index == 7) return const SizedBox(height: 12);
+          if (filteredStudents.isEmpty) {
+            return students.isEmpty
+                ? _buildEmptyState(
+                    icon: Icons.people_outline_rounded,
+                    title: 'No active students',
+                    subtitle: 'There are no active students in this class yet.',
+                  )
+                : _buildEmptyState(
+                    icon: Icons.search_off_rounded,
+                    title: 'No matching students',
+                    subtitle:
+                        'Try searching with another name, roll number or email.',
+                  );
+          }
+          return _buildStudentCard(filteredStudents[index - 8]);
+        },
       ),
     );
   }
@@ -193,9 +194,7 @@ class _TeacherClassStudentsPageState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  section.isNotEmpty
-                      ? '$className - $section'
-                      : className,
+                  section.isNotEmpty ? '$className - $section' : className,
                   style: TextStyle(
                     color: _primary,
                     fontSize: 18,
@@ -396,12 +395,10 @@ class _TeacherClassStudentsPageState
     final rollNo = student['rollNo']?.toString() ?? '';
     final email = student['email']?.toString() ?? '';
 
-    final hasRollNo = rollNo.trim().isNotEmpty &&
-        rollNo.toLowerCase() != 'null';
+    final hasRollNo =
+        rollNo.trim().isNotEmpty && rollNo.toLowerCase() != 'null';
 
-    final initial = name.trim().isNotEmpty
-        ? name.trim()[0].toUpperCase()
-        : '?';
+    final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : '?';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 11),

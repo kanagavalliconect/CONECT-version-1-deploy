@@ -1573,6 +1573,13 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
     List<ClassRoomModel> classes,
     List<TeacherModel> teachers,
   ) {
+    var classLabel = '';
+    for (final classroom in classes) {
+      if (classroom.id == _selectedClassId) {
+        classLabel = '${classroom.name} ${classroom.section}'.trim();
+        break;
+      }
+    }
     var maxPeriod = _periodsPerDay;
     for (final entry in entries) {
       if (entry.period > maxPeriod) maxPeriod = entry.period;
@@ -1585,29 +1592,28 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
         .toList();
     final rows = <DataRow>[];
     for (var period = 1; period <= maxPeriod; period++) {
+      final periodEntries =
+          entries.where((entry) => entry.period == period).toList();
+      final periodTime = periodEntries.isEmpty
+          ? _defaultTimes(period)
+          : (periodEntries.first.startTime, periodEntries.first.endTime);
       rows.add(DataRow(
         color: WidgetStatePropertyAll(
           period.isEven ? const Color(0xFFFAFAFB) : _surface,
         ),
         cells: [
           DataCell(SizedBox(
-            width: 72,
+            width: 92,
             child:
                 Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Container(
-                width: 34,
-                height: 34,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                    color: _lightMaroon,
-                    borderRadius: BorderRadius.circular(10)),
-                child: Text('$period',
-                    style: TextStyle(
-                        color: _primary, fontWeight: FontWeight.w800)),
-              ),
+              Text('${periodTime.$1}–${periodTime.$2}',
+                  style: TextStyle(
+                      color: _primary,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800)),
               const SizedBox(height: 3),
-              Text('${_defaultTimes(period).$1}–${_defaultTimes(period).$2}',
-                  style: TextStyle(fontSize: 8, color: _muted)),
+              Text('Period $period',
+                  style: TextStyle(fontSize: 9, color: _muted)),
             ]),
           )),
           ...visibleDays.map((day) {
@@ -1623,6 +1629,7 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
                 classes: classes,
                 teachers: teachers));
           }),
+          const DataCell(SizedBox(width: 110)),
         ],
       ));
       for (final pause in _breaks
@@ -1663,12 +1670,46 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
                     ),
                   ),
                 )),
+            const DataCell(SizedBox(width: 110)),
           ],
         ));
       }
     }
 
-    return LayoutBuilder(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 4, 8, 14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Text(
+                  'Class Schedule',
+                  style: TextStyle(
+                    color: _text,
+                    fontFamily: 'serif',
+                    fontSize: 28,
+                    letterSpacing: 1,
+                  ),
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('NAME  __________________',
+                      style: TextStyle(color: _muted, fontSize: 11)),
+                  const SizedBox(height: 5),
+                  Text('CLASS  ${classLabel.isEmpty ? '________________' : classLabel}',
+                      style: TextStyle(color: _muted, fontSize: 11)),
+                ],
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: LayoutBuilder(
       builder: (context, constraints) => Container(
         decoration: BoxDecoration(
           color: _surface,
@@ -1695,9 +1736,10 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
                   controller: _horizontalGridController,
                   scrollDirection: Axis.horizontal,
                   child: DataTable(
-                    headingRowColor: WidgetStatePropertyAll(_primary),
-                    headingTextStyle: const TextStyle(
-                      color: Colors.white,
+                    headingRowColor:
+                        const WidgetStatePropertyAll(Color(0xFFE8E6E6)),
+                    headingTextStyle: TextStyle(
+                      color: _text,
                       fontWeight: FontWeight.w700,
                       fontSize: 12,
                     ),
@@ -1710,31 +1752,35 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
                     columns: [
                       const DataColumn(
                         label: SizedBox(
-                          width: 62,
-                          child: Text('PERIOD', textAlign: TextAlign.center),
+                          width: 92,
+                          child: Text('TIME', textAlign: TextAlign.center),
                         ),
                       ),
-                      ...visibleDays.asMap().entries.map(
-                            (entry) => DataColumn(
-                              label: SizedBox(
-                                width: 166,
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(_days[entry.value - 1]),
-                                    Text(
-                                      '${dayCounts[entry.key]} ${dayCounts[entry.key] == 1 ? 'period' : 'periods'}',
-                                      style: const TextStyle(
-                                        color: Colors.white70,
-                                        fontSize: 10,
-                                      ),
+                      ...visibleDays.asMap().entries.map((entry) => DataColumn(
+                            label: SizedBox(
+                              width: 166,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(_days[entry.value - 1].toUpperCase()),
+                                  Text(
+                                    '${dayCounts[entry.key]} ${dayCounts[entry.key] == 1 ? 'period' : 'periods'}',
+                                    style: const TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 10,
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ),
+                          )),
+                      const DataColumn(
+                        label: SizedBox(
+                          width: 110,
+                          child: Text('NOTE', textAlign: TextAlign.center),
+                        ),
+                      ),
                     ],
                     rows: rows,
                   ),
@@ -1744,6 +1790,9 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
           ),
         ),
       ),
+        ),
+        ),
+      ],
     );
   }
 
