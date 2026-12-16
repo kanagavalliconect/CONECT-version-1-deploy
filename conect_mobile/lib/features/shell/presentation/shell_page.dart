@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/navigation/school_back_navigation.dart';
 import '../../../core/theme/theme_tokens.dart';
 import '../../auth/presentation/providers/auth_provider.dart';
-import 'package:conect_mobile/shared/widgets/app_drawer.dart';
+import 'package:conect_mobile/shared/widgets/app_drawer.dart' as app_drawer;
 
 class ShellPage extends ConsumerStatefulWidget {
   final StatefulNavigationShell shell;
@@ -16,7 +16,7 @@ class ShellPage extends ConsumerStatefulWidget {
   });
 
   static final GlobalKey<ScaffoldState> shellScaffoldKey =
-      GlobalKey<ScaffoldState>();
+      app_drawer.shellScaffoldKey;
 
   @override
   ConsumerState<ShellPage> createState() => _ShellPageState();
@@ -213,14 +213,14 @@ class _ShellPageState extends ConsumerState<ShellPage> {
       child: Theme(
         data: themedData,
         child: Scaffold(
-          key: shellScaffoldKey,
+          key: ShellPage.shellScaffoldKey,
 
           backgroundColor: backgroundColor,
 
           // Drawer remains available for individual pages
           // through shellScaffoldKey.currentState?.openDrawer().
 
-          drawer: AppDrawer(),
+          drawer: const app_drawer.AppDrawer(),
 
           // No default AppBar.
           appBar: null,

@@ -105,7 +105,14 @@ class _EventsPageState extends ConsumerState<EventsPage> {
     // Events is a shell root page and the shell hides its own AppBar for
     // this tab. This page therefore owns exactly ONE AppBar (SliverAppBar
     // below). There is no second header inside the body.
-    final canGoBack = !isSuperAdmin && GoRouter.of(context).canPop();
+    final currentPath =
+        GoRouter.of(context).routeInformationProvider.value.uri.path;
+    // The Events tab is the root of its shell branch. GoRouter.canPop() can
+    // still be true there because of the outer shell navigator, which made
+    // the leading button pop the shell instead of opening its drawer.
+    final canGoBack = !isSuperAdmin &&
+        currentPath != '/events' &&
+        GoRouter.of(context).canPop();
 
     return Container(
       color: isSuperAdmin ? SuperAdminTheme.background : t.background,

@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../shared/timetable_pdf_export.dart';
 
-import 'package:conect_mobile/features/shell/presentation/shell_page.dart';
 import 'package:conect_mobile/shared/widgets/app_drawer.dart';
 import 'package:conect_mobile/features/notifications/presentation/widgets/notification_bell.dart';
 
@@ -47,8 +46,7 @@ class ParentDashboardPage extends ConsumerWidget {
         leading: IconButton(
           tooltip: 'Open navigation menu',
           icon: const Icon(Icons.menu_rounded, color: Colors.white),
-          onPressed: () =>
-              ShellPage.shellScaffoldKey.currentState?.openDrawer(),
+          onPressed: () => shellScaffoldKey.currentState?.openDrawer(),
         ),
         title: const Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -550,7 +548,7 @@ class ParentDashboardPage extends ConsumerWidget {
           child: IconButton(
             tooltip: 'Open navigation menu',
             onPressed: () {
-              ShellPage.shellScaffoldKey.currentState?.openDrawer();
+              shellScaffoldKey.currentState?.openDrawer();
             },
             icon: Icon(
               Icons.menu_rounded,
