@@ -1,8 +1,9 @@
-import { Controller, Get, Patch, Param, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Param, Query, Post, UseGuards, HttpCode, HttpStatus, HttpException } from '@nestjs/common';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtUser } from '../../common/interfaces/jwt-user.interface';
 import { MeService } from './me.service';
+import { LinkChildDto } from './dto/link-child.dto';
 
 /**
  * Self-service endpoints for the authenticated user (any role).
@@ -22,6 +23,11 @@ export class MeController {
   @Get('timetable')
   timetable(@CurrentUser() user: JwtUser) {
     return this.me.timetable(user);
+  }
+
+  @Get('teachers')
+  myTeachers(@CurrentUser() user: JwtUser) {
+    return this.me.myTeachers(user);
   }
 
   @Get('attendance')
@@ -54,6 +60,25 @@ export class MeController {
   @Get('parent/dashboard')
   parentDashboard(@CurrentUser() user: JwtUser) {
     return this.me.parentDashboard(user);
+  }
+
+  @Post('parent/link-child')
+  @HttpCode(HttpStatus.OK)
+  linkChild(
+    @CurrentUser() user: JwtUser,
+    @Body() dto: LinkChildDto,
+  ) {
+    try {
+      return this.me.linkChild(
+        dto.studentId,
+        dto.parentEmail,
+        dto.parentPassword,
+        dto.relation,
+        user.collegeId,
+      );
+    } catch (e: any) {
+      throw new HttpException(e.message || 'Server error', HttpStatus.BAD_REQUEST);
+    }
   }
 
   @Get('parent/exams')

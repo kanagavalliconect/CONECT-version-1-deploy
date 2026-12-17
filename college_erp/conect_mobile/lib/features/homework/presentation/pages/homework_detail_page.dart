@@ -458,15 +458,17 @@ class _HomeworkDetailPageState extends State<HomeworkDetailPage> {
         title: const Text('Homework',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
       ),
-      body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.primary))
-          : _hw == null
-              ? const Center(
-                  child: Text('Homework not found',
-                      style: TextStyle(color: AppColors.textMuted)))
-              : _body(_hw!),
       bottomNavigationBar: (_loading || _hw == null) ? null : _bottomBar(_hw!),
+      body: SafeArea(
+        child: _loading
+            ? const Center(
+                child: CircularProgressIndicator(color: AppColors.primary))
+            : _hw == null
+                ? const Center(
+                    child: Text('Homework not found',
+                        style: TextStyle(color: AppColors.textMuted)))
+                : _body(_hw!),
+      ),
     );
   }
 
@@ -524,7 +526,9 @@ class _HomeworkDetailPageState extends State<HomeworkDetailPage> {
 
   Widget _body(Homework h) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+      padding: EdgeInsets.fromLTRB(
+        16, 16, 16, 16 + MediaQuery.of(context).padding.bottom,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

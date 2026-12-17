@@ -116,7 +116,8 @@ class _ParentAttendancePageState extends ConsumerState<ParentAttendancePage> {
           ),
         ],
       ),
-      body: RefreshIndicator(
+      body: SafeArea(
+        child: RefreshIndicator(
         color: AppColors.primary,
         onRefresh: _refresh,
         child: FutureBuilder<List<List<Map<String, dynamic>>>>(
@@ -125,7 +126,9 @@ class _ParentAttendancePageState extends ConsumerState<ParentAttendancePage> {
             final strip = _buildDateStrip(selectedKey);
             if (snapshot.connectionState == ConnectionState.waiting) {
               return ListView(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+                padding: EdgeInsets.fromLTRB(
+                  16, 10, 16, 16 + MediaQuery.of(context).padding.bottom,
+                ),
                 children: [
                   strip,
                   const SizedBox(height: 60),
@@ -143,7 +146,9 @@ class _ParentAttendancePageState extends ConsumerState<ParentAttendancePage> {
             final dailyRow = _findDaily(daily, selectedKey);
             final hasAny = periods.isNotEmpty || daily.isNotEmpty;
             return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+              padding: EdgeInsets.fromLTRB(
+                16, 10, 16, 10 + MediaQuery.of(context).padding.bottom,
+              ),
               children: [
                 strip,
                 const SizedBox(height: 8),
@@ -164,7 +169,7 @@ class _ParentAttendancePageState extends ConsumerState<ParentAttendancePage> {
           },
         ),
       ),
-    );
+    ));
   }
 
   List<Widget> _emptyState(String msg, IconData icon) => [

@@ -1,12 +1,15 @@
 import 'package:conect_college_erp/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/discipline_models.dart';
 import '../../data/discipline_repository.dart';
 import 'create_case_page.dart';
+import 'discipline_analytics_page.dart';
 import 'discipline_case_detail_page.dart';
 
-class DisciplineCasesPage extends StatefulWidget {
+class DisciplineCasesPage extends ConsumerStatefulWidget {
   final String? collegeId;
   final bool canManage;
   final bool canApprove;
@@ -20,10 +23,11 @@ class DisciplineCasesPage extends StatefulWidget {
   });
 
   @override
-  State<DisciplineCasesPage> createState() => _DisciplineCasesPageState();
+  ConsumerState<DisciplineCasesPage> createState() =>
+      _DisciplineCasesPageState();
 }
 
-class _DisciplineCasesPageState extends State<DisciplineCasesPage> {
+class _DisciplineCasesPageState extends ConsumerState<DisciplineCasesPage> {
   List<DisciplineCase> _cases = [];
   DisciplineStats? _stats;
   bool _loading = true;
@@ -96,6 +100,8 @@ class _DisciplineCasesPageState extends State<DisciplineCasesPage> {
 
   @override
   Widget build(BuildContext context) {
+    final role = ref.read(authProvider).user?.role ?? '';
+    final isAdmin = role == 'COLLEGE_ADMIN' || role == 'SUPER_ADMIN';
     return Scaffold(
       backgroundColor: AppColors.surfaceAlt,
       floatingActionButton: widget.canManage
@@ -134,6 +140,24 @@ class _DisciplineCasesPageState extends State<DisciplineCasesPage> {
                     fontWeight: FontWeight.w800,
                     fontSize: 19,
                     letterSpacing: 0.2)),
+            actions: [
+              if (isAdmin)
+                FilledButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => DisciplineAnalyticsPage(collegeId: widget.collegeId),
+                    ),
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  ),
+                  icon: const Icon(Icons.analytics_rounded, size: 18),
+                  label: const Text('Analytics', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                ),
+            ],
           ),
           if (_stats != null) SliverToBoxAdapter(child: _statsCard(_stats!)),
           SliverToBoxAdapter(child: _filterBar()),
@@ -319,6 +343,8 @@ class _DisciplineCasesPageState extends State<DisciplineCasesPage> {
         child: InkWell(
           borderRadius: BorderRadius.circular(20),
           onTap: () async {
+            final role = ref.read(authProvider).user?.role ?? '';
+            final isAdmin = role == 'COLLEGE_ADMIN' || role == 'SUPER_ADMIN';
             await Navigator.push(
               context,
               MaterialPageRoute(
@@ -326,7 +352,8 @@ class _DisciplineCasesPageState extends State<DisciplineCasesPage> {
                       caseId: c.id,
                       collegeId: widget.collegeId,
                       canApprove: widget.canApprove,
-                      canAppeal: widget.canAppeal)),
+                      canAppeal: widget.canAppeal,
+                      canDelete: isAdmin)),
             );
             _load(showSpinner: false);
           },

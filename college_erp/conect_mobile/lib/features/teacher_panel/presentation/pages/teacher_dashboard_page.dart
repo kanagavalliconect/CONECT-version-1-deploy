@@ -13,6 +13,8 @@ import '../widgets/teacher_dashboard_widgets.dart';
 import 'teacher_leave_page.dart';
 import 'teacher_my_attendance_page.dart';
 import 'teacher_my_classes_page.dart';
+import '../../../auth/data/repositories/auth_repository.dart';
+import '../../../auth/presentation/widgets/welcome_popup.dart';
 import 'teacher_my_subjects_page.dart';
 import 'teacher_profile_page.dart';
 import 'teacher_take_attendance_page.dart';
@@ -61,6 +63,27 @@ class _TeacherDashboardPageState extends ConsumerState<TeacherDashboardPage> {
   void initState() {
     super.initState();
     _future = _loadData();
+    _showWelcomeIfNeeded();
+  }
+
+  Future<void> _showWelcomeIfNeeded() async {
+    final user = ref.read(authProvider).user;
+    if (user == null) return;
+    final shown = await ref.read(authRepositoryProvider).isWelcomeShown(user.role);
+    if (shown) return;
+    await Future.delayed(const Duration(milliseconds: 100));
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => WelcomePopup(
+        role: user.role,
+        name: user.name,
+        collegeName: user.collegeName ?? 'your institution',
+      ),
+    ).then((_) {
+      if (mounted) ref.read(authRepositoryProvider).markWelcomeShown(user.role);
+    });
   }
 
   Future<_DashboardData> _loadData() async {
@@ -202,7 +225,9 @@ class _TeacherDashboardPageState extends ConsumerState<TeacherDashboardPage> {
         current: _tab,
         onTap: (i) => setState(() => _tab = i),
       ),
-      body: _tabBody(user, staffId),
+      body: SafeArea(
+        child: _tabBody(user, staffId),
+      ),
     );
   }
 
@@ -234,14 +259,16 @@ class _TeacherDashboardPageState extends ConsumerState<TeacherDashboardPage> {
             final pendingLeaves =
                 data.leaves.where((l) => l.status == 'PENDING').length;
             return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+              padding: EdgeInsets.fromLTRB(
+                16, 10, 16, 10 + MediaQuery.of(context).padding.bottom,
+              ),
               children: [
                 TeacherTopBar(
                   onMenu: widget.onOpenDrawer,
                   onProfileTap: () => _push(const TeacherProfilePage()),
                   name: name,
                   avatarUrl: data.profile?.profileUrl ?? user?.avatarUrl,
-                  bell: const NotificationsBell(),
+                  bell: const NotificationsBell(color: AppColors.primary),
                 ),
                 const SizedBox(height: 16),
                 TeacherProfileBanner(
@@ -434,7 +461,9 @@ class _TeacherDashboardPageState extends ConsumerState<TeacherDashboardPage> {
     final name =
         data.profile?.name ?? user?.name?.toString() ?? 'Teacher';
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
+      padding: EdgeInsets.fromLTRB(
+        20, 16, 20, 16 + MediaQuery.of(context).padding.bottom,
+      ),
       children: [
         _profileCard(data.profile, user, name),
         const SizedBox(height: 16),

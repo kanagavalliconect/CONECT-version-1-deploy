@@ -1,9 +1,11 @@
 import 'package:conect_college_erp/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../../core/navigation/auto_refresh.dart';
+import '../../../reports/presentation/widgets/report_filter_popup.dart';
 import '../../data/fees_pdf_export.dart';
 import '../../data/fees_models.dart';
 import '../fees_providers.dart';
@@ -41,6 +43,15 @@ class _PendingFeesReportPageState extends ConsumerState<PendingFeesReportPage>
   int _page = 1;
   final int _limit = 50;
 
+  // Real-data filter popup state
+  String? _department;
+  String? _course;
+  int? _semester;
+  String? _fromDate;
+  String? _toDate;
+  String? _student;
+  String _groupBy = 'date';
+
   @override
   void refreshOnResume() {
     ref.invalidate(pendingFeesReportProvider(_buildFilters()));
@@ -52,18 +63,52 @@ class _PendingFeesReportPageState extends ConsumerState<PendingFeesReportPage>
   ({String collegeId, String? academicYear, String? department, String? course, int? semester, String? feeType, String? fromDate, String? toDate, String? status, int? page, int? limit, String? sortBy, String? sortOrder}) _buildFilters() => (
     collegeId: _college,
     academicYear: ref.read(feesAcademicYearProvider),
-    department: null,
-    course: null,
-    semester: null,
+    department: _department,
+    course: _course,
+    semester: _semester,
     feeType: _feeTypeFilter == 'All' ? null : _feeTypeFilter,
-    fromDate: null,
-    toDate: null,
+    fromDate: _fromDate,
+    toDate: _toDate,
     status: null,
     page: _page,
     limit: _limit,
     sortBy: null,
     sortOrder: null,
   );
+
+  Future<void> _openFilterPopup() async {
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => ReportFilterPopup(
+        collegeId: _college,
+        initial: (
+          academicYear: ref.read(feesAcademicYearProvider),
+          department: _department,
+          course: _course,
+          semester: _semester,
+          feeType: _feeTypeFilter == 'All' ? null : _feeTypeFilter,
+          fromDate: _fromDate,
+          toDate: _toDate,
+          student: _student,
+          status: null,
+          groupBy: _groupBy,
+        ),
+      ),
+    );
+    if (result != null) {
+      setState(() {
+        _department = result['department'];
+        _course = result['course'];
+        _semester = result['semester'] is int ? result['semester'] : (result['semester'] == null ? null : int.tryParse(result['semester'].toString()));
+        _feeTypeFilter = result['feeType'] == null ? 'All' : result['feeType'];
+        _fromDate = result['fromDate'];
+        _toDate = result['toDate'];
+        _student = result['student'];
+        _groupBy = result['groupBy'] ?? 'date';
+        _page = 1;
+      });
+    }
+  }
 
   String _money(double v) {
     if (v >= 100000) return '₹${(v / 100000).toStringAsFixed(2)} L';
@@ -82,6 +127,22 @@ class _PendingFeesReportPageState extends ConsumerState<PendingFeesReportPage>
 
     return Scaffold(
       backgroundColor: _C.background,
+      appBar: AppBar(
+        backgroundColor: _C.primary,
+        foregroundColor: Colors.white,
+        title: const Text('Pending Fees Report', style: TextStyle(fontWeight: FontWeight.bold)),
+        leading: IconButton(
+          onPressed: () => Navigator.of(context).pop(),
+          icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+        ),
+        actions: [
+          IconButton(icon: const Icon(Icons.filter_list_rounded), onPressed: _openFilterPopup, tooltip: 'Filters'),
+          IconButton(
+            icon: const Icon(Icons.picture_as_pdf),
+            onPressed: () => reportAsync.whenData((r) => _confirmExportPdf(context, r)),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: reportAsync.when(
           loading: () => const Center(child: CircularProgressIndicator(color: _C.primary)),
@@ -117,7 +178,6 @@ class _PendingFeesReportPageState extends ConsumerState<PendingFeesReportPage>
       ),
       child: Row(
         children: [
-          IconButton(onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.arrow_back_rounded, color: Colors.white)),
           const SizedBox(width: 4),
           const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Pending Fees Report', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
@@ -176,7 +236,9 @@ class _PendingFeesReportPageState extends ConsumerState<PendingFeesReportPage>
   Widget _rowsList(PendingFeesReport report) {
     if (report.rows.isEmpty) return _empty(icon: Icons.pending_actions_rounded, title: 'No pending fees', subtitle: 'All students have cleared their dues for the selected filters.');
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: EdgeInsets.fromLTRB(
+        16, 0, 16, 16 + MediaQuery.of(context).padding.bottom,
+      ),
       itemCount: report.rows.length,
       itemBuilder: (_, i) {
         final r = report.rows[i];
@@ -188,7 +250,7 @@ class _PendingFeesReportPageState extends ConsumerState<PendingFeesReportPage>
             ]),
             const SizedBox(height: 4),
             Row(children: [
-              _chip(r.studentId, _C.textMuted),
+              _chip(r.rollNumber, _C.textMuted),
               const SizedBox(width: 8),
               if (r.rollNumber.isNotEmpty) _chip(r.rollNumber, _C.primary),
               const SizedBox(width: 8),
@@ -196,7 +258,7 @@ class _PendingFeesReportPageState extends ConsumerState<PendingFeesReportPage>
             ]),
             const SizedBox(height: 4),
              Text('${r.department} · ${r.course} · Sem ${r.semester} · ${r.academicYear}',
-                 style: const TextStyle(fontSize: 11, color: _C.textMuted), overflow: TextOverflow.ellipsis, maxLines: 1),
+                style: const TextStyle(fontSize: 11, color: _C.textMuted), overflow: TextOverflow.ellipsis, maxLines: 1),
             const SizedBox(height: 8),
              Row(children: [
                Expanded(child: Text('Total: ${_money(r.totalFee)}  Paid: ${_money(r.paid)}  Due: ${_money(r.outstanding)}',
@@ -204,10 +266,8 @@ class _PendingFeesReportPageState extends ConsumerState<PendingFeesReportPage>
                const SizedBox(width: 8),
                _chip(r.isOverdue ? 'OVERDUE (${r.overdueDays}d)' : 'PENDING', r.isOverdue ? _C.danger : _C.warning),
              ]),
-          ])),
-        );
-      },
-    );
+          ])));
+    });
   }
 
   Widget _chip(String label, Color color) {
@@ -217,13 +277,12 @@ class _PendingFeesReportPageState extends ConsumerState<PendingFeesReportPage>
   }
 
   Widget _pagination(PendingFeesReport report) {
-    // Note: The backend doesn't return totalPages for this report yet, so we just show a placeholder
     return const SizedBox.shrink();
   }
 
   Widget _exportRow(PendingFeesReport report) {
     return Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), child: Row(children: [
-      Expanded(child: _exportButton('Export PDF', Icons.table_view_rounded, () => _exportPdf(report))),
+      Expanded(child: _exportButton('Export PDF', Icons.table_view_rounded, () => _confirmExportPdf(context, report))),
     ]));
   }
 
@@ -234,6 +293,27 @@ class _PendingFeesReportPageState extends ConsumerState<PendingFeesReportPage>
           Text(label, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: _C.primary))])));
   }
 
+  Future<void> _confirmExportPdf(BuildContext context, PendingFeesReport report) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Export PDF'),
+        content: Text('Download "Pending Fees Report" as PDF?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: _C.primary),
+            child: const Text('Download'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      _exportPdf(report);
+    }
+  }
+
   Future<void> _exportPdf(PendingFeesReport report) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -242,7 +322,7 @@ class _PendingFeesReportPageState extends ConsumerState<PendingFeesReportPage>
         title: 'Pending Fees Report',
         subtitle: 'Student-wise Outstanding & Overdue Analysis',
         headers: ['Student ID', 'Roll Number', 'Name', 'Department', 'Course', 'Semester', 'Academic Year', 'Fee Type', 'Total Fee', 'Paid', 'Outstanding', 'Due Date', 'Overdue Days', 'Status'],
-        rows: [for (final r in report.rows) [r.studentId, r.rollNumber, r.name, r.department, r.course, r.semester.toString(), r.academicYear, r.feeType, r.totalFee.round().toString(), r.paid.round().toString(), r.outstanding.round().toString(), r.dueDate.split('T')[0], r.overdueDays.toString(), r.status]],
+        rows: [for (final r in report.rows) [r.rollNumber, r.rollNumber, r.name, r.department, r.course, r.semester.toString(), r.academicYear, r.feeType, r.totalFee.round().toString(), r.paid.round().toString(), r.outstanding.round().toString(), r.dueDate.split('T')[0], r.overdueDays.toString(), r.status]],
       );
       messenger.showSnackBar(const SnackBar(content: Text('Pending fees report exported as PDF')));
     } catch (e) { messenger.showSnackBar(SnackBar(content: Text('Export failed: $e'))); }

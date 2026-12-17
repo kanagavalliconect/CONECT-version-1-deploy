@@ -54,7 +54,8 @@ class _TeacherMySubjectsPageState
         title: const Text('My Subjects',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
       ),
-      body: RefreshIndicator(
+      body: SafeArea(
+        child: RefreshIndicator(
         onRefresh: _refresh,
         child: FutureBuilder<List<TeachingAssignmentModel>>(
           future: _future,
@@ -68,12 +69,15 @@ class _TeacherMySubjectsPageState
               return _emptyState();
             }
             return ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+              padding: EdgeInsets.fromLTRB(
+                16, 14, 16, 14 + MediaQuery.of(context).padding.bottom,
+              ),
               itemCount: items.length,
               itemBuilder: (_, i) => _subjectCard(items[i]),
             );
           },
         ),
+      ),
       ),
     );
   }
@@ -156,7 +160,9 @@ class _TeacherMySubjectsPageState
 
   Widget _emptyState() {
     return ListView(
-      padding: const EdgeInsets.all(28),
+      padding: EdgeInsets.fromLTRB(
+        28, 28, 28, 28 + MediaQuery.of(context).padding.bottom,
+      ),
       children: [
         const SizedBox(height: 60),
         const Icon(Icons.menu_book_outlined,

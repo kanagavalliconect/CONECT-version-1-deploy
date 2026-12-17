@@ -94,8 +94,11 @@ class _FeeInstallmentsPageState extends State<FeeInstallmentsPage> {
         elevation: 0,
         title: const Text('Installments'),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      body: SafeArea(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            16, 16, 16, 16 + MediaQuery.of(context).padding.bottom,
+          ),
         children: [
           Row(
             children: [
@@ -216,6 +219,7 @@ class _FeeInstallmentsPageState extends State<FeeInstallmentsPage> {
               );
             }),
         ],
+      ),
       ),
     );
   }

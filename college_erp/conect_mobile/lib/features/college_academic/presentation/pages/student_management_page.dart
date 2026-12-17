@@ -133,12 +133,14 @@ class _StudentManagementPageState
           ),
         ),
 
-        body: TabBarView(
+        body: SafeArea(
+          child: TabBarView(
           children: [
             _overviewTab(),
             ClassWiseStudentsBody(collegeId: widget.collegeId),
           ],
         ),
+          ),
       ),
     );
   }
@@ -153,7 +155,7 @@ class _StudentManagementPageState
       },
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(18, 18, 18, 100),
+        padding: EdgeInsets.fromLTRB(18, 18, 18, 16 + MediaQuery.of(context).padding.bottom),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -219,8 +221,8 @@ class _StudentManagementPageState
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: 6,
                 gridDelegate:
-                    const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
+                    SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: MediaQuery.of(context).size.width < 600 ? 2 : 4,
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,
                   childAspectRatio: 1.8,

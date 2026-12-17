@@ -177,7 +177,9 @@ class _ParentDashboardPageState extends ConsumerState<ParentDashboardPage> {
     final user = ref.watch(authProvider).user;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+      padding: EdgeInsets.fromLTRB(
+        16, 10, 16, 10 + MediaQuery.of(context).padding.bottom,
+      ),
       children: [
         ParentTopBar(
           name: user?.name ?? 'Parent',
@@ -263,6 +265,8 @@ class _ParentDashboardPageState extends ConsumerState<ParentDashboardPage> {
           AppColors.success, _openAttendance),
       _ModuleTile('Fees', 'Payments & dues', Icons.account_balance_wallet_rounded,
           AppColors.danger, () => _openSection(ParentSection.fees)),
+      _ModuleTile('Discipline', 'Child discipline records', Icons.flag_rounded,
+          AppColors.warning, () => _openSection(ParentSection.discipline)),
     ];
 
     return GridView.count(

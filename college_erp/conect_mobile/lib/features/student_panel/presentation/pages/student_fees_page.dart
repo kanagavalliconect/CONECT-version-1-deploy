@@ -60,50 +60,54 @@ class _StudentFeesPageState extends ConsumerState<StudentFeesPage> {
         title: const Text('My Fees',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
       ),
-      body: FutureBuilder<StudentDashboardData>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-                child: CircularProgressIndicator(color: AppColors.primary));
-          }
-          if (snapshot.hasError && !snapshot.hasData) {
-            return _error(snapshot.error!);
-          }
-          final data = snapshot.data ?? const StudentDashboardData();
-          final f = data.fees;
-          final profile = data.profile;
+      body: SafeArea(
+        child: FutureBuilder<StudentDashboardData>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(
+                  child: CircularProgressIndicator(color: AppColors.primary));
+            }
+            if (snapshot.hasError && !snapshot.hasData) {
+              return _error(snapshot.error!);
+            }
+            final data = snapshot.data ?? const StudentDashboardData();
+            final f = data.fees;
+            final profile = data.profile;
 
-          if (f.recent.isEmpty && f.totalAmount == 0) {
-            return _empty('No fees recorded',
-                'Your fee statements will appear here.');
-          }
+            if (f.recent.isEmpty && f.totalAmount == 0) {
+              return _empty('No fees recorded',
+                  'Your fee statements will appear here.');
+            }
 
-          final items = f.recent.where((i) {
-            if (_filter == 1) return _isPaid(i);
-            if (_filter == 2) return !_isPaid(i);
-            return true;
-          }).toList();
+            final items = f.recent.where((i) {
+              if (_filter == 1) return _isPaid(i);
+              if (_filter == 2) return !_isPaid(i);
+              return true;
+            }).toList();
 
-          return RefreshIndicator(
-            color: AppColors.primary,
-            onRefresh: _refresh,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
-              children: [
-                _summary(f),
-                const SizedBox(height: 18),
-                _filterBar(),
-                const SizedBox(height: 12),
-                if (items.isEmpty)
-                  _emptyCard('Nothing here',
-                      _filter == 1 ? 'No paid fees.' : 'No pending fees.')
-                else
-                  ...items.map((i) => _feeCard(i, profile)),
-              ],
-            ),
-          );
-        },
+            return RefreshIndicator(
+              color: AppColors.primary,
+              onRefresh: _refresh,
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  16, 14, 16, 14 + MediaQuery.of(context).padding.bottom,
+                ),
+                children: [
+                  _summary(f),
+                  const SizedBox(height: 18),
+                  _filterBar(),
+                  const SizedBox(height: 12),
+                  if (items.isEmpty)
+                    _emptyCard('Nothing here',
+                        _filter == 1 ? 'No paid fees.' : 'No pending fees.')
+                  else
+                    ...items.map((i) => _feeCard(i, profile)),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }

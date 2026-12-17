@@ -536,7 +536,9 @@ class _CollectFeesPageState extends ConsumerState<CollectFeesPage>
       },
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 2, 16, 24),
+        padding: EdgeInsets.fromLTRB(
+          16, 2, 16, 2 + MediaQuery.of(context).padding.bottom,
+        ),
         itemCount: list.length,
         itemBuilder: (_, i) => _studentCard(list[i]),
       ),

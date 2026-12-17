@@ -140,7 +140,8 @@ class _DepartmentListPageState
         ],
       ),
 
-      body: _isLoading
+      body: SafeArea(
+        child: _isLoading
           ? const AcademicLoadingState(
               message: 'Loading departments…',
             )
@@ -171,8 +172,8 @@ class _DepartmentListPageState
                       : ListView(
                           physics:
                               const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.fromLTRB(
-                              20, 8, 20, 110),
+                          padding: EdgeInsets.fromLTRB(
+                              20, 8, 20, 16 + MediaQuery.of(context).padding.bottom),
                           children: [
                             // HERO HEADER
                             _heroHeader(
@@ -508,6 +509,7 @@ class _DepartmentListPageState
                           ],
                         ),
                 ),
+      ),
 
       floatingActionButton: Container(
         decoration: BoxDecoration(

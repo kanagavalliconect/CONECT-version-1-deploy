@@ -146,105 +146,102 @@ class _SubjectListPageState extends ConsumerState<SubjectListPage> {
           ),
         ],
       ),
-      body: _isLoading
-          ? const AcademicLoadingState(message: 'Loading subjects…')
-          : _error.isNotEmpty
-              ? AcademicErrorState(message: _error, onRetry: _load)
-              : subjects.isEmpty
-                  ? _emptyState()
-                  : RefreshIndicator(
-                      color: AppColors.primary,
-                      onRefresh: _load,
-                      child: ListView.builder(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(20, 18, 20, 130),
-                        itemCount: filtered.length + 3 + (filtered.isEmpty ? 1 : 0),
-                        itemBuilder: (_, index) {
-                          if (index == 0) return _searchBar();
-                          if (index == 1) return _filterChips(subjects);
-                          if (index == 2) return _summaryHeader(subjects);
-                          if (filtered.isEmpty) return _noResults();
+      body: SafeArea(
+        child: Stack(
+          children: [
+            _isLoading
+                ? const AcademicLoadingState(message: 'Loading subjects…')
+                : _error.isNotEmpty
+                    ? AcademicErrorState(message: _error, onRetry: _load)
+                    : subjects.isEmpty
+                        ? _emptyState()
+                        : RefreshIndicator(
+                            color: AppColors.primary,
+                            onRefresh: _load,
+                            child: ListView.builder(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: EdgeInsets.fromLTRB(20, 18, 20, 16 + MediaQuery.of(context).padding.bottom),
+                              itemCount: filtered.length + 3 + (filtered.isEmpty ? 1 : 0),
+                              itemBuilder: (_, index) {
+                                if (index == 0) return _searchBar();
+                                if (index == 1) return _filterChips(subjects);
+                                if (index == 2) return _summaryHeader(subjects);
+                                if (filtered.isEmpty) return _noResults();
 
-                          final s = filtered[index - 3];
-                          return _subjectCard(
-                            subject: s,
-                            onEdit: () => context.push(
-                              '/college/${widget.collegeId}/academic/subjects/${s.id}/edit',
+                                final s = filtered[index - 3];
+                                return _subjectCard(
+                                  subject: s,
+                                  onEdit: () => context.push(
+                                    '/college/${widget.collegeId}/academic/subjects/${s.id}/edit',
+                                  ),
+                                  onDelete: () async {
+                                    final confirmed = await showAcademicConfirmDialog(
+                                      context,
+                                      title: 'Delete Subject',
+                                      subtitle: 'This will remove "${s.name}".',
+                                    );
+                                    if (confirmed == true) {
+                                      final ok = await notifier.deleteSubject(widget.collegeId, s.id);
+                                      if (ok && mounted) {
+                                        showAcademicSnackBar(context, message: 'Subject deleted');
+                                        _load();
+                                      } else if (mounted) {
+                                        showAcademicSnackBar(context, message: 'Failed to delete', isError: true);
+                                      }
+                                    }
+                                  },
+                                  onTap: () => context.push(
+                                    '/college/${widget.collegeId}/academic/subjects/${s.id}/edit',
+                                  ),
+                                );
+                              },
                             ),
-                            onDelete: () async {
-                              final confirmed = await showAcademicConfirmDialog(
-                                context,
-                                title: 'Delete Subject',
-                                subtitle: 'This will remove "${s.name}".',
-                              );
-                              if (confirmed == true) {
-                                final ok = await notifier.deleteSubject(widget.collegeId, s.id);
-                                if (ok && mounted) {
-                                  showAcademicSnackBar(context, message: 'Subject deleted');
-                                  _load();
-                                } else if (mounted) {
-                                  showAcademicSnackBar(context, message: 'Failed to delete', isError: true);
-                                }
-                              }
-                            },
-                            onTap: () => context.push(
-                              '/college/${widget.collegeId}/academic/subjects/${s.id}/edit',
-                            ),
-                          );
-                        },
+                          ),
+            Positioned(
+              bottom: 16 + MediaQuery.of(context).padding.bottom,
+              right: 16,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  FloatingActionButton.small(
+                    heroTag: 'subject_bulk_import',
+                    onPressed: _openBulkImport,
+                    tooltip: 'Bulk Import',
+                    backgroundColor: AppColors.surface,
+                    foregroundColor: AppColors.primary,
+                    elevation: 3,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(color: AppColors.border),
+                    ),
+                    child: const Icon(Icons.cloud_upload_rounded, size: 20),
+                  ),
+                  const SizedBox(height: 12),
+                  FloatingActionButton.extended(
+                    heroTag: 'subject_add',
+                    onPressed: () =>
+                        context.push('/college/${widget.collegeId}/academic/subjects/add'),
+                    icon: const Icon(Icons.add_rounded, size: 20, color: Colors.white),
+                    label: const Text(
+                      'Add Subject',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                        letterSpacing: 0.2,
+                        color: Colors.white,
                       ),
                     ),
-      floatingActionButton: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          FloatingActionButton.small(
-            heroTag: 'subject_bulk_import',
-            onPressed: _openBulkImport,
-            tooltip: 'Bulk Import',
-            backgroundColor: AppColors.surface,
-            foregroundColor: AppColors.primary,
-            elevation: 3,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: BorderSide(color: AppColors.border),
-            ),
-            child: const Icon(Icons.cloud_upload_rounded, size: 20),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primary.withOpacity(0.35),
-                  blurRadius: 20,
-                  offset: const Offset(0, 9),
-                ),
-              ],
-            ),
-            child: FloatingActionButton.extended(
-              heroTag: 'subject_add',
-              onPressed: () =>
-                  context.push('/college/${widget.collegeId}/academic/subjects/add'),
-              icon: const Icon(Icons.add_rounded, size: 20, color: Colors.white),
-              label: const Text(
-                'Add Subject',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 13,
-                  letterSpacing: 0.2,
-                  color: Colors.white,
-                ),
+                    backgroundColor: AppColors.primary,
+                    elevation: 0,
+                    highlightElevation: 0,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18)),
+                  ),
+                ],
               ),
-              backgroundColor: AppColors.primary,
-              elevation: 0,
-              highlightElevation: 0,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18)),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -19,6 +19,7 @@ import {
   AddActionDto,
   AppealDto,
   AppealDecisionDto,
+  ReplyDto,
 } from './dto/discipline.dto';
 
 const SEVERITIES = new Set(Object.values(DisciplineSeverity));
@@ -115,6 +116,7 @@ export class DisciplineService {
       departmentId?: string;
       page?: number;
       take?: number;
+      childId?: string;
     },
   ) {
     const collegeId = this.resolveCollege(user, query?.overrideCollegeId);
@@ -126,6 +128,7 @@ export class DisciplineService {
     if (query?.status) where.status = query.status;
     if (query?.severity) where.severity = query.severity;
     if (query?.departmentId) where.departmentId = query.departmentId;
+    if (query?.childId) where.studentId = query.childId;
 
     if (user.role === 'COLLEGE_FACULTY') {
       where.reportedById = user.id;
@@ -134,6 +137,29 @@ export class DisciplineService {
       if (!sid)
         return { data: [], meta: { total: 0, page, take, totalPages: 0 } };
       where.studentId = sid;
+    } else if (user.role === 'PARENT') {
+      const children = await this.prisma.parentChild.findMany({
+        where: { parentUserId: user.id },
+        select: { studentId: true },
+      });
+      // Also include legacy parentOf link (dashboard returns children from both)
+      const me = await this.prisma.user.findUnique({
+        where: { id: user.id },
+        select: { parentOf: true },
+      });
+      const legacyChildId = me?.parentOf ?? null;
+      const childIds = [...new Set([...children.map((c) => c.studentId), legacyChildId].filter(Boolean))];
+      if (childIds.length === 0) {
+        return { data: [], meta: { total: 0, page, take, totalPages: 0 } };
+      }
+      if (query?.childId) {
+        if (!childIds.includes(query.childId)) {
+          return { data: [], meta: { total: 0, page, take, totalPages: 0 } };
+        }
+        where.studentId = query.childId;
+      } else {
+        where.studentId = childIds.length === 1 ? childIds[0] : { in: childIds };
+      }
     }
 
     const [rows, total] = await Promise.all([
@@ -161,10 +187,26 @@ export class DisciplineService {
         reviews: { orderBy: { createdAt: 'asc' } },
         actions: { orderBy: { decidedAt: 'asc' } },
         appeals: { orderBy: { createdAt: 'desc' } },
+        replies: { orderBy: { createdAt: 'asc' } },
       },
     });
     if (!c) throw new NotFoundException('Case not found');
     await this.assertCanView(user, c);
+
+    // Attach author names to replies (no User relation on DisciplineReply model)
+    const replyUserIds = [...new Set((c.replies ?? []).map((r: any) => r.userId))];
+    if (replyUserIds.length > 0) {
+      const users = await this.prisma.user.findMany({
+        where: { id: { in: replyUserIds } },
+        select: { id: true, name: true },
+      });
+      const userMap = Object.fromEntries(users.map((u: any) => [u.id, u.name]));
+      c.replies = (c.replies ?? []).map((r: any) => ({
+        ...r,
+        userName: userMap[r.userId] ?? 'Unknown',
+      }));
+    }
+
     return this.serialize(c, true);
   }
 
@@ -174,6 +216,19 @@ export class DisciplineService {
     if (user.role === 'COLLEGE_STUDENT' || user.role === 'STUDENT') {
       const sid = await this.studentIdForUser(user);
       if (sid && c.studentId === sid) return;
+      throw new ForbiddenException('You cannot view this case');
+    }
+    if (user.role === 'PARENT') {
+      const child = await this.prisma.parentChild.findFirst({
+        where: { parentUserId: user.id, studentId: c.studentId },
+      });
+      if (child) return;
+      // Legacy parentOf link
+      const me = await this.prisma.user.findUnique({
+        where: { id: user.id },
+        select: { parentOf: true },
+      });
+      if (me?.parentOf === c.studentId) return;
       throw new ForbiddenException('You cannot view this case');
     }
     throw new ForbiddenException('You cannot view this case');
@@ -363,6 +418,74 @@ export class DisciplineService {
     return { total, pending, approved, actioned, appeals };
   }
 
+  // ── ANALYTICS (admin dashboard charts) ─────────────────────────────────────
+  async analytics(user: JwtUser, overrideCollegeId?: string) {
+    const collegeId = this.resolveCollege(user, overrideCollegeId);
+    const where: any = { collegeId };
+
+    const [severityRows, categoryRows, monthlyRows, statusRows] =
+      await Promise.all([
+        this.prisma.disciplineCase.groupBy({
+          by: ['severity'],
+          where,
+          _count: { severity: true },
+        }),
+        this.prisma.disciplineCase.groupBy({
+          by: ['category'],
+          where,
+          _count: { category: true },
+        }),
+        this.prisma.disciplineCase.groupBy({
+          by: ['incidentDate'],
+          where,
+          _count: { incidentDate: true },
+        }),
+        this.prisma.disciplineCase.groupBy({
+          by: ['status'],
+          where,
+          _count: { status: true },
+        }),
+      ]);
+
+    const severity = Object.values(DisciplineSeverity).map((s) => {
+      const found = severityRows.find((r) => r.severity === s);
+      return { severity: s, count: found?._count.severity ?? 0 };
+    });
+
+    const category = categoryRows.map((r) => ({
+      category: r.category,
+      count: r._count.category,
+    }));
+
+    const monthly: { month: string; count: number }[] = [];
+    const now = new Date();
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const label = d.toLocaleString('en-US', { month: 'short' });
+      const found = monthlyRows.find(
+        (r) =>
+          new Date(r.incidentDate).getMonth() === d.getMonth() &&
+          new Date(r.incidentDate).getFullYear() === d.getFullYear(),
+      );
+      monthly.push({ month: label, count: found?._count.incidentDate ?? 0 });
+    }
+
+    const status = Object.values(DisciplineStatus).map((s) => {
+      const found = statusRows.find((r) => r.status === s);
+      return { status: s, count: found?._count.status ?? 0 };
+    });
+
+    const total = severity.reduce((a, b) => a + b.count, 0);
+
+    return {
+      total,
+      severity,
+      category,
+      monthly,
+      status,
+    };
+  }
+
   // ── SERIALIZE ────────────────────────────────────────────────────────────
   private serialize(c: any, withDetail: boolean) {
     const base = {
@@ -431,8 +554,76 @@ export class DisciplineService {
               ? ap.createdAt.toISOString()
               : ap.createdAt,
         })),
+        replies: (c.replies ?? []).map((r: any) => ({
+          id: r.id,
+          userId: r.userId,
+          message: r.message,
+          userName: r.user?.name ?? r.userName ?? 'Unknown',
+          createdAt:
+            r.createdAt instanceof Date
+              ? r.createdAt.toISOString()
+              : r.createdAt,
+        })),
       };
     }
     return base;
+  }
+
+  // ── PARENT REPLY/ACKNOWLEDGE ────────────────────────────────────────────────
+  async reply(user: JwtUser, id: string, dto: ReplyDto, overrideCollegeId?: string) {
+    const collegeId = this.resolveCollege(user, overrideCollegeId);
+    const c = await this.prisma.disciplineCase.findFirst({
+      where: { id, collegeId },
+    });
+    if (!c) {
+      throw new NotFoundException('Case not found');
+    }
+    // Parent can only reply to their own child's case
+    if (user.role === 'PARENT') {
+      const child = await this.prisma.parentChild.findFirst({
+        where: { parentUserId: user.id, studentId: c.studentId },
+      });
+      if (child) {
+        // linked via parentChild
+      } else {
+        // Legacy parentOf link
+        const me = await this.prisma.user.findUnique({
+          where: { id: user.id },
+          select: { parentOf: true },
+        });
+        if (me?.parentOf !== c.studentId) {
+          throw new ForbiddenException('You are not linked to this student');
+        }
+      }
+    }
+
+    const reply = await this.prisma.disciplineReply.create({
+      data: {
+        caseId: id,
+        userId: user.id,
+        message: dto.message,
+      },
+    });
+
+    return {
+      id: reply.id,
+      caseId: reply.caseId,
+      userId: reply.userId,
+      userName: user.name,
+      message: reply.message,
+      createdAt: reply.createdAt instanceof Date ? reply.createdAt.toISOString() : reply.createdAt,
+    };
+  }
+
+  // ── DELETE (admin only) ────────────────────────────────────────────────────
+  async delete(user: JwtUser, id: string, overrideCollegeId?: string) {
+    const collegeId = this.resolveCollege(user, overrideCollegeId);
+    const c = await this.prisma.disciplineCase.findFirst({
+      where: { id, collegeId },
+    });
+    if (!c) throw new NotFoundException('Case not found');
+
+    await this.prisma.disciplineCase.delete({ where: { id } });
+    return { id, deleted: true };
   }
 }

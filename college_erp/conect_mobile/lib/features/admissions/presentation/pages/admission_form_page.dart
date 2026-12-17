@@ -292,12 +292,15 @@ class _AdmissionFormPageState extends ConsumerState<AdmissionFormPage> {
         title: Text(_isEdit ? 'Edit Admission' : 'New Admission',
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
-          : Form(
-              key: _formKey,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
+      body: SafeArea(
+        child: _loading
+            ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+            : Form(
+                key: _formKey,
+                child: ListView(
+                  padding: EdgeInsets.fromLTRB(
+                    16, 14, 16, 14 + MediaQuery.of(context).padding.bottom,
+                  ),
                 children: [
                   _section('Admission Details'),
                   Row(
@@ -461,6 +464,7 @@ class _AdmissionFormPageState extends ConsumerState<AdmissionFormPage> {
                 ],
               ),
             ),
+        ),
     );
   }
 

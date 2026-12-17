@@ -1,9 +1,11 @@
 import 'package:conect_college_erp/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../../core/navigation/auto_refresh.dart';
+import '../../../reports/presentation/widgets/report_filter_popup.dart';
 import '../../data/fees_pdf_export.dart';
 import '../../data/fees_models.dart';
 import '../fees_providers.dart';
@@ -41,6 +43,16 @@ class _StudentWiseFeeReportPageState extends ConsumerState<StudentWiseFeeReportP
   int _page = 1;
   final int _limit = 50;
 
+  // Real-data filter popup state
+  String? _department;
+  String? _course;
+  int? _semester;
+  String? _fromDate;
+  String? _toDate;
+  String? _student;
+  String? _status;
+  String _groupBy = 'date';
+
   @override
   void refreshOnResume() {
     ref.invalidate(studentWiseFeeReportProvider(_buildFilters()));
@@ -52,18 +64,53 @@ class _StudentWiseFeeReportPageState extends ConsumerState<StudentWiseFeeReportP
   ({String collegeId, String? academicYear, String? department, String? course, int? semester, String? feeType, String? fromDate, String? toDate, String? status, int? page, int? limit, String? sortBy, String? sortOrder}) _buildFilters() => (
     collegeId: _college,
     academicYear: ref.read(feesAcademicYearProvider),
-    department: null,
-    course: null,
-    semester: null,
+    department: _department,
+    course: _course,
+    semester: _semester,
     feeType: _feeTypeFilter == 'All' ? null : _feeTypeFilter,
-    fromDate: null,
-    toDate: null,
-    status: null,
+    fromDate: _fromDate,
+    toDate: _toDate,
+    status: _status,
     page: _page,
     limit: _limit,
     sortBy: null,
     sortOrder: null,
   );
+
+  Future<void> _openFilterPopup() async {
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => ReportFilterPopup(
+        collegeId: _college,
+        initial: (
+          academicYear: ref.read(feesAcademicYearProvider),
+          department: _department,
+          course: _course,
+          semester: _semester,
+          feeType: _feeTypeFilter == 'All' ? null : _feeTypeFilter,
+          fromDate: _fromDate,
+          toDate: _toDate,
+          student: _student,
+          status: _status,
+          groupBy: _groupBy,
+        ),
+      ),
+    );
+    if (result != null) {
+      setState(() {
+        _department = result['department'];
+        _course = result['course'];
+        _semester = result['semester'] is int ? result['semester'] : (result['semester'] == null ? null : int.tryParse(result['semester'].toString()));
+        _feeTypeFilter = result['feeType'] == null ? 'All' : result['feeType'];
+        _fromDate = result['fromDate'];
+        _toDate = result['toDate'];
+        _student = result['student'];
+        _status = result['status'];
+        _groupBy = result['groupBy'] ?? 'date';
+        _page = 1;
+      });
+    }
+  }
 
   String _money(double v) {
     if (v >= 100000) return '₹${(v / 100000).toStringAsFixed(2)} L';
@@ -95,6 +142,22 @@ class _StudentWiseFeeReportPageState extends ConsumerState<StudentWiseFeeReportP
 
     return Scaffold(
       backgroundColor: _C.background,
+      appBar: AppBar(
+        backgroundColor: _C.primary,
+        foregroundColor: Colors.white,
+        title: const Text('Student-wise Fee Report', style: TextStyle(fontWeight: FontWeight.bold)),
+        leading: IconButton(
+          onPressed: () => Navigator.of(context).pop(),
+          icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+        ),
+        actions: [
+          IconButton(icon: const Icon(Icons.filter_list_rounded), onPressed: _openFilterPopup, tooltip: 'Filters'),
+          IconButton(
+            icon: const Icon(Icons.picture_as_pdf),
+            onPressed: () => reportAsync.whenData((r) => _confirmExportPdf(context, r)),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: reportAsync.when(
           loading: () => const Center(child: CircularProgressIndicator(color: _C.primary)),
@@ -121,7 +184,7 @@ class _StudentWiseFeeReportPageState extends ConsumerState<StudentWiseFeeReportP
         boxShadow: [BoxShadow(color: _C.primary.withValues(alpha: 0.28), blurRadius: 20, offset: const Offset(0, 10))],
       ),
       child: Row(children: [
-        IconButton(onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.arrow_back_rounded, color: Colors.white)), const SizedBox(width: 4),
+        const SizedBox(width: 4),
         const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Student-wise Fee Report', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)), SizedBox(height: 3), Text('Per-Student Fee Breakdown & Status', style: TextStyle(color: Colors.white70, fontSize: 12.5, fontWeight: FontWeight.w600))])),
         Container(width: 44, height: 44, decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), shape: BoxShape.circle), child: const Icon(Icons.people_rounded, color: Colors.white, size: 24)),
       ]),
@@ -153,7 +216,9 @@ class _StudentWiseFeeReportPageState extends ConsumerState<StudentWiseFeeReportP
   Widget _rowsList(StudentWiseFeeReport report) {
     if (report.rows.isEmpty) return _empty(icon: Icons.people_rounded, title: 'No fee data', subtitle: 'No student fee records for the selected filters.');
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding:         EdgeInsets.fromLTRB(
+          16, 0, 16, 16 + MediaQuery.of(context).padding.bottom,
+        ),
       itemCount: report.rows.length,
       itemBuilder: (_, i) {
         final r = report.rows[i];
@@ -171,7 +236,7 @@ class _StudentWiseFeeReportPageState extends ConsumerState<StudentWiseFeeReportP
               ),
             ),
             title: Text(r.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: _C.textPrimary), overflow: TextOverflow.ellipsis),
-            subtitle: Text('${r.studentId} · ${r.department} · ${r.course} Sem ${r.semester}', style: const TextStyle(fontSize: 11, color: _C.textMuted), overflow: TextOverflow.ellipsis, maxLines: 1),
+            subtitle: Text('${r.rollNumber} · ${r.department} · ${r.course} Sem ${r.semester}', style: const TextStyle(fontSize: 11, color: _C.textMuted), overflow: TextOverflow.ellipsis, maxLines: 1),
             trailing: SizedBox(
               width: 80,
               child: Container(
@@ -201,7 +266,9 @@ class _StudentWiseFeeReportPageState extends ConsumerState<StudentWiseFeeReportP
             ),
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                padding:         EdgeInsets.fromLTRB(
+          16, 0, 16, 16 + MediaQuery.of(context).padding.bottom,
+        ),
                 child: Column(
                   children: [
                     ...r.fees.map((f) {
@@ -255,11 +322,32 @@ class _StudentWiseFeeReportPageState extends ConsumerState<StudentWiseFeeReportP
   }
 
   Widget _exportRow(StudentWiseFeeReport report) {
-    return Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), child: Row(children: [Expanded(child: _exportButton('Export PDF', Icons.table_view_rounded, () => _exportPdf(report)))]));
+    return Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), child: Row(children: [Expanded(child: _exportButton('Export PDF', Icons.table_view_rounded, () => _confirmExportPdf(context, report)))]));
   }
 
   Widget _exportButton(String label, IconData icon, VoidCallback onTap) {
     return InkWell(onTap: onTap, borderRadius: BorderRadius.circular(14), child: Container(padding: const EdgeInsets.symmetric(vertical: 14), decoration: BoxDecoration(color: _C.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: _C.primary.withValues(alpha: 0.3))), child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(icon, color: _C.primary, size: 19), const SizedBox(width: 8), Text(label, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: _C.primary))])));
+  }
+
+  Future<void> _confirmExportPdf(BuildContext context, StudentWiseFeeReport report) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Export PDF'),
+        content: Text('Download "Student-wise Fee Report" as PDF?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: _C.primary),
+            child: const Text('Download'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      _exportPdf(report);
+    }
   }
 
   Future<void> _exportPdf(StudentWiseFeeReport report) async {
@@ -270,7 +358,7 @@ class _StudentWiseFeeReportPageState extends ConsumerState<StudentWiseFeeReportP
         title: 'Student-wise Fee Report',
         subtitle: 'Per-Student Fee Breakdown & Status',
         headers: ['Student ID', 'Roll No', 'Name', 'Department', 'Course', 'Academic Year', 'Semester', 'Fee Type', 'Total', 'Paid', 'Balance', 'Due Date', 'Status'],
-        rows: [for (final r in report.rows) for (final f in r.fees) [r.studentId, r.rollNumber, r.name, r.department, r.course, r.academicYear, r.semester.toString(), f.feeType, f.total.round().toString(), f.paid.round().toString(), f.balance.round().toString(), _formatDate(f.dueDate), f.status]],
+        rows: [for (final r in report.rows) for (final f in r.fees) [r.rollNumber, r.rollNumber, r.name, r.department, r.course, r.academicYear, r.semester.toString(), f.feeType, f.total.round().toString(), f.paid.round().toString(), f.balance.round().toString(), _formatDate(f.dueDate), f.status]],
       );
       messenger.showSnackBar(const SnackBar(content: Text('Student-wise fee report exported as PDF')));
     } catch (e) { messenger.showSnackBar(SnackBar(content: Text('Export failed: $e'))); }

@@ -1,6 +1,6 @@
 import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../data/homework_models.dart';
@@ -62,27 +62,43 @@ class _CreateHomeworkPageState extends State<CreateHomeworkPage> {
     }
   }
 
+  static const _allowedExts = [
+    'pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp',
+    'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt',
+  ];
+  static const _maxFileBytes = 10 * 1024 * 1024;
+
   Future<void> _pickFiles() async {
     try {
-      final imgs = await ImagePicker().pickMultiImage(
-          maxWidth: 1600, maxHeight: 1600, imageQuality: 80);
-      if (imgs.isEmpty) return;
-      setState(() => _pickingFiles = true);
-      final bytes = <Uint8List>[];
-      for (final img in imgs) {
-        bytes.add(await img.readAsBytes());
+      final res = await FilePicker.pickFiles(
+        allowMultiple: true,
+        withData: true,
+        type: FileType.any,
+        allowedExtensions: _allowedExts,
+      );
+      if (res == null) return;
+      final picked = <Uint8List>[];
+      for (final f in res.files) {
+        final ext = f.extension?.toLowerCase() ?? '';
+        if (!_allowedExts.contains(ext)) {
+          _snack('${f.name}: file type not allowed');
+          continue;
+        }
+        if (f.size == null || f.size! > _maxFileBytes) {
+          _snack('${f.name} exceeds 10 MB');
+          continue;
+        }
+        final bytes = f.bytes;
+        if (bytes == null) continue;
+        picked.add(bytes);
       }
-      if (mounted) {
-        setState(() {
-          _files.addAll(bytes.take(10 - _files.length));
-          _pickingFiles = false;
-        });
-      }
+      if (picked.isEmpty) return;
+      setState(() {
+        _files.addAll(picked.take(10 - _files.length));
+      });
     } catch (e) {
-      if (mounted) {
-        setState(() => _pickingFiles = false);
-        _snack('Could not load file: $e');
-      }
+      setState(() => _pickingFiles = false);
+      _snack('Could not load file: $e');
     }
   }
 
@@ -149,20 +165,23 @@ class _CreateHomeworkPageState extends State<CreateHomeworkPage> {
         title: const Text('New Homework',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
       ),
-      body: _loadingRefs
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.primary))
-          : _assignments.isEmpty
-              ? _noAssignments()
-              : SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-                  child: Form(
+      body: SafeArea(
+        child: _loadingRefs
+            ? const Center(
+                child: CircularProgressIndicator(color: AppColors.primary))
+            : _assignments.isEmpty
+                ? _noAssignments()
+                : SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(
+                      20, 16, 20, 16 + MediaQuery.of(context).padding.bottom,
+                    ),
+                    child: Form(
                     key: _formKey,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                            'Assign homework to one of your assigned classes.',
+                            'Assign homework to a class & subject.',
                             style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w500,
@@ -298,6 +317,7 @@ class _CreateHomeworkPageState extends State<CreateHomeworkPage> {
                     ),
                   ),
                 ),
+        ),
     );
   }
 
@@ -319,14 +339,14 @@ class _CreateHomeworkPageState extends State<CreateHomeworkPage> {
                   color: AppColors.primary, size: 34),
             ),
             const SizedBox(height: 16),
-            const Text('No assigned classes',
+            const Text('No classes available',
                 style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
                     color: AppColors.textPrimary)),
             const SizedBox(height: 6),
             const Text(
-                'You can only assign homework to classes and subjects assigned to you. Contact your admin.',
+                'There are no classes and subjects set up for this college yet.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
           ],

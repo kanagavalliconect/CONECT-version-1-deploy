@@ -429,6 +429,7 @@ class FeeCollectionReceipt {
   final String receiptNo;
   final String studentName;
   final String studentId;
+  final String? admissionNo;
   final String feeType;
   final String academicYear;
   final int semester;
@@ -441,14 +442,14 @@ class FeeCollectionReceipt {
   final String collectedBy;
   const FeeCollectionReceipt({
     required this.id, required this.receiptNo, required this.studentName,
-    required this.studentId, required this.feeType, required this.academicYear,
+    required this.studentId, this.admissionNo, required this.feeType, required this.academicYear,
     required this.semester, required this.mode, required this.amount,
     required this.reference, required this.note, required this.paidAt,
     required this.status, required this.collectedBy,
   });
   factory FeeCollectionReceipt.fromJson(Map<String, dynamic> j) => FeeCollectionReceipt(
     id: _s(j['id']), receiptNo: _s(j['receiptNo']), studentName: _s(j['studentName']),
-    studentId: _s(j['studentId']), feeType: _s(j['feeType']), academicYear: _s(j['academicYear']),
+    studentId: _s(j['studentId']), admissionNo: j['admissionNo']?.toString(), feeType: _s(j['feeType']), academicYear: _s(j['academicYear']),
     semester: _i(j['semester']), mode: _s(j['mode']), amount: _d(j['amount']),
     reference: _s(j['reference']), note: _s(j['note']), paidAt: _s(j['paidAt']),
     status: _s(j['status']), collectedBy: _s(j['collectedBy']),
@@ -737,16 +738,17 @@ class DateWiseTransactionRow {
   final String time;
   final String studentName;
   final String studentId;
+  final String? admissionNo;
   final String feeType;
   final String mode;
   final double amount;
   final String status;
   final String reference;
   final String collectedBy;
-  const DateWiseTransactionRow({required this.id, required this.receiptNo, required this.date, required this.time, required this.studentName, required this.studentId, required this.feeType, required this.mode, required this.amount, required this.status, required this.reference, required this.collectedBy});
+  const DateWiseTransactionRow({required this.id, required this.receiptNo, required this.date, required this.time, required this.studentName, required this.studentId, this.admissionNo, required this.feeType, required this.mode, required this.amount, required this.status, required this.reference, required this.collectedBy});
   factory DateWiseTransactionRow.fromJson(Map<String, dynamic> j) => DateWiseTransactionRow(
     id: _s(j['id']), receiptNo: _s(j['receiptNo']), date: _s(j['date']), time: _s(j['time']),
-    studentName: _s(j['studentName']), studentId: _s(j['studentId']), feeType: _s(j['feeType']),
+    studentName: _s(j['studentName']), studentId: _s(j['studentId']), admissionNo: j['admissionNo']?.toString(), feeType: _s(j['feeType']),
     mode: _s(j['mode']), amount: _d(j['amount']), status: _s(j['status']),
     reference: _s(j['reference']), collectedBy: _s(j['collectedBy']),
   );
@@ -793,6 +795,7 @@ class ScholarshipSummary {
 class ConcessionScholarshipRow {
   final String studentFeeId;
   final String studentId;
+  final String? admissionNo;
   final String name;
   final String department;
   final String course;
@@ -808,9 +811,9 @@ class ConcessionScholarshipRow {
   final double paid;
   final double balance;
   final String status;
-  const ConcessionScholarshipRow({required this.studentFeeId, required this.studentId, required this.name, required this.department, required this.course, required this.academicYear, required this.semester, required this.feeType, required this.totalFee, required this.concessionType, required this.concessionAmount, required this.sanctionedBy, this.sanctionDate, required this.netPayable, required this.paid, required this.balance, required this.status});
+  const ConcessionScholarshipRow({required this.studentFeeId, required this.studentId, this.admissionNo, required this.name, required this.department, required this.course, required this.academicYear, required this.semester, required this.feeType, required this.totalFee, required this.concessionType, required this.concessionAmount, required this.sanctionedBy, this.sanctionDate, required this.netPayable, required this.paid, required this.balance, required this.status});
   factory ConcessionScholarshipRow.fromJson(Map<String, dynamic> j) => ConcessionScholarshipRow(
-    studentFeeId: _s(j['studentFeeId']), studentId: _s(j['studentId']), name: _s(j['name']),
+    studentFeeId: _s(j['studentFeeId']), studentId: _s(j['studentId']), admissionNo: j['admissionNo']?.toString(), name: _s(j['name']),
     department: _s(j['department']), course: _s(j['course']), academicYear: _s(j['academicYear']),
     semester: _i(j['semester']), feeType: _s(j['feeType']), totalFee: _d(j['totalFee']),
     concessionType: _s(j['concessionType']), concessionAmount: _d(j['concessionAmount']),
@@ -846,6 +849,7 @@ class RefundRow {
   final String receiptNo;
   final String studentName;
   final String studentId;
+  final String? admissionNo;
   final String feeType;
   final String reason;
   final double grossRefund;
@@ -857,9 +861,9 @@ class RefundRow {
   final String? processedBy;
   final String? processedAt;
   final String createdAt;
-  const RefundRow({required this.id, required this.receiptNo, required this.studentName, required this.studentId, required this.feeType, required this.reason, required this.grossRefund, required this.deduction, required this.netRefunded, required this.status, this.approvedBy, this.approvedAt, this.processedBy, this.processedAt, required this.createdAt});
+  const RefundRow({required this.id, required this.receiptNo, required this.studentName, required this.studentId, this.admissionNo, required this.feeType, required this.reason, required this.grossRefund, required this.deduction, required this.netRefunded, required this.status, this.approvedBy, this.approvedAt, this.processedBy, this.processedAt, required this.createdAt});
   factory RefundRow.fromJson(Map<String, dynamic> j) => RefundRow(
-    id: _s(j['id']), receiptNo: _s(j['receiptNo']), studentName: _s(j['studentName']), studentId: _s(j['studentId']),
+    id: _s(j['id']), receiptNo: _s(j['receiptNo']), studentName: _s(j['studentName']), studentId: _s(j['studentId']), admissionNo: j['admissionNo']?.toString(),
     feeType: _s(j['feeType']), reason: _s(j['reason']), grossRefund: _d(j['grossRefund']),
     deduction: _d(j['deduction']), netRefunded: _d(j['netRefunded']), status: _s(j['status']),
     approvedBy: j['approvedBy']?.toString(), approvedAt: j['approvedAt']?.toString(),
@@ -900,6 +904,7 @@ class RefundReport {
 class AdvancePaymentRow {
   final String studentFeeId;
   final String studentId;
+  final String? admissionNo;
   final String name;
   final String department;
   final String course;
@@ -914,9 +919,9 @@ class AdvancePaymentRow {
   final double refundPending;
   final double balance;
   final String status;
-  const AdvancePaymentRow({required this.studentFeeId, required this.studentId, required this.name, required this.department, required this.course, required this.academicYear, required this.semester, required this.feeType, required this.feeDue, required this.amountPaid, required this.advanceExcess, required this.carriedForward, required this.refunded, required this.refundPending, required this.balance, required this.status});
+  const AdvancePaymentRow({required this.studentFeeId, required this.studentId, this.admissionNo, required this.name, required this.department, required this.course, required this.academicYear, required this.semester, required this.feeType, required this.feeDue, required this.amountPaid, required this.advanceExcess, required this.carriedForward, required this.refunded, required this.refundPending, required this.balance, required this.status});
   factory AdvancePaymentRow.fromJson(Map<String, dynamic> j) => AdvancePaymentRow(
-    studentFeeId: _s(j['studentFeeId']), studentId: _s(j['studentId']), name: _s(j['name']),
+    studentFeeId: _s(j['studentFeeId']), studentId: _s(j['studentId']), admissionNo: j['admissionNo']?.toString(), name: _s(j['name']),
     department: _s(j['department']), course: _s(j['course']), academicYear: _s(j['academicYear']),
     semester: _i(j['semester']), feeType: _s(j['feeType']), feeDue: _d(j['feeDue']), amountPaid: _d(j['amountPaid']),
     advanceExcess: _d(j['advanceExcess']), carriedForward: _d(j['carriedForward']), refunded: _d(j['refunded']),

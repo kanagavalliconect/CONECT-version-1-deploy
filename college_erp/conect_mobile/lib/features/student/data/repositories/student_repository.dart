@@ -132,6 +132,32 @@ class StudentRepository {
     }
   }
 
+  Future<Map<String, dynamic>> linkParentToStudent(
+    String studentId, {
+    required String parentEmail,
+    required String parentPassword,
+    String? relation,
+    String? overrideCollegeId,
+  }) async {
+    try {
+      final res = await _dio.post(
+        '/me/parent/link-child',
+        data: {
+          'studentId': studentId,
+          'parentEmail': parentEmail,
+          'parentPassword': parentPassword,
+          if (relation != null) 'relation': relation,
+        },
+        queryParameters: {
+          if (overrideCollegeId != null) 'overrideCollegeId': overrideCollegeId,
+        },
+      );
+      return res.data as Map<String, dynamic>;
+    } on DioException catch (e) {
+      throw DioClient.handleError(e);
+    }
+  }
+
   Future<void> resetStudentPassword(
     String id, {
     required String password,

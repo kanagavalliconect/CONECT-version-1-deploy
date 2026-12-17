@@ -1,9 +1,11 @@
 import 'package:conect_college_erp/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../../core/navigation/auto_refresh.dart';
+import '../../../reports/presentation/widgets/report_filter_popup.dart';
 import '../../data/fees_pdf_export.dart';
 import '../../data/fees_models.dart';
 import '../fees_providers.dart';
@@ -41,6 +43,15 @@ class _RefundReportPageState extends ConsumerState<RefundReportPage>
   int _page = 1;
   final int _limit = 50;
 
+  // Real-data filter popup state
+  String? _department;
+  String? _course;
+  int? _semester;
+  String? _fromDate;
+  String? _toDate;
+  String? _student;
+  String _groupBy = 'date';
+
   @override
   void refreshOnResume() {
     ref.invalidate(refundReportProvider(_buildFilters()));
@@ -52,18 +63,52 @@ class _RefundReportPageState extends ConsumerState<RefundReportPage>
   ({String collegeId, String? academicYear, String? department, String? course, int? semester, String? feeType, String? fromDate, String? toDate, String? status, int? page, int? limit, String? sortBy, String? sortOrder}) _buildFilters() => (
     collegeId: _college,
     academicYear: ref.read(feesAcademicYearProvider),
-    department: null,
-    course: null,
-    semester: null,
+    department: _department,
+    course: _course,
+    semester: _semester,
     feeType: null,
-    fromDate: null,
-    toDate: null,
+    fromDate: _fromDate,
+    toDate: _toDate,
     status: _statusFilter == 'All' ? null : _statusFilter,
     page: _page,
     limit: _limit,
     sortBy: null,
     sortOrder: null,
   );
+
+  Future<void> _openFilterPopup() async {
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => ReportFilterPopup(
+        collegeId: _college,
+        initial: (
+          academicYear: ref.read(feesAcademicYearProvider),
+          department: _department,
+          course: _course,
+          semester: _semester,
+          feeType: null,
+          fromDate: _fromDate,
+          toDate: _toDate,
+          student: _student,
+          status: _statusFilter == 'All' ? null : _statusFilter,
+          groupBy: _groupBy,
+        ),
+      ),
+    );
+    if (result != null) {
+      setState(() {
+        _department = result['department'];
+        _course = result['course'];
+        _semester = result['semester'] is int ? result['semester'] : (result['semester'] == null ? null : int.tryParse(result['semester'].toString()));
+        _fromDate = result['fromDate'];
+        _toDate = result['toDate'];
+        _student = result['student'];
+        _statusFilter = result['status'] == null ? 'All' : result['status'];
+        _groupBy = result['groupBy'] ?? 'date';
+        _page = 1;
+      });
+    }
+  }
 
   String _money(double v) {
     if (v >= 100000) return '₹${(v / 100000).toStringAsFixed(2)} L';
@@ -81,6 +126,22 @@ class _RefundReportPageState extends ConsumerState<RefundReportPage>
     final reportAsync = ref.watch(refundReportProvider(_buildFilters()));
     return Scaffold(
       backgroundColor: _C.background,
+      appBar: AppBar(
+        backgroundColor: _C.primary,
+        foregroundColor: Colors.white,
+        title: const Text('Refund Report', style: TextStyle(fontWeight: FontWeight.bold)),
+        leading: IconButton(
+          onPressed: () => Navigator.of(context).pop(),
+          icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+        ),
+        actions: [
+          IconButton(icon: const Icon(Icons.filter_list_rounded), onPressed: _openFilterPopup, tooltip: 'Filters'),
+          IconButton(
+            icon: const Icon(Icons.picture_as_pdf),
+            onPressed: () => reportAsync.whenData((r) => _confirmExportPdf(context, r)),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: reportAsync.when(
           loading: () => const Center(
@@ -121,10 +182,6 @@ class _RefundReportPageState extends ConsumerState<RefundReportPage>
       ),
       child: Row(
         children: [
-          IconButton(
-            onPressed: () => Navigator.of(context).pop(),
-            icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-          ),
           const SizedBox(width: 4),
           const Expanded(
             child: Column(
@@ -177,11 +234,6 @@ class _RefundReportPageState extends ConsumerState<RefundReportPage>
                   .toList(),
               onChanged: (v) => setState(() { _statusFilter = v!; _page = 1; }),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _summaryCard('Total Refunds', '${report.summary.totalRefunds}',
-                _C.primary, Icons.receipt_long_rounded),
           ),
         ],
       ),
@@ -272,7 +324,9 @@ class _RefundReportPageState extends ConsumerState<RefundReportPage>
           subtitle: 'No refund records for the selected filters.');
     }
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: EdgeInsets.fromLTRB(
+        16, 0, 16, 16 + MediaQuery.of(context).padding.bottom,
+      ),
       itemCount: report.rows.length,
       itemBuilder: (_, i) {
         final r = report.rows[i];
@@ -306,7 +360,7 @@ class _RefundReportPageState extends ConsumerState<RefundReportPage>
                    spacing: 8,
                    runSpacing: 4,
                    children: [
-                     _chip(r.studentId, _C.textMuted),
+                     _chip(r.admissionNo ?? r.studentId, _C.textMuted),
                      _chip(r.feeType, _C.primary),
                      _chip(r.status,
                          r.status == 'APPROVED'
@@ -387,7 +441,7 @@ class _RefundReportPageState extends ConsumerState<RefundReportPage>
         children: [
           Expanded(
             child: _exportButton(
-                'Export PDF', Icons.table_view_rounded, () => _exportPdf(report)),
+                'Export PDF', Icons.table_view_rounded, () => _confirmExportPdf(context, report)),
           ),
         ],
       ),
@@ -421,6 +475,27 @@ class _RefundReportPageState extends ConsumerState<RefundReportPage>
     );
   }
 
+  Future<void> _confirmExportPdf(BuildContext context, RefundReport report) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Export PDF'),
+        content: Text('Download "Refund Report" as PDF?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: _C.primary),
+            child: const Text('Download'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      _exportPdf(report);
+    }
+  }
+
   Future<void> _exportPdf(RefundReport report) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -429,7 +504,7 @@ class _RefundReportPageState extends ConsumerState<RefundReportPage>
         title: 'Refund Report',
         subtitle: 'Refund Details & Net Refunded Summary',
         headers: ['Refund ID', 'Receipt No', 'Student', 'Student ID', 'Fee Type', 'Reason', 'Gross Refund', 'Deduction', 'Net Refunded', 'Status', 'Created At'],
-        rows: [for (final r in report.rows) [r.id, r.receiptNo, r.studentName, r.studentId, r.feeType, r.reason, r.grossRefund.round().toString(), r.deduction.round().toString(), r.netRefunded.round().toString(), r.status, r.createdAt.split('T')[0]]],
+        rows: [for (final r in report.rows) [r.id, r.receiptNo, r.studentName, r.admissionNo ?? r.studentId, r.feeType, r.reason, r.grossRefund.round().toString(), r.deduction.round().toString(), r.netRefunded.round().toString(), r.status, r.createdAt.split('T')[0]]],
       );
       messenger.showSnackBar(const SnackBar(content: Text('Refund report exported as PDF')));
     } catch (e) { messenger.showSnackBar(SnackBar(content: Text('Export failed: $e'))); }

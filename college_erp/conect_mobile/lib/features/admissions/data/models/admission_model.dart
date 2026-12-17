@@ -173,3 +173,83 @@ class AdmissionStats {
 
   static const List<String> types = ['NEW', 'TRANSFER', 'LATERAL_ENTRY'];
 }
+
+class AdmissionGenderStats {
+  final String academicYear;
+  final String? academicYearId;
+  final int total;
+  final int male;
+  final int female;
+  final int other;
+
+  AdmissionGenderStats({
+    required this.academicYear,
+    this.academicYearId,
+    required this.total,
+    required this.male,
+    required this.female,
+    required this.other,
+  });
+
+  factory AdmissionGenderStats.fromJson(Map<String, dynamic> j) {
+    String s(String k) => j[k]?.toString() ?? '';
+    return AdmissionGenderStats(
+      academicYear: s('academicYear'),
+      academicYearId: j['academicYearId']?.toString(),
+      total: (j['total'] as num?)?.toInt() ?? 0,
+      male: (j['male'] as num?)?.toInt() ?? 0,
+      female: (j['female'] as num?)?.toInt() ?? 0,
+      other: (j['other'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+class AdmissionReportRow {
+  final String applicationNo;
+  final String studentName;
+  final String gender;
+  final String admissionDate;
+  final String courseName;
+  final String status;
+
+  AdmissionReportRow({
+    required this.applicationNo,
+    required this.studentName,
+    required this.gender,
+    required this.admissionDate,
+    required this.courseName,
+    required this.status,
+  });
+
+  factory AdmissionReportRow.fromJson(Map<String, dynamic> j) {
+    String s(String k) => j[k]?.toString() ?? '';
+    return AdmissionReportRow(
+      applicationNo: s('applicationNo'),
+      studentName: s('studentName'),
+      gender: s('gender'),
+      admissionDate: s('admissionDate'),
+      courseName: s('courseName'),
+      status: s('status'),
+    );
+  }
+}
+
+class AdmissionReport {
+  final String collegeId;
+  final List<AdmissionReportRow> rows;
+
+  AdmissionReport({
+    required this.collegeId,
+    required this.rows,
+  });
+
+  factory AdmissionReport.fromJson(Map<String, dynamic> j) {
+    String s(String k) => j[k]?.toString() ?? '';
+    return AdmissionReport(
+      collegeId: s('collegeId'),
+      rows: ((j['rows'] as List?) ?? [])
+          .map((e) => AdmissionReportRow.fromJson((e as Map).cast<String, dynamic>()))
+          .toList(),
+    );
+  }
+}

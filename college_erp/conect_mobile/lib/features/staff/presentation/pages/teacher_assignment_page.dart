@@ -227,12 +227,16 @@ class _TeacherAssignmentPageState extends ConsumerState<TeacherAssignmentPage> {
                 style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 17,
-                    letterSpacing: -0.5)),
+                    letterSpacing: -0.5),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis),
             Text(widget.staffName,
                 style: const TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 12,
-                    color: AppColors.textMuted)),
+                    color: AppColors.textMuted),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis),
           ],
         ),
         centerTitle: false,
@@ -240,19 +244,23 @@ class _TeacherAssignmentPageState extends ConsumerState<TeacherAssignmentPage> {
         backgroundColor: AppColors.primary,
         foregroundColor: AppColors.textOnPrimary,
       ),
-      body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.primary))
-          : _collegeId == null
-              ? _empty('No college context',
-                  'Open this from a college staff record so subjects can be loaded.')
-              : _buildContent(),
+      body: SafeArea(
+        child: _loading
+            ? const Center(
+                child: CircularProgressIndicator(color: AppColors.primary))
+            : _collegeId == null
+                ? _empty('No college context',
+                    'Open this from a college staff record so subjects can be loaded.')
+                : _buildContent(),
+      ),
     );
   }
 
   Widget _buildContent() {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
+      padding: EdgeInsets.fromLTRB(
+        20, 16, 20, 16 + MediaQuery.of(context).padding.bottom,
+      ),
       children: [
         // ── Select class ──
         const _Label('Select Class'),

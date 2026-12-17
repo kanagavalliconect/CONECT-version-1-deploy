@@ -415,7 +415,9 @@ class _DuePendingPageState extends ConsumerState<DuePendingPage>
 
   Widget _dueList(List<FeeStudentRow> list) {
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 2, 16, 24),
+      padding: EdgeInsets.fromLTRB(
+        16, 2, 16, 2 + MediaQuery.of(context).padding.bottom,
+      ),
       itemCount: list.length,
       itemBuilder: (_, i) => _dueCard(list[i]),
     );

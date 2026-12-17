@@ -144,9 +144,10 @@ class _TeacherMyClassesPageState
         title: const Text('My Classes',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
       ),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: FutureBuilder<List<_ClassGroup>>(
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: _refresh,
+          child: FutureBuilder<List<_ClassGroup>>(
           future: _future,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
@@ -158,6 +159,7 @@ class _TeacherMyClassesPageState
             return _groupedList(groups);
           },
         ),
+      ),
       ),
     );
   }
@@ -174,7 +176,9 @@ class _TeacherMyClassesPageState
       rows.add(_classCard(g));
     }
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+      padding: EdgeInsets.fromLTRB(
+        16, 14, 16, 14 + MediaQuery.of(context).padding.bottom,
+      ),
       children: rows,
     );
   }

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../fees/presentation/fees_providers.dart';
 import '../widgets/report_shared_widgets.dart';
+import '../widgets/report_filter_popup.dart';
 import '../../data/report_pdf_export.dart';
 
 class DateWiseTransactionReportPage extends ConsumerStatefulWidget {
@@ -22,27 +23,70 @@ class _DateWiseTransactionReportPageState extends ConsumerState<DateWiseTransact
   String? _feeType;
   String? _fromDate;
   String? _toDate;
+  String? _student;
+  String? _status;
+  String _groupBy = 'date';
   int _page = 1;
   int _limit = 50;
+
+  ({String collegeId, String? academicYear, String? department, String? course, int? semester, String? feeType, String? fromDate, String? toDate, String? status, int? page, int? limit, String? sortBy, String? sortOrder}) _buildFilters() => (
+    collegeId: ref.read(authProvider).user?.collegeId ?? '',
+    academicYear: _academicYear,
+    department: _department,
+    course: _course,
+    semester: _semester,
+    feeType: _feeType,
+    fromDate: _fromDate,
+    toDate: _toDate,
+    status: _status,
+    page: _page,
+    limit: _limit,
+    sortBy: 'paidAt',
+    sortOrder: 'desc',
+  );
+
+  Future<void> _openFilterPopup() async {
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => ReportFilterPopup(
+        collegeId: ref.read(authProvider).user?.collegeId ?? '',
+        initial: (
+          academicYear: _academicYear,
+          department: _department,
+          course: _course,
+          semester: _semester,
+          feeType: _feeType,
+          fromDate: _fromDate,
+          toDate: _toDate,
+          student: _student,
+          status: _status,
+          groupBy: _groupBy,
+        ),
+      ),
+    );
+    if (result != null) {
+      setState(() {
+        _academicYear = result['academicYear'];
+        _department = result['department'];
+        _course = result['course'];
+        _semester = result['semester'] is int ? result['semester'] : (result['semester'] == null ? null : int.tryParse(result['semester'].toString()));
+        _feeType = result['feeType'];
+        _fromDate = result['fromDate'];
+        _toDate = result['toDate'];
+        _student = result['student'];
+        _status = result['status'];
+        _groupBy = result['groupBy'] ?? 'date';
+        _page = 1;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final collegeId = ref.watch(authProvider).user?.collegeId ?? '';
-    final reportAsync = ref.watch(dateWiseTransactionReportProvider((
-      collegeId: collegeId,
-      academicYear: _academicYear,
-      department: _department,
-      course: _course,
-      semester: _semester,
-      feeType: _feeType,
-      fromDate: _fromDate,
-      toDate: _toDate,
-      status: null,
-      page: _page,
-      limit: _limit,
-      sortBy: 'paidAt',
-      sortOrder: 'desc',
-    )));
+    final collegeName = ref.watch(authProvider).user?.collegeName ?? 'MIT College';
+    final args = _buildFilters();
+    final reportAsync = ref.watch(dateWiseTransactionReportProvider(args));
 
     return Scaffold(
       backgroundColor: ReportColors.background,
@@ -51,15 +95,16 @@ class _DateWiseTransactionReportPageState extends ConsumerState<DateWiseTransact
         foregroundColor: AppColors.textOnPrimary,
         title: const Text('Date-wise Transaction Report', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
+          IconButton(icon: const Icon(Icons.filter_list_rounded), onPressed: _openFilterPopup, tooltip: 'Filters'),
           IconButton(
             icon: const Icon(Icons.picture_as_pdf),
-            onPressed: () => reportAsync.whenData((r) => _exportPdf(context, r)),
+            onPressed: () => reportAsync.whenData((r) => _confirmExportPdf(context, r)),
           ),
-          IconButton(icon: const Icon(Icons.refresh), onPressed: () => ref.invalidate(dateWiseTransactionReportProvider)),
+          IconButton(icon: const Icon(Icons.refresh), onPressed: () => ref.invalidate(dateWiseTransactionReportProvider(args))),
         ],
       ),
       body: reportAsync.when(
-        data: (r) => _buildBody(context, r),
+        data: (r) => _buildBody(context, r, collegeName),
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
           child: Column(
@@ -68,7 +113,7 @@ class _DateWiseTransactionReportPageState extends ConsumerState<DateWiseTransact
               const Text('Failed to load report', style: TextStyle(color: Colors.red)),
               const SizedBox(height: 8),
               ElevatedButton(
-                onPressed: () => ref.invalidate(dateWiseTransactionReportProvider),
+                onPressed: () => ref.invalidate(dateWiseTransactionReportProvider(args)),
                 child: const Text('Retry'),
               )
             ],
@@ -78,15 +123,14 @@ class _DateWiseTransactionReportPageState extends ConsumerState<DateWiseTransact
     );
   }
 
-  Widget _buildBody(BuildContext context, DateWiseTransactionReport r) {
+  Widget _buildBody(BuildContext context, DateWiseTransactionReport r, String collegeName) {
     final rows = r.rows;
     final dayWise = r.dayWise;
-    final collegeName = ref.watch(authProvider).user?.collegeName ?? 'MIT College';
     final total = r.totalAmount;
     final txnCount = r.totalTransactions;
 
     return RefreshIndicator(
-      onRefresh: () async => ref.invalidate(dateWiseTransactionReportProvider),
+      onRefresh: () async => ref.invalidate(dateWiseTransactionReportProvider(_buildFilters())),
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -94,21 +138,21 @@ class _DateWiseTransactionReportPageState extends ConsumerState<DateWiseTransact
           children: [
             ReportHeader(
               reportTitle: 'Date-wise Transaction Report',
-              subtitle: 'Period: ${_fromDate ?? 'All'} to ${_toDate ?? 'All'}',
+              subtitle: '${_groupBy.toUpperCase()} wise | Period: ${_fromDate ?? 'All'} to ${_toDate ?? 'All'}',
               collegeName: collegeName,
             ),
             const SizedBox(height: 12),
-            if (dayWise.isEmpty)
+            if (rows.isEmpty)
               _emptyState('No transactions found')
             else ...[
               SummaryCardsRow(cards: [
-                SummaryCardData(label: 'Collection Days', value: '${dayWise.length}'),
+                SummaryCardData(label: 'Collection Periods', value: '${dayWise.length}'),
                 SummaryCardData(label: 'Total Transactions', value: '$txnCount'),
                 SummaryCardData(label: 'Total Amount', value: inr(total), valueColor: ReportColors.success),
-                SummaryCardData(label: 'Highest Collection Day', value: inr(dayWise.map((d) => d.amount).reduce((a, b) => a > b ? a : b))),
+                SummaryCardData(label: 'Highest Collection', value: inr(dayWise.map((d) => d.amount).reduce((a, b) => a > b ? a : b))),
               ]),
               const SizedBox(height: 16),
-              const Text('Daily Summary', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: ReportColors.maroon)),
+              const Text('Collection Summary', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: ReportColors.maroon)),
               const SizedBox(height: 8),
               ...dayWise.map((d) => Card(
                 margin: const EdgeInsets.only(bottom: 8),
@@ -177,6 +221,27 @@ class _DateWiseTransactionReportPageState extends ConsumerState<DateWiseTransact
     );
   }
 
+  Future<void> _confirmExportPdf(BuildContext context, DateWiseTransactionReport r) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Export PDF'),
+        content: Text('Download "Date-wise Transaction Report" as PDF for period ${_fromDate ?? 'All'} to ${_toDate ?? 'All'}?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: ReportColors.maroon),
+            child: const Text('Download'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      _exportPdf(context, r);
+    }
+  }
+
   Future<void> _exportPdf(BuildContext context, DateWiseTransactionReport r) async {
     final collegeName = ref.read(authProvider).user?.collegeName ?? 'MIT College';
     final rows = r.rows.asMap().entries.map((e) {
@@ -196,7 +261,7 @@ class _DateWiseTransactionReportPageState extends ConsumerState<DateWiseTransact
     await exportReportPdf(
       filename: 'date_wise_transactions',
       title: 'Date-wise Transaction Report',
-      subtitle: 'From ${_fromDate ?? 'All'} To ${_toDate ?? 'All'}',
+      subtitle: '${_groupBy.toUpperCase()} wise | From ${_fromDate ?? 'All'} To ${_toDate ?? 'All'}',
       headers: ['Receipt No', 'Date', 'Time', 'Student', 'Fee Type', 'Mode', 'Amount', 'Status'],
       rows: rows,
       collegeName: collegeName,

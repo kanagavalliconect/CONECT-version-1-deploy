@@ -151,12 +151,15 @@ class _StaffAttendancePageState extends ConsumerState<StaffAttendancePage> {
         title: const Text('Staff Attendance',
             style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 19, letterSpacing: -0.3)),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
+      body: SafeArea(
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : RefreshIndicator(
+                onRefresh: _load,
+                child: ListView(
+                  padding: EdgeInsets.fromLTRB(
+                    16, 16, 16, 16 + MediaQuery.of(context).padding.bottom,
+                  ),
                 children: [
                   _filterCard(),
                   const SizedBox(height: 14),
@@ -171,6 +174,7 @@ class _StaffAttendancePageState extends ConsumerState<StaffAttendancePage> {
                 ],
               ),
             ),
+          ),
     );
   }
 

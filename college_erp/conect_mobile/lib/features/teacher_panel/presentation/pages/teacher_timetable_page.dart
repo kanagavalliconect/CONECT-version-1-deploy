@@ -53,7 +53,8 @@ class _TeacherTimetablePageState extends ConsumerState<TeacherTimetablePage> {
         title: const Text('My Timetable',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
       ),
-      body: FutureBuilder<List<TeacherClassSlot>>(
+      body: SafeArea(
+        child: FutureBuilder<List<TeacherClassSlot>>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -83,7 +84,9 @@ class _TeacherTimetablePageState extends ConsumerState<TeacherTimetablePage> {
           return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 40),
+              padding: EdgeInsets.fromLTRB(
+                18, 16, 18, 16 + MediaQuery.of(context).padding.bottom,
+              ),
               children: [
                 for (final day in orderedDays)
                   _daySection(day, grouped[day]!, isToday: day == today),
@@ -91,6 +94,7 @@ class _TeacherTimetablePageState extends ConsumerState<TeacherTimetablePage> {
             ),
           );
         },
+        ),
       ),
     );
   }
@@ -245,9 +249,9 @@ class _TeacherTimetablePageState extends ConsumerState<TeacherTimetablePage> {
                     fontSize: 12.5,
                     fontWeight: FontWeight.w500,
                     color: AppColors.textMuted)),
-          ],
-        ),
-      ),
-    );
+              ],
+            ),
+          ),
+        );
   }
 }

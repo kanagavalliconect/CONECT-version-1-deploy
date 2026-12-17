@@ -80,7 +80,7 @@ class _StudentDashboardPageState extends ConsumerState<StudentDashboardPage> {
         current: _tab,
         onTap: (i) => setState(() => _tab = i),
       ),
-      body: _tabBody(),
+      body: SafeArea(child: _tabBody()),
     );
   }
 
@@ -116,7 +116,9 @@ class _StudentDashboardPageState extends ConsumerState<StudentDashboardPage> {
   Widget _buildBody(StudentDashboardData data) {
     final p = data.profile!;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
+      padding: EdgeInsets.fromLTRB(
+        20, 16, 20, 16 + MediaQuery.of(context).padding.bottom,
+      ),
       children: [
         _profileCard(p),
         const SizedBox(height: 16),
@@ -448,51 +450,50 @@ class _StudentDashboardPageState extends ConsumerState<StudentDashboardPage> {
       _ActionTile('Discipline', Icons.gavel_rounded, AppColors.danger,
           () => context.push('/discipline')),
       _ActionTile('Homework', Icons.assignment_rounded, AppColors.primary,
-          () => context.push('/homework')),
+          () => context.push('/college/${ref.read(authProvider).user?.collegeId ?? ''}/homework')),
       _ActionTile('Notifications', Icons.notifications_rounded, AppColors.accent,
           () => context.push('/notifications')),
     ];
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 12,
-      childAspectRatio: 1.55,
+    return Wrap(
+      spacing: 12,
+      runSpacing: 12,
       children: [
         for (final a in actions)
-          InkWell(
-            onTap: a.onTap,
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: a.color.withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(12),
+          SizedBox(
+            width: (MediaQuery.of(context).size.width - 52) / 2,
+            child: InkWell(
+              onTap: a.onTap,
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: a.color.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(a.icon, color: a.color, size: 22),
                     ),
-                    child: Icon(a.icon, color: a.color, size: 22),
-                  ),
-                  const Spacer(),
-                  Text(a.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary)),
-                ],
+                    const Spacer(),
+                    Text(a.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary)),
+                  ],
+                ),
               ),
             ),
           ),

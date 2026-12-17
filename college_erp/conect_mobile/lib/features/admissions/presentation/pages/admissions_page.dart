@@ -8,6 +8,7 @@ import '../../data/admissions_repository.dart';
 import '../../data/models/admission_model.dart';
 import 'admission_form_page.dart';
 import 'admission_detail_page.dart';
+import 'admission_analytics_page.dart';
 
 class AdmissionsPage extends ConsumerStatefulWidget {
   final String? collegeId;
@@ -137,19 +138,23 @@ class _AdmissionsPageState extends ConsumerState<AdmissionsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () async {
-          await Navigator.push(context,
-              MaterialPageRoute(builder: (_) => AdmissionFormPage(collegeId: widget.collegeId)));
-          _load();
-        },
-        backgroundColor: AppColors.primary,
-        foregroundColor: AppColors.textOnPrimary,
-        elevation: 4,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        icon: const Icon(Icons.person_add_alt_1_rounded),
-        label: const Text('New Admission',
-            style: TextStyle(fontWeight: FontWeight.w800)),
+      floatingActionButton: SafeArea(
+        top: false,
+        bottom: true,
+        child: FloatingActionButton.extended(
+          onPressed: () async {
+            await Navigator.push(context,
+                MaterialPageRoute(builder: (_) => AdmissionFormPage(collegeId: widget.collegeId)));
+            _load();
+          },
+          backgroundColor: AppColors.primary,
+          foregroundColor: AppColors.textOnPrimary,
+          elevation: 4,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          icon: const Icon(Icons.person_add_alt_1_rounded),
+          label: const Text('New Admission',
+              style: TextStyle(fontWeight: FontWeight.w800)),
+        ),
       ),
       body: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -173,6 +178,22 @@ class _AdmissionsPageState extends ConsumerState<AdmissionsPage> {
                     fontWeight: FontWeight.w800,
                     fontSize: 19,
                     letterSpacing: 0.2)),
+            actions: [
+              FilledButton.icon(
+                onPressed: () async {
+                  await Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => AdmissionAnalyticsPage(collegeId: widget.collegeId)));
+                  _load();
+                },
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                ),
+                icon: const Icon(Icons.analytics_rounded, size: 18),
+                label: const Text('Analytics', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+              ),
+            ],
           ),
           SliverToBoxAdapter(child: _statsCard()),
           SliverToBoxAdapter(child: _searchBar()),
@@ -186,7 +207,9 @@ class _AdmissionsPageState extends ConsumerState<AdmissionsPage> {
               : _items.isEmpty
                   ? SliverFillRemaining(hasScrollBody: false, child: _emptyState())
                   : SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+                      padding: EdgeInsets.fromLTRB(
+                        16, 4, 16, 4 + MediaQuery.of(context).padding.bottom,
+                      ),
                       sliver: SliverList(
                         delegate: SliverChildBuilderDelegate(
                           (ctx, i) {
@@ -261,7 +284,7 @@ class _AdmissionsPageState extends ConsumerState<AdmissionsPage> {
                 const SizedBox(height: 2),
                 Text('${e[0]}',
                     style: const TextStyle(fontSize: 10.5, color: _muted)),
-              ],
+        ],
             ),
           );
         }).toList(),

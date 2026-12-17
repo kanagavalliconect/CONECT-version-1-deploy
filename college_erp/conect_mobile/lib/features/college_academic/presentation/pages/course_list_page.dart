@@ -98,7 +98,8 @@ class _CourseListPageState extends ConsumerState<CourseListPage> {
           ),
         ],
       ),
-      body: _isLoading
+      body: SafeArea(
+        child: _isLoading
           ? const AcademicLoadingState(message: 'Loading courses…')
           : _error.isNotEmpty
               ? AcademicErrorState(message: _error, onRetry: _load)
@@ -115,7 +116,7 @@ class _CourseListPageState extends ConsumerState<CourseListPage> {
                       onRefresh: _load,
                       child: ListView.builder(
                         physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
                         itemCount: courses.length + 1,
                         itemBuilder: (_, index) {
                           // HERO HEADER (first item)
@@ -155,6 +156,8 @@ class _CourseListPageState extends ConsumerState<CourseListPage> {
                         },
                       ),
                     ),
+      ),
+
       floatingActionButton: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18),

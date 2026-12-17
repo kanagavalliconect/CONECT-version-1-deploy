@@ -364,6 +364,40 @@ class StudentSubject {
       );
 }
 
+/// A teacher assigned to the student's enrolled class(es).
+class TeacherInfo {
+  final String id;
+  final String employeeId;
+  final String name;
+  final String? email;
+  final String? phone;
+  final String? designation;
+  final String department;
+  final String? photoUrl;
+
+  const TeacherInfo({
+    required this.id,
+    required this.employeeId,
+    required this.name,
+    this.email,
+    this.phone,
+    this.designation,
+    required this.department,
+    this.photoUrl,
+  });
+
+  factory TeacherInfo.fromJson(Map<String, dynamic> j) => TeacherInfo(
+        id: j['id']?.toString() ?? '',
+        employeeId: j['employeeId']?.toString() ?? '',
+        name: j['name']?.toString() ?? 'Teacher',
+        email: j['email']?.toString(),
+        phone: j['phone']?.toString(),
+        designation: j['designation']?.toString(),
+        department: j['department']?.toString() ?? 'General',
+        photoUrl: j['photoUrl']?.toString(),
+      );
+}
+
 class StudentDashboardData {
   final bool isStudent;
   final StudentProfile? profile;

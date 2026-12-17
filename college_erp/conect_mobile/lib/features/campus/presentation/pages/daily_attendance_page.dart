@@ -198,17 +198,19 @@ class _DailyAttendancePageState extends ConsumerState<DailyAttendancePage> {
       ),
       body: _collegeId == null || _collegeId!.isEmpty
           ? Center(child: Text('No college context', style: TextStyle(color: AppColors.textMuted)))
-          : Column(
-              children: [
-                _filterCard(),
-                const SizedBox(height: 8),
-                _listHeader(),
-                const SizedBox(height: 10),
-                Expanded(child: _loading ? const Center(child: CircularProgressIndicator()) : _rosterList()),
-                const SizedBox(height: 12),
-                _saveButton(),
-                const SizedBox(height: 16),
-              ],
+          : SafeArea(
+              child: Column(
+                children: [
+                  _filterCard(),
+                  const SizedBox(height: 8),
+                  _listHeader(),
+                  const SizedBox(height: 10),
+                  Expanded(child: _loading ? const Center(child: CircularProgressIndicator()) : _rosterList()),
+                  const SizedBox(height: 12),
+                  _saveButton(),
+                  const SizedBox(height: 16),
+                ],
+              ),
             ),
     );
   }
@@ -344,7 +346,9 @@ class _DailyAttendancePageState extends ConsumerState<DailyAttendancePage> {
       return const Center(child: Text('No students enrolled in this class', style: TextStyle(color: Color(0xFF9C8A90))));
     }
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.fromLTRB(
+        16, 16, 16, 16 + MediaQuery.of(context).padding.bottom,
+      ),
       itemCount: _roster.length,
       itemBuilder: (_, i) => _studentRow(_roster[i]),
     );
@@ -418,7 +422,9 @@ class _DailyAttendancePageState extends ConsumerState<DailyAttendancePage> {
 
   Widget _saveButton() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.fromLTRB(
+        16, 0, 16, 16 + MediaQuery.of(context).padding.bottom,
+      ),
       child: SizedBox(
         width: double.infinity,
         height: 52,

@@ -381,12 +381,14 @@ class _TeacherTakeAttendancePageState
               style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
         ),
         bottomNavigationBar: showBar ? _saveBar() : null,
-        body: _initLoading
-            ? const Center(
-                child: CircularProgressIndicator(color: AppColors.primary))
-            : (_assignments.isEmpty || collegeId == null)
-                ? _emptyState()
-                : _buildContent(),
+        body: SafeArea(
+          child: _initLoading
+              ? const Center(
+                  child: CircularProgressIndicator(color: AppColors.primary))
+              : (_assignments.isEmpty || collegeId == null)
+                  ? _emptyState()
+                  : _buildContent(),
+        ),
       ),
     );
   }
@@ -470,7 +472,9 @@ class _TeacherTakeAttendancePageState
 
   Widget _buildContent() {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 32),
+      padding: EdgeInsets.fromLTRB(
+        18, 16, 18, 16 + MediaQuery.of(context).padding.bottom,
+      ),
       children: [
         _assignmentPicker(),
         const SizedBox(height: 12),

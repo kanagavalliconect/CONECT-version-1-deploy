@@ -51,9 +51,10 @@ class _TeacherExamsPageState extends ConsumerState<TeacherExamsPage> {
         title: const Text('Published Exams',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
       ),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: FutureBuilder<List<Exam>>(
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: _refresh,
+          child: FutureBuilder<List<Exam>>(
           future: _future,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
@@ -62,7 +63,9 @@ class _TeacherExamsPageState extends ConsumerState<TeacherExamsPage> {
             }
             final exams = snapshot.data ?? const [];
             return ListView(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 40),
+              padding: EdgeInsets.fromLTRB(
+                18, 16, 18, 16 + MediaQuery.of(context).padding.bottom,
+              ),
               children: [
                 _hero(exams),
                 const SizedBox(height: 16),
@@ -74,6 +77,7 @@ class _TeacherExamsPageState extends ConsumerState<TeacherExamsPage> {
             );
           },
         ),
+      ),
       ),
     );
   }
@@ -347,24 +351,27 @@ class _TeacherExamDetailPageState extends ConsumerState<TeacherExamDetailPage> {
         title: const Text('Exam',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
       ),
-      body: FutureBuilder<Exam>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-                child: CircularProgressIndicator(color: AppColors.primary));
-          }
-          if (snapshot.hasError) {
-            return Center(
-              child: Text('Error: ${snapshot.error}',
-                  style: const TextStyle(color: AppColors.textMuted)),
-            );
-          }
-          final e = snapshot.data!;
-          return RefreshIndicator(
-            onRefresh: _reload,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 40),
+      body: SafeArea(
+        child: FutureBuilder<Exam>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(
+                  child: CircularProgressIndicator(color: AppColors.primary));
+            }
+            if (snapshot.hasError) {
+              return Center(
+                child: Text('Error: ${snapshot.error}',
+                    style: const TextStyle(color: AppColors.textMuted)),
+              );
+            }
+            final e = snapshot.data!;
+            return RefreshIndicator(
+              onRefresh: _reload,
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  18, 16, 18, 16 + MediaQuery.of(context).padding.bottom,
+                ),
               children: [
                 _hero(e),
                 const SizedBox(height: 18),
@@ -391,6 +398,7 @@ class _TeacherExamDetailPageState extends ConsumerState<TeacherExamDetailPage> {
             ),
           );
         },
+      ),
       ),
     );
   }

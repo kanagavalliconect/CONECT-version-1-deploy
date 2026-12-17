@@ -7,7 +7,6 @@ import '../../../../core/widgets/conect_logo_image.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../providers/auth_provider.dart';
-
 // ─────────────────────────────────────────────────────────────
 // Role enum + selector (kept in this file for portability)
 // ─────────────────────────────────────────────────────────────
@@ -31,9 +30,25 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
   bool _loading = false;
   bool _obscure = true;
+  final _scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _pwdFocus.addListener(() {
+      if (_pwdFocus.hasFocus) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
 
   @override
   void dispose() {
+    _scrollController.dispose();
     _email.dispose();
     _pwd.dispose();
     _pwdFocus.dispose();
@@ -64,6 +79,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         // ✅ Route based on server-returned role + institutionType
         final user = ref.read(authProvider).user;
         final actualRole = user?.role ?? '';
+
         if (role == UserRole.public) {
           context.go('/public/home');
         } else if (role == UserRole.superAdmin || actualRole == 'SUPER_ADMIN') {
@@ -116,6 +132,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       );
   }
 
+  // ─────────────────────────────────────────────────────────────
+
+
   String _roleToBackend(UserRole r) => switch (r) {
         UserRole.student => 'COLLEGE_STUDENT',
         UserRole.parent => 'PARENT',
@@ -150,7 +169,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
     return Scaffold(
       backgroundColor: isWide ? AppColors.background : AppColors.primary,
-      body: isWide ? _buildWebLayout() : _buildMobileLayout(),
+      body: SafeArea(
+        child: isWide ? _buildWebLayout() : _buildMobileLayout(),
+      ),
     );
   }
 
@@ -160,11 +181,15 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   Widget _buildMobileLayout() {
     final size = MediaQuery.of(context).size;
     final isTablet = size.width >= 600;
+    final bottomPadding = MediaQuery.of(context).padding.bottom;
 
     return SafeArea(
       child: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(0),
+          controller: _scrollController,
+          padding: EdgeInsets.fromLTRB(
+            0, 0, 0, bottomPadding + 24,
+          ),
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: isTablet ? 560 : 720),
             child: Column(

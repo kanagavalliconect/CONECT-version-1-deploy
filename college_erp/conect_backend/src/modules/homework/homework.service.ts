@@ -117,6 +117,39 @@ export class HomeworkService {
   // ── MY TEACHING ASSIGNMENTS (teacher) ────────────────────────────────────────
   async myAssignments(user: JwtUser, overrideCollegeId?: string) {
     const collegeId = this.resolveCollege(user, overrideCollegeId);
+
+    // College admin / super admin can assign to any class in the college
+    const isAdmin = user.role === 'SUPER_ADMIN' || user.role === 'COLLEGE_ADMIN';
+    if (isAdmin) {
+      const offerings = await this.prisma.courseOffering.findMany({
+        where: { collegeId },
+        include: {
+          course: { select: { name: true } },
+          courseSubjects: {
+            include: {
+              semester: { select: { id: true, name: true, semesterNumber: true } },
+              subject: { select: { id: true, name: true } },
+            },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+      const rows: any[] = [];
+      for (const o of offerings) {
+        for (const cs of (o.courseSubjects ?? [])) {
+          rows.push({
+            courseOfferingId: o.id,
+            semesterId: cs.semesterId,
+            subjectId: cs.subjectId,
+            courseName: o.course?.name ?? '',
+            semesterName: cs.semester?.name ?? `Semester ${cs.semester?.semesterNumber ?? ''}`,
+            subjectName: cs.subject?.name ?? '',
+          });
+        }
+      }
+      return rows;
+    }
+
     const staffId = await this.staffIdForUser(user.id);
     if (!staffId) return [];
     const rows = await this.prisma.teachingAssignment.findMany({

@@ -43,7 +43,8 @@ class _StudentSubjectsPageState extends ConsumerState<StudentSubjectsPage> {
         title: const Text('My Subjects',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
       ),
-      body: FutureBuilder<StudentDashboardData>(
+      body: SafeArea(
+        child: FutureBuilder<StudentDashboardData>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -59,11 +60,14 @@ class _StudentSubjectsPageState extends ConsumerState<StudentSubjectsPage> {
           return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 40),
+              padding: EdgeInsets.fromLTRB(
+                18, 16, 18, 16 + MediaQuery.of(context).padding.bottom,
+              ),
               children: [...subjects.map(_card)],
             ),
           );
         },
+      ),
       ),
     );
   }

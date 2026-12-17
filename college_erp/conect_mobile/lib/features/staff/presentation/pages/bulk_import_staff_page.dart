@@ -139,12 +139,13 @@ class _BulkImportStaffPageState extends ConsumerState<BulkImportStaffPage> {
         title: const Text('Bulk Add Staff',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
       ),
-      body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.primary))
-          : SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 30),
-              child: Column(
+      body: SafeArea(
+        child: _loading
+            ? const Center(
+                child: CircularProgressIndicator(color: AppColors.primary))
+            : SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + MediaQuery.of(context).padding.bottom),
+                child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
@@ -220,6 +221,7 @@ class _BulkImportStaffPageState extends ConsumerState<BulkImportStaffPage> {
                 ],
               ),
             ),
+          ),
     );
   }
 

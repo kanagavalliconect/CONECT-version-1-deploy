@@ -228,14 +228,24 @@ class _CollegeProfilePageState extends ConsumerState<CollegeProfilePage> {
     return base64Encode(bytes);
   }
 
+  // Cache decoded base64 image bytes so re-building the page (dropdown
+  // changes, academic-year reloads, etc.) never re-decodes large data URLs
+  // on the UI thread. Keyed by the source string.
+  final Map<String, Uint8List?> _decodedImageCache = {};
+
   Uint8List? _decodeBase64Image(String dataUrl) {
+    if (_decodedImageCache.containsKey(dataUrl)) {
+      return _decodedImageCache[dataUrl];
+    }
+    Uint8List? decoded;
     try {
       final parts = dataUrl.split(',');
-      if (parts.length < 2) return null;
-      return base64Decode(parts[1]);
+      if (parts.length >= 2) decoded = base64Decode(parts[1]);
     } catch (_) {
-      return null;
+      decoded = null;
     }
+    _decodedImageCache[dataUrl] = decoded;
+    return decoded;
   }
 
   Future<void> _save() async {

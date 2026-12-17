@@ -195,6 +195,74 @@ export class AdmissionsService {
     return { total, ...counts };
   }
 
+  async admissionAnalytics(user: JwtUser, override?: string) {
+    const collegeId = this.resolveCollege(user, override);
+    const currentYear = await this.prisma.academicYear.findFirst({
+      where: { collegeId, isCurrent: true },
+    });
+    const where: any = { collegeId };
+    if (currentYear) where.academicYearId = currentYear.id;
+
+    const grouped = await this.prisma.admission.groupBy({
+      by: ['gender'],
+      where,
+      _count: { gender: true },
+    });
+
+    const male =
+      grouped.find((g) => (g.gender ?? '').toUpperCase() === 'MALE')?._count
+        .gender ?? 0;
+    const female =
+      grouped.find((g) => (g.gender ?? '').toUpperCase() === 'FEMALE')?._count
+        .gender ?? 0;
+    const other =
+      grouped.find(
+        (g) =>
+          (g.gender ?? '').toUpperCase() !== 'MALE' &&
+          (g.gender ?? '').toUpperCase() !== 'FEMALE',
+      )?._count.gender ?? 0;
+
+    return {
+      academicYear: currentYear?.name ?? 'All Years',
+      academicYearId: currentYear?.id ?? null,
+      total: male + female + other,
+      male,
+      female,
+      other,
+    };
+  }
+
+  async admissionReport(user: JwtUser, query: { academicYearId?: string }, override?: string) {
+    const collegeId = this.resolveCollege(user, override);
+    const where: any = { collegeId };
+    if (query.academicYearId) where.academicYearId = query.academicYearId;
+
+    const [admissions, courses] = await Promise.all([
+      this.prisma.admission.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.course.findMany({
+        where: { collegeId },
+        select: { id: true, name: true },
+      }),
+    ]);
+
+    const courseMap = new Map(courses.map((c) => [c.id, c.name]));
+
+    return {
+      collegeId,
+      rows: admissions.map((a) => ({
+        applicationNo: a.applicationNo,
+        studentName: a.studentName,
+        gender: a.gender ?? '-',
+        admissionDate: a.admissionDate.toISOString().split('T')[0],
+        courseName: courseMap.get(a.courseId) ?? a.courseId,
+        status: a.status,
+      })),
+    };
+  }
+
   async getOne(user: JwtUser, id: string, override?: string) {
     const collegeId = this.resolveCollege(user, override);
     const admission = await this.prisma.admission.findUnique({ where: { id } });

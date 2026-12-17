@@ -11,6 +11,7 @@ import '../../data/college_api.dart';
 import '../providers/college_home_nav_provider.dart';
 import 'college_profile_page.dart';
 import 'college_detail_page.dart';
+import 'department_bulk_upload_page.dart';
 import '../../../staff/presentation/pages/staff_list_page.dart';
 import '../../../student/presentation/pages/student_list_page.dart';
 import '../../../feeds/presentation/pages/feeds_page.dart';
@@ -20,6 +21,8 @@ import '../../../fees/presentation/pages/fees_dashboard_page.dart';
 import '../../../events/presentation/pages/events_page.dart';
 import '../../../careers/presentation/pages/careers_page.dart';
 import '../../../notifications/data/notifications_repository.dart';
+import '../../../auth/data/repositories/auth_repository.dart';
+import '../../../auth/presentation/widgets/welcome_popup.dart';
 
 /// Responsive breakpoints
 /// < 700   : phone  -> AppBar + Drawer (side menu) + bottom nav
@@ -111,6 +114,27 @@ class _CollegeDashboardPageState extends ConsumerState<CollegeDashboardPage> {
   void initState() {
     super.initState();
     _load();
+    _showWelcomeIfNeeded();
+  }
+
+  Future<void> _showWelcomeIfNeeded() async {
+    final user = ref.read(authProvider).user;
+    if (user == null) return;
+    final shown = await ref.read(authRepositoryProvider).isWelcomeShown(user.role);
+    if (shown) return;
+    await Future.delayed(const Duration(milliseconds: 100));
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => WelcomePopup(
+        role: user.role,
+        name: user.name,
+        collegeName: user.collegeName ?? 'your institution',
+      ),
+    ).then((_) {
+      if (mounted) ref.read(authRepositoryProvider).markWelcomeShown(user.role);
+    });
   }
 
   // ───────────────────────── DATA ─────────────────────────
@@ -1052,36 +1076,31 @@ class _CollegeDashboardPageState extends ConsumerState<CollegeDashboardPage> {
                             fontSize: full ? 16 : 19,
                             fontWeight: FontWeight.w600)),
                     const SizedBox(height: 10),
-                    GestureDetector(
-                      onTap: _showYearPicker,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.14),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                              color: Colors.white.withOpacity(0.28)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.calendar_month_rounded,
-                                color: _gold, size: 16),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text('Academic Year $year',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700)),
-                            ),
-                            const Icon(Icons.keyboard_arrow_down_rounded,
-                                color: Colors.white, size: 18),
-                          ],
-                        ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.14),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                            color: Colors.white.withOpacity(0.28)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.calendar_month_rounded,
+                              color: _gold, size: 16),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text('Academic Year $year',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700)),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -2099,6 +2118,7 @@ class _CollegeDashboardPageState extends ConsumerState<CollegeDashboardPage> {
     return _pageShell(
         'Courses & Departments', 'Manage college departments and courses', [
       LayoutBuilder(builder: (context, c) {
+        final id = _college?['id'];
         final deptCard = _card(
           title: 'Departments',
           icon: Icons.business_center,
@@ -2107,6 +2127,25 @@ class _CollegeDashboardPageState extends ConsumerState<CollegeDashboardPage> {
             if (depts.isEmpty)
               Text('No departments configured',
                   style: TextStyle(color: AppColors.textMuted)),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: id != null
+                    ? () => context.push(
+                        '/college/$id/departments/bulk-upload')
+                    : null,
+                icon: const Icon(Icons.file_upload_rounded, size: 16),
+                label: const Text('Bulk Upload Departments'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  side: BorderSide(color: AppColors.primary),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                ),
+              ),
+            ),
           ]),
         );
         final courseCard = _card(

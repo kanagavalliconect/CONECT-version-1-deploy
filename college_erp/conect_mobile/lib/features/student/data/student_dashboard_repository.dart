@@ -47,4 +47,14 @@ class StudentDashboardRepository {
       throw DioClient.handleError(e);
     }
   }
+
+  /// Teachers assigned to the student's enrolled classes, grouped by department.
+  Future<Map<String, dynamic>> getMyTeachers() async {
+    try {
+      final res = await _dio.get('/me/teachers');
+      return res.data as Map<String, dynamic>;
+    } on DioException catch (e) {
+      throw DioClient.handleError(e);
+    }
+  }
 }

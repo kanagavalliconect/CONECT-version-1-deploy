@@ -496,7 +496,9 @@ class _AddFeesPageState extends ConsumerState<AddFeesPage> {
             _header(),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                padding: EdgeInsets.fromLTRB(
+                  16, 16, 16, 16 + MediaQuery.of(context).padding.bottom,
+                ),
                 children: [
                   _academicCard(),
                   const SizedBox(height: 16),
@@ -514,7 +516,11 @@ class _AddFeesPageState extends ConsumerState<AddFeesPage> {
                 ],
               ),
             ),
-            _bottomBar(),
+            SafeArea(
+              top: false,
+              bottom: true,
+              child: _bottomBar(),
+            ),
           ],
         ),
       ),

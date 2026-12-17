@@ -90,7 +90,8 @@ class _FeeDefaultersPageState extends State<FeeDefaultersPage> {
             : const Icon(Icons.notifications_active),
         label: const Text('Remind all'),
       ),
-      body: FutureBuilder<List<dynamic>>(
+      body: SafeArea(
+        child: FutureBuilder<List<dynamic>>(
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
@@ -108,7 +109,9 @@ class _FeeDefaultersPageState extends State<FeeDefaultersPage> {
                     style: TextStyle(color: _muted)));
           }
           return ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
+              padding: EdgeInsets.fromLTRB(
+                16, 8, 16, 8 + MediaQuery.of(context).padding.bottom,
+              ),
             itemCount: list.length,
             separatorBuilder: (_, __) => const SizedBox(height: 8),
             itemBuilder: (context, i) {
@@ -170,6 +173,7 @@ class _FeeDefaultersPageState extends State<FeeDefaultersPage> {
             },
           );
         },
+      ),
       ),
     );
   }

@@ -66,15 +66,26 @@ Future<String?> sharePdf({
   required Future<Uint8List> Function(pw.Document) build,
 }) async {
   final pdf = pw.Document();
-  final bytes = await build(pdf);
+  Uint8List bytes;
+  try {
+    bytes = await build(pdf);
+  } catch (e) {
+    throw Exception('PDF build failed: $e');
+  }
+  if (bytes.isEmpty) {
+    throw Exception('PDF build produced empty bytes');
+  }
   final safeName = '${filename.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_')}.pdf';
 
   if (kIsWeb) {
-    triggerWebDownload(bytes, safeName, 'application/pdf');
-    await Share.shareXFiles(
-      [XFile.fromData(bytes, name: safeName, mimeType: 'application/pdf')],
-      subject: filename,
-    );
+    try {
+      triggerWebDownload(bytes, safeName, 'application/pdf');
+    } catch (_) {
+      await Share.shareXFiles(
+        [XFile.fromData(bytes, name: safeName, mimeType: 'application/pdf')],
+        subject: filename,
+      );
+    }
     return safeName;
   }
 
@@ -90,11 +101,19 @@ Future<String?> sharePdf({
   }
   final path = '${dir.path}/$safeName';
   final file = File(path);
-  await file.writeAsBytes(bytes);
-  await Share.shareXFiles(
-    [XFile(path, mimeType: 'application/pdf')],
-    subject: filename,
-  );
+  try {
+    await file.writeAsBytes(bytes);
+  } catch (e) {
+    throw Exception('File write failed: $e');
+  }
+  try {
+    await Share.shareXFiles(
+      [XFile(path, mimeType: 'application/pdf')],
+      subject: filename,
+    );
+  } catch (e) {
+    throw Exception('Share failed: $e');
+  }
   return path;
 }
 

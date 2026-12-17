@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../auth/data/repositories/auth_repository.dart';
+import '../../../auth/presentation/widgets/welcome_popup.dart';
 import '../../../careers/presentation/pages/careers_page.dart';
 import '../../../careers/presentation/providers/careers_provider.dart';
 import '../../../events/presentation/pages/events_page.dart';
@@ -29,6 +31,32 @@ class TeacherHomeShell extends ConsumerStatefulWidget {
 class _TeacherHomeShellState extends ConsumerState<TeacherHomeShell> {
   int _tab = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    _showWelcomeIfNeeded();
+  }
+
+  Future<void> _showWelcomeIfNeeded() async {
+    final user = ref.read(authProvider).user;
+    if (user == null) return;
+    final shown = await ref.read(authRepositoryProvider).isWelcomeShown(user.role);
+    if (shown) return;
+    await Future.delayed(const Duration(milliseconds: 100));
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => WelcomePopup(
+        role: user.role,
+        name: user.name,
+        collegeName: user.collegeName ?? 'your institution',
+      ),
+    ).then((_) {
+      if (mounted) ref.read(authRepositoryProvider).markWelcomeShown(user.role);
+    });
+  }
+
   void _onTap(int i) {
     final cid = ref.read(authProvider).user?.collegeId;
     if (i == 1) ref.invalidate(careersProvider(cid));
@@ -42,16 +70,17 @@ class _TeacherHomeShellState extends ConsumerState<TeacherHomeShell> {
 
     return Scaffold(
       backgroundColor: AppColors.surfaceAlt,
-      // IndexedStack keeps each tab's state alive across switches.
-      body: IndexedStack(
-        index: _tab,
-        children: [
-          const FeedsPage(embedded: true),
-          CareersPage(collegeId: collegeId),
-          const TeacherDashboardPage(embedded: true),
-          EventsPage(collegeId: collegeId),
-          const GamesPage(),
-        ],
+      body: SafeArea(
+        child: IndexedStack(
+          index: _tab,
+          children: [
+            const FeedsPage(embedded: true),
+            CareersPage(collegeId: collegeId),
+            const TeacherDashboardPage(embedded: true),
+            EventsPage(collegeId: collegeId),
+            const GamesPage(),
+          ],
+        ),
       ),
       bottomNavigationBar: TeacherBottomNav(current: _tab, onTap: _onTap),
     );

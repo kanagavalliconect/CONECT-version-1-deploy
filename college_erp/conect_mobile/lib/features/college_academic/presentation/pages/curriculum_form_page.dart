@@ -227,7 +227,7 @@ class _CurriculumFormPageState extends ConsumerState<CurriculumFormPage> {
           backgroundColor: AppColors.primary,
           foregroundColor: AppColors.textOnPrimary,
         ),
-        body: _buildLoadingCourses(),
+        body: SafeArea(child: _buildLoadingCourses()),
       );
     }
 
@@ -244,7 +244,7 @@ class _CurriculumFormPageState extends ConsumerState<CurriculumFormPage> {
           backgroundColor: AppColors.primary,
           foregroundColor: AppColors.textOnPrimary,
         ),
-        body: _buildNoCourses(),
+        body: SafeArea(child: _buildNoCourses()),
       );
     }
 
@@ -258,7 +258,8 @@ class _CurriculumFormPageState extends ConsumerState<CurriculumFormPage> {
         backgroundColor: AppColors.primary,
         foregroundColor: AppColors.textOnPrimary,
       ),
-      body: Form(
+      body: SafeArea(
+        child: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(20),
@@ -434,6 +435,7 @@ class _CurriculumFormPageState extends ConsumerState<CurriculumFormPage> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

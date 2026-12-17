@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../fees/presentation/fees_providers.dart';
 import '../widgets/report_shared_widgets.dart';
+import '../widgets/report_filter_popup.dart';
 import '../../data/report_pdf_export.dart';
 
 class FeeCollectionReportPage extends ConsumerStatefulWidget {
@@ -20,29 +21,72 @@ class _FeeCollectionReportPageState extends ConsumerState<FeeCollectionReportPag
   String? _course;
   int? _semester;
   String? _feeType;
+  String? _status;
   String? _fromDate;
   String? _toDate;
+  String? _student;
+  String _groupBy = 'date';
   int _page = 1;
   int _limit = 50;
+
+  ({String collegeId, String? academicYear, String? department, String? course, int? semester, String? feeType, String? fromDate, String? toDate, String? status, int? page, int? limit, String? sortBy, String? sortOrder}) _buildFilters() => (
+    collegeId: ref.read(authProvider).user?.collegeId ?? '',
+    academicYear: _academicYear,
+    department: _department,
+    course: _course,
+    semester: _semester,
+    feeType: _feeType,
+    fromDate: _fromDate,
+    toDate: _toDate,
+    status: _status,
+    page: _page,
+    limit: _limit,
+    sortBy: 'paidAt',
+    sortOrder: 'desc',
+  );
+
+  Future<void> _openFilterPopup() async {
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => ReportFilterPopup(
+        collegeId: ref.read(authProvider).user?.collegeId ?? '',
+        initial: (
+          academicYear: _academicYear,
+          department: _department,
+          course: _course,
+          semester: _semester,
+          feeType: _feeType,
+          fromDate: _fromDate,
+          toDate: _toDate,
+          student: _student,
+          status: _status,
+          groupBy: _groupBy,
+        ),
+      ),
+    );
+    if (result != null) {
+      setState(() {
+        _academicYear = result['academicYear'];
+        _department = result['department'];
+        _course = result['course'];
+        _semester = result['semester'] is int ? result['semester'] : (result['semester'] == null ? null : int.tryParse(result['semester'].toString()));
+        _feeType = result['feeType'];
+        _status = result['status'];
+        _fromDate = result['fromDate'];
+        _toDate = result['toDate'];
+        _student = result['student'];
+        _groupBy = result['groupBy'] ?? 'date';
+        _page = 1;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final collegeId = ref.watch(authProvider).user?.collegeId ?? '';
-    final reportAsync = ref.watch(feeCollectionReportProvider((
-      collegeId: collegeId,
-      academicYear: _academicYear,
-      department: _department,
-      course: _course,
-      semester: _semester,
-      feeType: _feeType,
-      fromDate: _fromDate,
-      toDate: _toDate,
-      status: null,
-      page: _page,
-      limit: _limit,
-      sortBy: 'paidAt',
-      sortOrder: 'desc',
-    )));
+    final collegeName = ref.watch(authProvider).user?.collegeName ?? 'MIT College';
+    final args = _buildFilters();
+    final reportAsync = ref.watch(feeCollectionReportProvider(args));
 
     return Scaffold(
       backgroundColor: ReportColors.background,
@@ -51,29 +95,16 @@ class _FeeCollectionReportPageState extends ConsumerState<FeeCollectionReportPag
         foregroundColor: AppColors.textOnPrimary,
         title: const Text('Fee Collection Report', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
+          IconButton(icon: const Icon(Icons.filter_list_rounded), onPressed: _openFilterPopup, tooltip: 'Filters'),
           IconButton(
             icon: const Icon(Icons.picture_as_pdf),
-            onPressed: () => reportAsync.whenData((r) => _exportPdf(context, r)),
+            onPressed: () => reportAsync.whenData((r) => _confirmExportPdf(context, r)),
           ),
-          IconButton(icon: const Icon(Icons.refresh), onPressed: () => ref.invalidate(feeCollectionReportProvider((
-      collegeId: collegeId,
-      academicYear: _academicYear,
-      department: _department,
-      course: _course,
-      semester: _semester,
-      feeType: _feeType,
-      fromDate: _fromDate,
-      toDate: _toDate,
-      status: null,
-      page: _page,
-      limit: _limit,
-      sortBy: 'paidAt',
-      sortOrder: 'desc',
-    )))),
+          IconButton(icon: const Icon(Icons.refresh), onPressed: () => ref.invalidate(feeCollectionReportProvider(args))),
         ],
       ),
       body: reportAsync.when(
-        data: (r) => _buildBody(context, r, collegeId),
+        data: (r) => _buildBody(context, r, collegeId, collegeName),
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
           child: Column(
@@ -82,21 +113,7 @@ class _FeeCollectionReportPageState extends ConsumerState<FeeCollectionReportPag
               const Text('Failed to load report', style: TextStyle(color: Colors.red)),
               const SizedBox(height: 8),
               ElevatedButton(
-                onPressed: () => ref.invalidate(feeCollectionReportProvider((
-      collegeId: collegeId,
-      academicYear: _academicYear,
-      department: _department,
-      course: _course,
-      semester: _semester,
-      feeType: _feeType,
-      fromDate: _fromDate,
-      toDate: _toDate,
-      status: null,
-      page: _page,
-      limit: _limit,
-      sortBy: 'paidAt',
-      sortOrder: 'desc',
-    ))),
+                onPressed: () => ref.invalidate(feeCollectionReportProvider(args)),
                 child: const Text('Retry'),
               )
             ],
@@ -106,27 +123,12 @@ class _FeeCollectionReportPageState extends ConsumerState<FeeCollectionReportPag
     );
   }
 
-  Widget _buildBody(BuildContext context, FeeCollectionReport r, String collegeId) {
+  Widget _buildBody(BuildContext context, FeeCollectionReport r, String collegeId, String collegeName) {
     final receipts = r.receipts;
     final total = r.totalCollected;
-    final collegeName = ref.watch(authProvider).user?.collegeName ?? 'MIT College';
 
     return RefreshIndicator(
-      onRefresh: () async => ref.invalidate(feeCollectionReportProvider((
-      collegeId: collegeId,
-      academicYear: _academicYear,
-      department: _department,
-      course: _course,
-      semester: _semester,
-      feeType: _feeType,
-      fromDate: _fromDate,
-      toDate: _toDate,
-      status: null,
-      page: _page,
-      limit: _limit,
-      sortBy: 'paidAt',
-      sortOrder: 'desc',
-    ))),
+      onRefresh: () async => ref.invalidate(feeCollectionReportProvider(_buildFilters())),
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -134,7 +136,7 @@ class _FeeCollectionReportPageState extends ConsumerState<FeeCollectionReportPag
           children: [
             ReportHeader(
               reportTitle: 'Fee Collection Report',
-              subtitle: 'Period: ${_fromDate ?? 'All'} to ${_toDate ?? 'All'}',
+              subtitle: '${_groupBy.toUpperCase()} wise | Period: ${_fromDate ?? 'All'} to ${_toDate ?? 'All'}',
               collegeName: collegeName,
             ),
             const SizedBox(height: 12),
@@ -159,10 +161,13 @@ class _FeeCollectionReportPageState extends ConsumerState<FeeCollectionReportPag
                     DataColumn(label: Text('Date')),
                     DataColumn(label: Text('Student Name')),
                     DataColumn(label: Text('Roll No')),
+                    DataColumn(label: Text('Department')),
+                    DataColumn(label: Text('Course')),
+                    DataColumn(label: Text('Sem')),
                     DataColumn(label: Text('Academic Year')),
                     DataColumn(label: Text('Fee Type')),
                     DataColumn(label: Text('Mode')),
-                    DataColumn(label: Text('Amount'), numeric: true),
+                    DataColumn(label: Text('Amount')),
                   ],
                   rows: [
                     ...receipts.asMap().entries.map((e) {
@@ -174,7 +179,10 @@ class _FeeCollectionReportPageState extends ConsumerState<FeeCollectionReportPag
                           DataCell(Text(receipt.receiptNo)),
                           DataCell(Text(receipt.paidAt.split('T')[0])),
                           DataCell(Text(receipt.studentName)),
-                          DataCell(Text(receipt.studentId)),
+                          DataCell(Text(receipt.admissionNo ?? receipt.studentId)),
+                          DataCell(Text('-')),
+                          DataCell(Text('-')),
+                          DataCell(Text(receipt.semester.toString())),
                           DataCell(Text(receipt.academicYear)),
                           DataCell(Text(receipt.feeType)),
                           DataCell(Text(receipt.mode)),
@@ -189,6 +197,9 @@ class _FeeCollectionReportPageState extends ConsumerState<FeeCollectionReportPag
                         const DataCell(Text('')),
                         const DataCell(Text('')),
                         const DataCell(Text('Grand Total', style: TextStyle(fontWeight: FontWeight.bold))),
+                        const DataCell(Text('')),
+                        const DataCell(Text('')),
+                        const DataCell(Text('')),
                         const DataCell(Text('')),
                         const DataCell(Text('')),
                         const DataCell(Text('')),
@@ -235,6 +246,27 @@ class _FeeCollectionReportPageState extends ConsumerState<FeeCollectionReportPag
     );
   }
 
+  Future<void> _confirmExportPdf(BuildContext context, FeeCollectionReport r) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Export PDF'),
+        content: Text('Download "Fee Collection Report" as PDF for period ${_fromDate ?? 'All'} to ${_toDate ?? 'All'}?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: ReportColors.maroon),
+            child: const Text('Download'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      _exportPdf(context, r);
+    }
+  }
+
   Future<void> _exportPdf(BuildContext context, FeeCollectionReport r) async {
     final collegeName = ref.read(authProvider).user?.collegeName ?? 'MIT College';
     final rows = r.receipts.asMap().entries.map((e) {
@@ -244,20 +276,23 @@ class _FeeCollectionReportPageState extends ConsumerState<FeeCollectionReportPag
         receipt.receiptNo,
         receipt.paidAt.split('T')[0],
         receipt.studentName,
-        receipt.studentId,
+        receipt.admissionNo ?? receipt.studentId,
+        '-',
+        '-',
+        receipt.semester.toString(),
         receipt.academicYear,
         receipt.feeType,
         receipt.mode,
         inr(receipt.amount),
       ];
     }).toList();
-    rows.add(['', '', '', 'Grand Total', '', '', '', '', inr(r.totalCollected)]);
+    rows.add(['', '', '', 'Grand Total', '', '', '', '', '', '', '', inr(r.totalCollected)]);
 
     await exportReportPdf(
       filename: 'fee_collection_report',
       title: 'Fee Collection Report',
-      subtitle: 'Period: ${_fromDate ?? 'All'} to ${_toDate ?? 'All'}',
-      headers: ['S.No', 'Receipt No', 'Date', 'Student Name', 'Roll No', 'Academic Year', 'Fee Type', 'Mode', 'Amount'],
+      subtitle: '${_groupBy.toUpperCase()} wise | Period: ${_fromDate ?? 'All'} to ${_toDate ?? 'All'}',
+      headers: ['S.No', 'Receipt No', 'Date', 'Student Name', 'Roll No', 'Department', 'Course', 'Sem', 'Academic Year', 'Fee Type', 'Mode', 'Amount'],
       rows: rows,
       collegeName: collegeName,
       academicYear: _academicYear ?? '2026-27',

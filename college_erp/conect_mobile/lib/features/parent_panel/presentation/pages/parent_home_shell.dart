@@ -10,6 +10,8 @@ import '../../../events/presentation/providers/events_provider.dart';
 import '../../../feeds/presentation/pages/feeds_page.dart';
 import '../widgets/parent_bottom_nav.dart';
 import 'parent_dashboard_page.dart';
+import '../../../auth/data/repositories/auth_repository.dart';
+import '../../../auth/presentation/widgets/welcome_popup.dart';
 
 /// Parent application shell — ONE scaffold with the shared bottom navigation.
 /// Tabs (fixed index):
@@ -28,6 +30,32 @@ class ParentHomeShell extends ConsumerStatefulWidget {
 class _ParentHomeShellState extends ConsumerState<ParentHomeShell> {
   int _tab = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    _showWelcomeIfNeeded();
+  }
+
+  Future<void> _showWelcomeIfNeeded() async {
+    final user = ref.read(authProvider).user;
+    if (user == null) return;
+    final shown = await ref.read(authRepositoryProvider).isWelcomeShown(user.role);
+    if (shown) return;
+    await Future.delayed(const Duration(milliseconds: 100));
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => WelcomePopup(
+        role: user.role,
+        name: user.name,
+        collegeName: user.collegeName ?? 'your institution',
+      ),
+    ).then((_) {
+      if (mounted) ref.read(authRepositoryProvider).markWelcomeShown(user.role);
+    });
+  }
+
   void _onTap(int i) {
     final cid = ref.read(authProvider).user?.collegeId;
     if (i == 1) ref.invalidate(careersProvider(cid));
@@ -41,15 +69,16 @@ class _ParentHomeShellState extends ConsumerState<ParentHomeShell> {
 
     return Scaffold(
       backgroundColor: AppColors.surfaceAlt,
-      // IndexedStack keeps each tab's state alive across switches.
-      body: IndexedStack(
-        index: _tab,
-        children: [
-          const FeedsPage(embedded: true),
-          CareersPage(collegeId: collegeId),
-          const ParentDashboardPage(embedded: true),
-          EventsPage(collegeId: collegeId),
-        ],
+      body: SafeArea(
+        child: IndexedStack(
+          index: _tab,
+          children: [
+            const FeedsPage(embedded: true),
+            CareersPage(collegeId: collegeId),
+            const ParentDashboardPage(embedded: true),
+            EventsPage(collegeId: collegeId),
+          ],
+        ),
       ),
       bottomNavigationBar: ParentBottomNav(current: _tab, onTap: _onTap),
     );

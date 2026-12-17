@@ -1,13 +1,13 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+﻿import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dio/dio.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../features/auth/presentation/providers/auth_provider.dart';
 import '../../data/repositories/college_academic_repository.dart';
 import '../../data/models/academic_models.dart';
 
-/// ──────────────────────────────────────────────────────────────
+/// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 ///  UI STATE CLASSES
-/// ──────────────────────────────────────────────────────────────
+/// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 abstract class _AcademicState {}
 
@@ -28,14 +28,21 @@ class _AcademicError extends _AcademicState {
   _AcademicError(this.message);
 }
 
-/// ──────────────────────────────────────────────────────────────
+/// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 ///  COLLEGE ACADEMIC NOTIFIER
-/// ──────────────────────────────────────────────────────────────
+/// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
   final CollegeAcademicRepository _repo;
+  bool _disposed = false;
 
   CollegeAcademicNotifier(this._repo) : super(_AcademicInitial());
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   String? get lastError => state is _AcademicError ? (state as _AcademicError).message : null;
 
@@ -46,18 +53,23 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
     return e.toString();
   }
 
-  // ═══════════════════════════════════════════════════════════════
+  void _setStateIfAlive(_AcademicState newState) {
+    if (_disposed) return;
+    state = newState;
+  }
+
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
   //  DEPARTMENTS
-  // ═══════════════════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
   List<Department> _departments = [];
   List<Department> get departments => _departments;
 
   Future<void> loadDepartments(String collegeId) async {
     try {
       _departments = await _repo.getDepartments(collegeId);
-      state = _AcademicLoaded(List.from(_departments));
+      _setStateIfAlive(_AcademicLoaded(List.from(_departments)));
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
     }
   }
 
@@ -75,10 +87,10 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
         description: description,
       );
       _departments.add(dept);
-      state = _AcademicLoaded(List.from(_departments));
+      _setStateIfAlive(_AcademicLoaded(List.from(_departments)));
       return dept;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return null;
     }
   }
@@ -101,10 +113,10 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
         isActive: isActive,
       );
       _departments = _departments.map((d) => d.id == deptId ? updated : d).toList();
-      state = _AcademicLoaded(List.from(_departments));
+      _setStateIfAlive(_AcademicLoaded(List.from(_departments)));
       return true;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return false;
     }
   }
@@ -113,26 +125,26 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
     try {
       await _repo.removeDepartment(collegeId, deptId);
       _departments.removeWhere((d) => d.id == deptId);
-      state = _AcademicLoaded(List.from(_departments));
+      _setStateIfAlive(_AcademicLoaded(List.from(_departments)));
       return true;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return false;
     }
   }
 
-  // ═══════════════════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
   //  COURSES
-  // ═══════════════════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
   List<Course> _courses = [];
   List<Course> get courses => _courses;
 
   Future<void> loadCourses(String collegeId, {String? departmentId}) async {
     try {
       _courses = await _repo.getCourses(collegeId, departmentId: departmentId);
-      state = _AcademicLoaded(List.from(_courses));
+      _setStateIfAlive(_AcademicLoaded(List.from(_courses)));
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
     }
   }
 
@@ -156,10 +168,10 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
         totalSemesters: totalSemesters,
       );
       _courses.add(course);
-      state = _AcademicLoaded(List.from(_courses));
+      _setStateIfAlive(_AcademicLoaded(List.from(_courses)));
       return course;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return null;
     }
   }
@@ -186,10 +198,10 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
         isActive: isActive,
       );
       _courses = _courses.map((c) => c.id == courseId ? updated : c).toList();
-      state = _AcademicLoaded(List.from(_courses));
+      _setStateIfAlive(_AcademicLoaded(List.from(_courses)));
       return true;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return false;
     }
   }
@@ -198,26 +210,26 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
     try {
       await _repo.removeCourse(collegeId, courseId);
       _courses.removeWhere((c) => c.id == courseId);
-      state = _AcademicLoaded(List.from(_courses));
+      _setStateIfAlive(_AcademicLoaded(List.from(_courses)));
       return true;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return false;
     }
   }
 
-  // ═══════════════════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
   //  COURSE OFFERINGS
-  // ═══════════════════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
   List<CourseOffering> _offerings = [];
   List<CourseOffering> get offerings => _offerings;
 
   Future<void> loadOfferings(String collegeId) async {
     try {
       _offerings = await _repo.getCourseOfferings(collegeId);
-      state = _AcademicLoaded(List.from(_offerings));
+      _setStateIfAlive(_AcademicLoaded(List.from(_offerings)));
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
     }
   }
 
@@ -235,10 +247,10 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
         yearOfStudy: yearOfStudy,
       );
       _offerings.add(offering);
-      state = _AcademicLoaded(List.from(_offerings));
+      _setStateIfAlive(_AcademicLoaded(List.from(_offerings)));
       return offering;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return null;
     }
   }
@@ -257,10 +269,10 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
         isActive: isActive,
       );
       _offerings = _offerings.map((o) => o.id == offeringId ? updated : o).toList();
-      state = _AcademicLoaded(List.from(_offerings));
+      _setStateIfAlive(_AcademicLoaded(List.from(_offerings)));
       return true;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return false;
     }
   }
@@ -269,17 +281,17 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
     try {
       await _repo.removeCourseOffering(collegeId, offeringId);
       _offerings.removeWhere((o) => o.id == offeringId);
-      state = _AcademicLoaded(List.from(_offerings));
+      _setStateIfAlive(_AcademicLoaded(List.from(_offerings)));
       return true;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return false;
     }
   }
 
-  // ═══════════════════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
   //  SEMESTERS
-  // ═══════════════════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
   List<Semester> _semesters = [];
   List<Semester> get semesters => _semesters;
 
@@ -288,9 +300,9 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
     try {
       _semesters = await _repo.getSemesters(collegeId,
           courseOfferingId: courseOfferingId);
-      state = _AcademicLoaded(List.from(_semesters));
+      _setStateIfAlive(_AcademicLoaded(List.from(_semesters)));
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
     }
   }
 
@@ -318,10 +330,10 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
         registrationEndDate: registrationEndDate,
       );
       _semesters.add(sem);
-      state = _AcademicLoaded(List.from(_semesters));
+      _setStateIfAlive(_AcademicLoaded(List.from(_semesters)));
       return sem;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return null;
     }
   }
@@ -350,10 +362,10 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
         status: status,
       );
       _semesters = _semesters.map((s) => s.id == semesterId ? updated : s).toList();
-      state = _AcademicLoaded(List.from(_semesters));
+      _setStateIfAlive(_AcademicLoaded(List.from(_semesters)));
       return true;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return false;
     }
   }
@@ -362,26 +374,26 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
     try {
       await _repo.removeSemester(collegeId, semesterId);
       _semesters.removeWhere((s) => s.id == semesterId);
-      state = _AcademicLoaded(List.from(_semesters));
+      _setStateIfAlive(_AcademicLoaded(List.from(_semesters)));
       return true;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return false;
     }
   }
 
-  // ═══════════════════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
   //  SUBJECTS
-  // ═══════════════════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
   List<Subject> _subjects = [];
   List<Subject> get subjects => _subjects;
 
   Future<void> loadSubjects(String collegeId) async {
     try {
       _subjects = await _repo.getSubjects(collegeId);
-      state = _AcademicLoaded(List.from(_subjects));
+      _setStateIfAlive(_AcademicLoaded(List.from(_subjects)));
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
     }
   }
 
@@ -401,10 +413,10 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
         credits: credits,
       );
       _subjects.add(subj);
-      state = _AcademicLoaded(List.from(_subjects));
+      _setStateIfAlive(_AcademicLoaded(List.from(_subjects)));
       return subj;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return null;
     }
   }
@@ -429,10 +441,10 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
         isActive: isActive,
       );
       _subjects = _subjects.map((s) => s.id == subjectId ? updated : s).toList();
-      state = _AcademicLoaded(List.from(_subjects));
+      _setStateIfAlive(_AcademicLoaded(List.from(_subjects)));
       return true;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return false;
     }
   }
@@ -441,26 +453,26 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
     try {
       await _repo.removeSubject(collegeId, subjectId);
       _subjects.removeWhere((s) => s.id == subjectId);
-      state = _AcademicLoaded(List.from(_subjects));
+      _setStateIfAlive(_AcademicLoaded(List.from(_subjects)));
       return true;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return false;
     }
   }
 
-  // ═══════════════════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
   //  ACADEMIC YEARS
-  // ═══════════════════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
   List<AcademicYearItem> _academicYears = [];
   List<AcademicYearItem> get years => _academicYears;
 
   Future<void> loadAcademicYears(String collegeId) async {
     try {
       _academicYears = await _repo.getAcademicYears(collegeId);
-      state = _AcademicLoaded(List.from(_academicYears));
+      _setStateIfAlive(_AcademicLoaded(List.from(_academicYears)));
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
     }
   }
 
@@ -482,10 +494,10 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
         status: status,
       );
       _academicYears.add(year);
-      state = _AcademicLoaded(List.from(_academicYears));
+      _setStateIfAlive(_AcademicLoaded(List.from(_academicYears)));
       return year;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return null;
     }
   }
@@ -509,18 +521,22 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
         isCurrent: isCurrent,
         status: status,
       );
-      _academicYears = _academicYears.map((y) => y.id == yearId ? updated : y).toList();
-      state = _AcademicLoaded(List.from(_academicYears));
+      if (updated.isCurrent == true) {
+        _academicYears = _academicYears.map((y) => y.id == yearId ? updated : y.copyWith(isCurrent: false)).toList();
+      } else {
+        _academicYears = _academicYears.map((y) => y.id == yearId ? updated : y).toList();
+      }
+      _setStateIfAlive(_AcademicLoaded(List.from(_academicYears)));
       return true;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return false;
     }
   }
 
-  // ═══════════════════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
   //  COURSE SUBJECTS (assign subject to semester)
-  // ═══════════════════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
   List<CourseSubject> _courseSubjects = [];
   List<CourseSubject> get courseSubjects => _courseSubjects;
 
@@ -535,9 +551,9 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
         courseOfferingId: courseOfferingId,
         semesterId: semesterId,
       );
-      state = _AcademicLoaded(List.from(_courseSubjects));
+      _setStateIfAlive(_AcademicLoaded(List.from(_courseSubjects)));
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
     }
   }
 
@@ -557,10 +573,10 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
         isCompulsory: isCompulsory,
       );
       _courseSubjects.add(cs);
-      state = _AcademicLoaded(List.from(_courseSubjects));
+      _setStateIfAlive(_AcademicLoaded(List.from(_courseSubjects)));
       return cs;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return null;
     }
   }
@@ -569,17 +585,17 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
     try {
       await _repo.removeCourseSubject(collegeId, csId);
       _courseSubjects.removeWhere((cs) => cs.id == csId);
-      state = _AcademicLoaded(List.from(_courseSubjects));
+      _setStateIfAlive(_AcademicLoaded(List.from(_courseSubjects)));
       return true;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return false;
     }
   }
 
-  // ═══════════════════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
   //  CURRICULUM
-  // ═══════════════════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
   List<CurriculumItem> _curriculums = [];
   List<CurriculumItem> get curriculums => _curriculums;
 
@@ -589,9 +605,9 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
   Future<void> loadCurriculums(String collegeId) async {
     try {
       _curriculums = await _repo.getCurriculums(collegeId);
-      state = _AcademicLoaded(List.from(_curriculums));
+      _setStateIfAlive(_AcademicLoaded(List.from(_curriculums)));
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
     }
   }
 
@@ -606,7 +622,7 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
       );
       return c;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return null;
     }
   }
@@ -639,10 +655,10 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
         status: status,
       );
       _curriculums.add(c);
-      state = _AcademicLoaded(List.from(_curriculums));
+      _setStateIfAlive(_AcademicLoaded(List.from(_curriculums)));
       return c;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return null;
     }
   }
@@ -656,9 +672,9 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
         collegeId: collegeId,
         curriculumId: curriculumId,
       );
-      state = _AcademicLoaded(List.from(_curriculumVersions));
+      _setStateIfAlive(_AcademicLoaded(List.from(_curriculumVersions)));
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
     }
   }
 
@@ -690,10 +706,10 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
         isCompulsory: isCompulsory,
       );
       _curriculumVersions.add(cv);
-      state = _AcademicLoaded(List.from(_curriculumVersions));
+      _setStateIfAlive(_AcademicLoaded(List.from(_curriculumVersions)));
       return cv;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return null;
     }
   }
@@ -726,10 +742,10 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
         isCompulsory: isCompulsory,
       );
       _curriculumVersions = _curriculumVersions.map<CurriculumVersionItem>((cv) => cv.id == versionId ? updated : cv).toList();
-      state = _AcademicLoaded(List.from(_curriculumVersions));
+      _setStateIfAlive(_AcademicLoaded(List.from(_curriculumVersions)));
       return true;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return false;
     }
   }
@@ -738,10 +754,10 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
     try {
       await _repo.deleteCurriculum(collegeId, curriculumId);
       _curriculums.removeWhere((c) => c.id == curriculumId);
-      state = _AcademicLoaded(List.from(_curriculums));
+      _setStateIfAlive(_AcademicLoaded(List.from(_curriculums)));
       return true;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return false;
     }
   }
@@ -750,10 +766,10 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
     try {
       await _repo.deleteCurriculumVersion(collegeId, curriculumId, versionId);
       _curriculumVersions.removeWhere((cv) => cv.id == versionId);
-      state = _AcademicLoaded(List.from(_curriculumVersions));
+      _setStateIfAlive(_AcademicLoaded(List.from(_curriculumVersions)));
       return true;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return false;
     }
   }
@@ -788,22 +804,22 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
         status: status,
       );
       _curriculums = _curriculums.map((cur) => cur.id == curriculumId ? c : cur).toList();
-      state = _AcademicLoaded(List.from(_curriculums));
+      _setStateIfAlive(_AcademicLoaded(List.from(_curriculums)));
       return true;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return false;
     }
   }
 
-  // ═══════════════════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
   //  ROLLOVER
-  // ═══════════════════════════════════════════════════════════════
+  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
   Future<Map<String, dynamic>?> getCurrentYearAndTerm(String collegeId) async {
     try {
       return await _repo.getCurrentYearAndTerm(collegeId);
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return null;
     }
   }
@@ -823,27 +839,27 @@ class CollegeAcademicNotifier extends StateNotifier<_AcademicState> {
       }
       return true;
     } catch (e) {
-      state = _AcademicError(_handleError(e));
+      _setStateIfAlive(_AcademicError(_handleError(e)));
       return false;
     }
   }
 
   void clearError() {
     if (state is _AcademicError) {
-      state = _AcademicInitial();
+      _setStateIfAlive(_AcademicInitial());
     }
   }
 }
 
-/// ──────────────────────────────────────────────────────────────
+/// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 ///  PROVIDERS
-/// ──────────────────────────────────────────────────────────────
+/// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 final collegeAcademicRepositoryProvider =
     Provider<CollegeAcademicRepository>((ref) =>
         CollegeAcademicRepository.instance);
 
-/// Internal family provider keyed by collegeId — each college gets its own notifier instance
+/// Internal family provider keyed by collegeId â€” each college gets its own notifier instance
 final collegeAcademicProviderFamily =
     StateNotifierProvider.family<CollegeAcademicNotifier, _AcademicState, String>(
         (ref, collegeId) {
@@ -880,9 +896,9 @@ final collegeAcademicProvider = StateNotifierProvider<CollegeAcademicNotifier, _
   return ref.read(collegeAcademicProviderFamily(collegeId).notifier);
 });
 
-/// ──────────────────────────────────────────────────────────────
+/// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 ///  SELECTED ACADEMIC YEAR (central, per-college)
-/// ──────────────────────────────────────────────────────────────
+/// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /// State for selected academic year
 class _SelectedAcademicYearState {
@@ -993,3 +1009,4 @@ final selectedAcademicYearIdProvider = Provider<String?>((ref) {
   final year = ref.watch(selectedAcademicYearItemProvider);
   return year?.id;
 });
+

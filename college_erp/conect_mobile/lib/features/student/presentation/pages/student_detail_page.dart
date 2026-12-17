@@ -814,88 +814,197 @@ class _StudentDetailPageState extends ConsumerState<StudentDetailPage> {
     final passCtrl = TextEditingController();
     bool obscure = true;
     bool busy = false;
+    String? mode; // 'new' | 'existing'
+
     await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) {
           return AlertDialog(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-            title: const Text('Create Parent Login',
-                style: TextStyle(fontWeight: FontWeight.w800, color: _ink)),
+            title: Text(
+              mode == null ? 'Link Parent Account' : (mode == 'new' ? 'Create Parent Account' : 'Link Existing Parent'),
+              style: const TextStyle(fontWeight: FontWeight.w800, color: _ink),
+            ),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                    'Create sign-in credentials for the parent/guardian (role: Parent).',
-                    style: TextStyle(color: _muted, fontSize: 12)),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: emailCtrl,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                      labelText: 'Parent Email', border: OutlineInputBorder()),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: passCtrl,
-                  obscureText: obscure,
-                  decoration: InputDecoration(
-                    labelText: 'Password (min 6)',
-                    border: const OutlineInputBorder(),
-                    suffixIcon: IconButton(
-                      icon: Icon(obscure ? Icons.visibility : Icons.visibility_off,
-                          size: 20),
-                      onPressed: () => setLocal(() => obscure = !obscure),
+                if (mode == null) ...[
+                  const Text(
+                      'Choose how to link a parent to this student:',
+                      style: TextStyle(color: _muted, fontSize: 12)),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 44,
+                    child: OutlinedButton.icon(
+                      onPressed: () => setLocal(() => mode = 'new'),
+                      icon: const Icon(Icons.person_add_rounded, size: 18),
+                      label: const Text('New Parent Account',
+                          style: TextStyle(fontWeight: FontWeight.w700)),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.primary,
+                        side: BorderSide(color: AppColors.primary.withOpacity(0.5)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                      ),
                     ),
                   ),
-                ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 44,
+                    child: OutlinedButton.icon(
+                      onPressed: () => setLocal(() => mode = 'existing'),
+                      icon: const Icon(Icons.person_rounded, size: 18),
+                      label: const Text('Link Existing Parent Account',
+                          style: TextStyle(fontWeight: FontWeight.w700)),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.primary,
+                        side: BorderSide(color: AppColors.primary.withOpacity(0.5)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                      ),
+                    ),
+                  ),
+                ] else ...[
+                  if (mode == 'new') ...[
+                    const Text(
+                        'Create sign-in credentials for the parent/guardian (role: Parent).',
+                        style: TextStyle(color: _muted, fontSize: 12)),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: emailCtrl,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: const InputDecoration(
+                          labelText: 'Parent Email', border: OutlineInputBorder()),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: passCtrl,
+                      obscureText: obscure,
+                      decoration: InputDecoration(
+                        labelText: 'Password (min 6)',
+                        border: const OutlineInputBorder(),
+                        suffixIcon: IconButton(
+                          icon: Icon(obscure ? Icons.visibility : Icons.visibility_off, size: 20),
+                          onPressed: () => setLocal(() => obscure = !obscure),
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (mode == 'existing') ...[
+                    const Text(
+                        'Enter existing parent account credentials to link this student.',
+                        style: TextStyle(color: _muted, fontSize: 12)),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: emailCtrl,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: const InputDecoration(
+                          labelText: 'Parent Email', border: OutlineInputBorder()),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: passCtrl,
+                      obscureText: obscure,
+                      decoration: InputDecoration(
+                        labelText: 'Parent Password',
+                        border: const OutlineInputBorder(),
+                        suffixIcon: IconButton(
+                          icon: Icon(obscure ? Icons.visibility : Icons.visibility_off, size: 20),
+                          onPressed: () => setLocal(() => obscure = !obscure),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ],
             ),
             actions: [
-              TextButton(
-                  onPressed: busy ? null : () => Navigator.pop(ctx),
-                  child: const Text('Cancel')),
-              ElevatedButton(
-                onPressed: busy
-                    ? null
-                    : () async {
-                        final email = emailCtrl.text.trim();
-                        final pass = passCtrl.text;
-                        if (email.isEmpty || pass.length < 6) {
-                          _toast('Enter email and a password (min 6)',
-                              AppColors.danger);
-                          return;
-                        }
-                        setLocal(() => busy = true);
-                        try {
-                          final res = await ref
+              if (mode == null) ...[
+                TextButton(
+                    onPressed: busy ? null : () => Navigator.pop(ctx),
+                    child: const Text('Cancel')),
+              ] else ...[
+                TextButton(
+                    onPressed: busy ? null : () => setLocal(() => mode = null),
+                    child: const Text('Back')),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  onPressed: busy
+                      ? null
+                      : () async {
+                          final email = emailCtrl.text.trim();
+                          final pass = passCtrl.text;
+                          if (email.isEmpty || pass.length < 6) {
+                            _toast('Enter email and a password (min 6)', AppColors.danger);
+                            return;
+                          }
+                          setLocal(() => busy = true);
+                          try {
+                            if (mode == 'new') {
+                              final res = await ref
+                                  .read(studentRepositoryProvider)
+                                  .createParentLogin(student.id,
+                                      email: email, password: pass);
+                              _toast('Parent account created: ${res['email'] ?? email}',
+                                  const Color(0xFF2E9E5B));
+                            } else {
+                              final res = await ref
                               .read(studentRepositoryProvider)
-                              .createParentLogin(student.id,
-                                  email: email, password: pass);
-                          if (ctx.mounted) Navigator.pop(ctx);
-                          ref.invalidate(studentProvider(student.id));
-                          _toast(
-                              'Parent login created: ${res['email'] ?? email}',
-                              const Color(0xFF2E9E5B));
-                        } catch (e) {
-                          if (ctx.mounted) setLocal(() => busy = false);
-                          _toast('Failed: $e', AppColors.danger);
-                        }
-                      },
-                style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary, elevation: 0),
-                child: busy
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white))
-                    : const Text('Create',
-                        style: TextStyle(
-                            color: AppColors.textWhite,
-                            fontWeight: FontWeight.w800)),
-              ),
+                                  .linkParentToStudent(student.id,
+                                      parentEmail: email,
+                                      parentPassword: pass,
+                                      relation: 'Parent');
+                                if (res['wasAlreadyLinked'] == true) {
+                                  _toast('Already linked to this student',
+                                      const Color(0xFF2E9E5B));
+                                } else if (res['isLinkedToOtherStudents'] == true) {
+                                  final others = (res['otherStudents'] as List?)
+                                      ?.map((l) => '${l['name']} (${l['rollNumber']})')
+                                      .join(', ') ?? '';
+                                  final ok = await showDialog<bool>(
+                                    context: ctx,
+                                    builder: (c) => AlertDialog(
+                                      title: const Text('Parent linked to other students'),
+                                      content: Text(
+                                          'This parent is also linked to: $others\n\nLink anyway?'),
+                                    ),
+                                  );
+                                  if (ok == true) {
+                                    _toast('Parent linked: ${res['parentName'] ?? email}',
+                                        const Color(0xFF2E9E5B));
+                                  } else {
+                                    _toast('Link cancelled', AppColors.textMuted);
+                                  }
+                                } else {
+                                  _toast('Parent linked: ${res['parentName'] ?? email}',
+                                      const Color(0xFF2E9E5B));
+                                }
+                            }
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            ref.invalidate(studentProvider(student.id));
+                          } catch (e) {
+                            if (ctx.mounted) setLocal(() => busy = false);
+                            _toast('Failed: $e', AppColors.danger);
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary, elevation: 0),
+                  child: busy
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white))
+                      : Text(mode == 'new' ? 'Create' : 'Link',
+                          style: TextStyle(
+                              color: AppColors.textWhite,
+                              fontWeight: FontWeight.w800)),
+                ),
+              ],
             ],
           );
         },

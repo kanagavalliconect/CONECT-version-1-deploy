@@ -148,7 +148,8 @@ class _StudentTimetablePageState
         title: const Text('Timetable',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
       ),
-      body: FutureBuilder<StudentTimetableData>(
+      body: SafeArea(
+        child: FutureBuilder<StudentTimetableData>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -172,6 +173,7 @@ class _StudentTimetablePageState
           }
           return _content(data);
         },
+      ),
       ),
     );
   }
@@ -197,7 +199,9 @@ class _StudentTimetablePageState
       onRefresh: _refresh,
       color: AppColors.primary,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
+        padding: EdgeInsets.fromLTRB(
+          16, 14, 16, 14 + MediaQuery.of(context).padding.bottom,
+        ),
         children: [
           _hero(data, now, todayShort),
           const SizedBox(height: 16),

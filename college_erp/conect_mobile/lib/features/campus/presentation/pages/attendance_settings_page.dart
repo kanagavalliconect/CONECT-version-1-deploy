@@ -136,32 +136,36 @@ class _AttendanceSettingsPageState extends ConsumerState<AttendanceSettingsPage>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF6F4F5),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : Stack(
-              children: [
-                Column(
-                  children: [
-                    _appBar(),
-                    Expanded(
-                      child: ListView(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
-                        children: [
-                          _cardMode(),
-                          const SizedBox(height: 14),
-                          _cardEligibility(),
-                          const SizedBox(height: 14),
-                          _cardLateGrace(),
-                          const SizedBox(height: 14),
-                          _cardPermissions(),
-                        ],
+      body: SafeArea(
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : Stack(
+                children: [
+                  Column(
+                    children: [
+                      _appBar(),
+                      Expanded(
+                        child: ListView(
+                          padding: EdgeInsets.fromLTRB(
+                            16, 16, 16, 16 + MediaQuery.of(context).padding.bottom,
+                          ),
+                          children: [
+                            _cardMode(),
+                            const SizedBox(height: 14),
+                            _cardEligibility(),
+                            const SizedBox(height: 14),
+                            _cardLateGrace(),
+                            const SizedBox(height: 14),
+                            _cardPermissions(),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                _saveButton(),
-              ],
-            ),
+                    ],
+                  ),
+                  _saveButton(),
+                ],
+              ),
+      ),
     );
   }
 

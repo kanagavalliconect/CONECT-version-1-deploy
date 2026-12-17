@@ -1603,8 +1603,15 @@ export class CollegesService {
     let updated = 0;
     const failed: Array<{ row: number; code?: string; reason: string }> = [];
 
-    await this.prisma.$transaction(async (tx) => {
-      for (let i = 0; i < rows.length; i += 1) {
+    // Pre-load all departments for this college (by code, per-college uniqueness).
+    const existingDepts = await this.prisma.department.findMany({
+      where: { collegeId },
+      select: { id: true, code: true },
+    });
+    const existingByCode = new Map(existingDepts.map((d) => [d.code, d]));
+
+    for (let i = 0; i < rows.length; i += 1) {
+      try {
         const row = rows[i] ?? {};
         const name = String(row.name ?? '').trim();
         const code = String(row.code ?? '').trim();
@@ -1612,29 +1619,34 @@ export class CollegesService {
           failed.push({ row: i + 1, code, reason: 'name and code are required' });
           continue;
         }
-        const existing = await tx.department.findFirst({
-          where: { collegeId, code },
-          select: { id: true },
-        });
+
+        // code is unique per college (@@unique([collegeId, code])), so only
+        // check within this college. Other colleges may reuse the same code.
+        const existing = existingByCode.get(code);
+
         if (existing) {
-          await tx.department.update({
+          await this.prisma.department.update({
             where: { id: existing.id },
             data: {
               name,
-              ...(row.description !== undefined && {
-                description: row.description,
-              }),
+              ...(row.description !== undefined && { description: row.description }),
             },
           });
           updated += 1;
         } else {
-          await tx.department.create({
+          await this.prisma.department.create({
             data: { collegeId, name, code, description: row.description },
           });
           created += 1;
         }
+      } catch (e: any) {
+        failed.push({
+          row: i + 1,
+          code: String(rows[i]?.code ?? ''),
+          reason: e.message || 'Failed to import',
+        });
       }
-    });
+    }
 
     return { created, updated, failed: failed.length, errors: failed };
   }
@@ -1662,15 +1674,15 @@ export class CollegesService {
     let updated = 0;
     const failed: Array<{ row: number; code?: string; reason: string }> = [];
 
-    await this.prisma.$transaction(async (tx) => {
-      // Valid department ids for this college (blocks cross-college refs).
-      const deptRows = await tx.department.findMany({
-        where: { collegeId },
-        select: { id: true },
-      });
-      const deptIds = new Set(deptRows.map((d) => d.id));
+    // Valid department ids for this college (blocks cross-college refs).
+    const deptRows = await this.prisma.department.findMany({
+      where: { collegeId },
+      select: { id: true },
+    });
+    const deptIds = new Set(deptRows.map((d) => d.id));
 
-      for (let i = 0; i < rows.length; i += 1) {
+    for (let i = 0; i < rows.length; i += 1) {
+      try {
         const row = rows[i] ?? {};
         const name = String(row.name ?? '').trim();
         const code = String(row.code ?? '').trim();
@@ -1709,12 +1721,12 @@ export class CollegesService {
           continue;
         }
 
-        const existing = await tx.course.findFirst({
+        const existing = await this.prisma.course.findFirst({
           where: { collegeId, code },
           select: { id: true },
         });
         if (existing) {
-          await tx.course.update({
+          await this.prisma.course.update({
             where: { id: existing.id },
             data: {
               departmentId,
@@ -1726,7 +1738,7 @@ export class CollegesService {
           });
           updated += 1;
         } else {
-          await tx.course.create({
+          await this.prisma.course.create({
             data: {
               collegeId,
               departmentId,
@@ -1739,8 +1751,14 @@ export class CollegesService {
           });
           created += 1;
         }
+      } catch (e: any) {
+        failed.push({
+          row: i + 1,
+          code: String(rows[i]?.code ?? ''),
+          reason: e.message || 'Failed to import',
+        });
       }
-    });
+    }
 
     return { created, updated, failed: failed.length, errors: failed };
   }

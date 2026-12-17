@@ -48,9 +48,10 @@ class _TeacherMyAttendancePageState
         title: const Text('My Attendance',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
       ),
-      body: FutureBuilder<List<StaffAttendanceModel>>(
-        future: _future,
-        builder: (context, snapshot) {
+      body: SafeArea(
+        child: FutureBuilder<List<StaffAttendanceModel>>(
+          future: _future,
+          builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
                 child: CircularProgressIndicator(color: AppColors.primary));
@@ -68,7 +69,9 @@ class _TeacherMyAttendancePageState
           return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 40),
+              padding: EdgeInsets.fromLTRB(
+                18, 16, 18, 16 + MediaQuery.of(context).padding.bottom,
+              ),
               children: [
                 _summary(sorted),
                 const SizedBox(height: 18),
@@ -91,7 +94,8 @@ class _TeacherMyAttendancePageState
           );
         },
       ),
-    );
+    ),
+  );
   }
 
   Widget _summary(List<StaffAttendanceModel> records) {

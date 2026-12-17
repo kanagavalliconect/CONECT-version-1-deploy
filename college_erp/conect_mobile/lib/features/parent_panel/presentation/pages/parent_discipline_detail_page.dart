@@ -106,12 +106,13 @@ class _ParentDisciplineDetailPageState extends State<ParentDisciplineDetailPage>
               ? const Center(
                   child: Text('Case not found',
                       style: TextStyle(color: AppColors.textMuted)))
-              : Column(
-                  children: [
-                    Expanded(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-                        child: Column(
+              : SafeArea(
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                          child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             _caseHeader(_case!),
@@ -278,6 +279,7 @@ class _ParentDisciplineDetailPageState extends State<ParentDisciplineDetailPage>
                     _replyInput(),
                   ],
                 ),
+          ),
     );
   }
 
@@ -337,7 +339,7 @@ class _ParentDisciplineDetailPageState extends State<ParentDisciplineDetailPage>
   }
 
   Widget _replyTile(Map<String, dynamic> r) {
-    final isParent = r['userId']?.toString() != ''; // All replies here are from parent
+    final isParent = r['userId']?.toString() != '';
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
@@ -363,11 +365,13 @@ class _ParentDisciplineDetailPageState extends State<ParentDisciplineDetailPage>
                     color: Colors.white, size: 14),
               ),
               const SizedBox(width: 8),
-              Text(isParent ? 'Parent' : 'Teacher/Admin',
-                  style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: isParent ? AppColors.primary : AppColors.success)),
+              Expanded(
+                child: Text(isParent ? 'Parent' : 'Teacher/Admin',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: isParent ? AppColors.primary : AppColors.success)),
+              ),
               const Spacer(),
               Text(_fmt(r['createdAt']?.toString() ?? ''),
                   style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),

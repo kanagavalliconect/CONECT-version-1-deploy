@@ -127,11 +127,12 @@ class _AcademicYearFormPageState extends ConsumerState<AcademicYearFormPage> {
         backgroundColor: AppColors.primary,
         foregroundColor: AppColors.textOnPrimary,
       ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
+      body: SafeArea(
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
             AcademicFormField(
               controller: _nameCtrl,
               label: 'Academic Year Name',
@@ -308,7 +309,9 @@ class _AcademicYearFormPageState extends ConsumerState<AcademicYearFormPage> {
           ],
         ),
       ),
-    );
+    ),
+  );
+
   }
 
   Color _statusColor(String s) {

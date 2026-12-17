@@ -1301,6 +1301,829 @@ export class FeesService {
     };
   }
 
+  // ── Report: Collection (used by fee_reports_page "Fee Collection" tile) ──
+  async reportsCollection(
+    user: JwtUser,
+    query: {
+      academicYear?: string;
+      department?: string;
+      course?: string;
+      semester?: string;
+      feeType?: string;
+      fromDate?: string;
+      toDate?: string;
+      page?: string;
+      limit?: string;
+      sortBy?: string;
+      sortOrder?: string;
+    },
+    overrideCollegeId?: string,
+  ) {
+    const collegeId = this.resolveCollege(user, overrideCollegeId);
+    const page = Math.max(1, parseInt(query.page ?? '1', 10));
+    const limit = Math.max(1, Math.min(100, parseInt(query.limit ?? '50', 10)));
+    const skip = (page - 1) * limit;
+    const where: any = { collegeId };
+    if (query.academicYear) where.academicYear = query.academicYear;
+    if (query.feeType) where.feeType = query.feeType;
+    if (query.semester) where.semester = parseInt(query.semester, 10);
+    const studentWhere: any = {};
+    if (query.department) studentWhere.department = query.department;
+    if (query.course) studentWhere.course = query.course;
+    if (Object.keys(studentWhere).length) where.student = studentWhere;
+    if (query.fromDate || query.toDate) {
+      where.paidAt = {};
+      if (query.fromDate) where.paidAt.gte = new Date(query.fromDate);
+      if (query.toDate) where.paidAt.lte = new Date(query.toDate);
+    }
+
+    const [fees, total] = await this.prisma.$transaction([
+      this.prisma.studentFee.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: query.sortBy ? { [query.sortBy]: (query.sortOrder ?? 'desc') as 'asc' | 'desc' } : { createdAt: 'desc' },
+        include: {
+          student: {
+            select: { id: true, name: true, admissionNo: true, department: true, course: true },
+          },
+          payments: { where: { status: 'SUCCESS' }, orderBy: { paidAt: 'desc' } },
+        },
+      }),
+      this.prisma.studentFee.count({ where }),
+    ]);
+
+    // Build receipts list from successful payments.
+    const receipts: any[] = [];
+    let totalCollected = 0;
+    let receiptCount = 0;
+    const byFeeType = new Map<string, { amount: number; count: number }>();
+    const byPaymentMode = new Map<string, { amount: number; count: number }>();
+
+    for (const f of fees) {
+      for (const p of f.payments) {
+        receiptCount += 1;
+        totalCollected += p.amount;
+        receipts.push({
+          id: p.id,
+          receiptNo: p.receiptNo,
+          studentName: f.student?.name ?? null,
+          studentId: f.studentId,
+          admissionNo: f.student?.admissionNo ?? null,
+          feeType: f.feeType,
+          academicYear: f.academicYear,
+          semester: f.semester,
+          mode: p.mode,
+          amount: p.amount,
+          reference: p.reference ?? null,
+          note: null,
+          paidAt: p.paidAt.toISOString(),
+          status: p.status,
+          collectedBy: p.collectedBy ?? null,
+        });
+
+        const ftKey = f.feeType;
+        const curFT = byFeeType.get(ftKey) || { amount: 0, count: 0 };
+        curFT.amount += p.amount;
+        curFT.count += 1;
+        byFeeType.set(ftKey, curFT);
+
+        const pmKey = p.mode;
+        const curPM = byPaymentMode.get(pmKey) || { amount: 0, count: 0 };
+        curPM.amount += p.amount;
+        curPM.count += 1;
+        byPaymentMode.set(pmKey, curPM);
+      }
+    }
+
+    // Monthly collection buckets for the bar chart.
+    const now = new Date();
+    const buckets = 6;
+    const labels: string[] = [];
+    const amounts: number[] = new Array(buckets).fill(0);
+    for (let i = buckets - 1; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      labels.push(d.toLocaleString('en-US', { month: 'short' }));
+    }
+
+    for (const p of fees.flatMap((f) => f.payments)) {
+      const label = new Date(p.paidAt).toLocaleString('en-US', { month: 'short' });
+      const idx = labels.indexOf(label);
+      if (idx >= 0) amounts[idx] += p.amount;
+    }
+
+    const points = labels.map((label, i) => ({ label, amount: amounts[i] }));
+
+    // Department shares.
+    const deptTotals = new Map<string, number>();
+    for (const f of fees) {
+      const dept = f.student.department || 'Others';
+      deptTotals.set(dept, (deptTotals.get(dept) ?? 0) + f.amount);
+    }
+    const denom = [...deptTotals.values()].reduce((s, v) => s + v, 0) || 1;
+    const palette = ['#0F172A', '#1E293B', '#334155', '#475569', '#64748B', '#94A3B8'];
+    const departments = [...deptTotals.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([name, amount], i) => ({
+        name,
+        amount,
+        percent: Math.round((amount / denom) * 100),
+        color: palette[i % palette.length],
+      }));
+
+    return {
+      collegeId,
+      receipts,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+      summary: {
+        totalCollected,
+        receiptCount,
+        byFeeType: Array.from(byFeeType.entries()).map(([feeType, v]) => ({ feeType, amount: v.amount, count: v.count })),
+        byPaymentMode: Array.from(byPaymentMode.entries()).map(([mode, v]) => ({ mode, amount: v.amount, count: v.count })),
+      },
+      period: 'This Year',
+      points,
+      departments,
+    };
+  }
+
+  // ── Report: Pending Fees ─────────────────────────────────
+  async reportsPending(
+    user: JwtUser,
+    query: {
+      academicYear?: string;
+      department?: string;
+      course?: string;
+      semester?: string;
+      feeType?: string;
+      page?: string;
+      limit?: string;
+    },
+    overrideCollegeId?: string,
+  ) {
+    const collegeId = this.resolveCollege(user, overrideCollegeId);
+    const page = Math.max(1, parseInt(query.page ?? '1', 10));
+    const limit = Math.max(1, Math.min(100, parseInt(query.limit ?? '50', 10)));
+    const skip = (page - 1) * limit;
+    const where: any = {
+      collegeId,
+      status: { in: ['PENDING', 'PARTIAL', 'OVERDUE'] },
+    };
+    if (query.academicYear) where.academicYear = query.academicYear;
+    if (query.feeType) where.feeType = query.feeType;
+    if (query.semester) where.semester = parseInt(query.semester, 10);
+    const studentWhere: any = {};
+    if (query.department) studentWhere.department = query.department;
+    if (query.course) studentWhere.course = query.course;
+    if (Object.keys(studentWhere).length) where.student = studentWhere;
+
+    const [fees, total] = await this.prisma.$transaction([
+      this.prisma.studentFee.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { dueDate: 'asc' },
+        include: {
+          student: {
+            select: { id: true, name: true, admissionNo: true, department: true, course: true },
+          },
+        },
+      }),
+      this.prisma.studentFee.count({ where }),
+    ]);
+
+    const rows = fees.map((f) => ({
+      studentFeeId: f.id,
+      studentId: f.studentId,
+      admissionNo: f.student?.admissionNo ?? null,
+      name: f.student?.name ?? null,
+      department: f.student?.department ?? null,
+      course: f.student?.course ?? null,
+      academicYear: f.academicYear,
+      semester: f.semester,
+      total: f.amount,
+      paid: f.paidAmount,
+      balance: f.amount - f.paidAmount,
+      status: f.status,
+    }));
+
+    return {
+      collegeId,
+      rows,
+      summary: {
+        totalStudents: rows.length,
+        totalDemand: rows.reduce((s, r) => s + r.total, 0),
+        totalPaid: rows.reduce((s, r) => s + r.paid, 0),
+        totalBalance: rows.reduce((s, r) => s + r.balance, 0),
+      },
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  // ── Report: Student-wise Fee ─────────────────────────────
+  async reportsStudentWise(
+    user: JwtUser,
+    query: {
+      academicYear?: string;
+      department?: string;
+      course?: string;
+      semester?: string;
+      feeType?: string;
+      page?: string;
+      limit?: string;
+    },
+    overrideCollegeId?: string,
+  ) {
+    const collegeId = this.resolveCollege(user, overrideCollegeId);
+    const page = Math.max(1, parseInt(query.page ?? '1', 10));
+    const limit = Math.max(1, Math.min(100, parseInt(query.limit ?? '50', 10)));
+    const skip = (page - 1) * limit;
+    const where: any = { collegeId };
+    if (query.academicYear) where.academicYear = query.academicYear;
+    if (query.feeType) where.feeType = query.feeType;
+    if (query.semester) where.semester = parseInt(query.semester, 10);
+    const studentWhere: any = {};
+    if (query.department) studentWhere.department = query.department;
+    if (query.course) studentWhere.course = query.course;
+    if (Object.keys(studentWhere).length) where.student = studentWhere;
+
+    const [fees, total] = await this.prisma.$transaction([
+      this.prisma.studentFee.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          student: {
+            select: {
+              id: true,
+              name: true,
+              rollNumber: true,
+              department: true,
+              course: true,
+            },
+          },
+        },
+      }),
+      this.prisma.studentFee.count({ where }),
+    ]);
+
+    const byStudent = new Map<string, any>();
+    for (const f of fees) {
+      const sid = f.studentId;
+      if (!byStudent.has(sid)) {
+        byStudent.set(sid, {
+          studentId: sid,
+          rollNumber: f.student?.rollNumber ?? null,
+          name: f.student?.name ?? null,
+          department: f.student?.department ?? null,
+          course: f.student?.course ?? null,
+          academicYear: f.academicYear,
+          semester: f.semester,
+          fees: [],
+          totalDemand: 0,
+          totalPaid: 0,
+          totalBalance: 0,
+        });
+      }
+      const s = byStudent.get(sid);
+      s.fees.push({
+        studentFeeId: f.id,
+        feeType: f.feeType,
+        total: f.amount,
+        paid: f.paidAmount,
+        balance: f.amount - f.paidAmount,
+        dueDate: f.dueDate.toISOString(),
+        status: f.status,
+      });
+      s.totalDemand += f.amount;
+      s.totalPaid += f.paidAmount;
+      s.totalBalance += f.amount - f.paidAmount;
+    }
+
+    const rows = Array.from(byStudent.values()).map((s) => ({
+      studentId: s.studentId,
+      rollNumber: s.rollNumber,
+      name: s.name,
+      department: s.department,
+      course: s.course,
+      academicYear: s.academicYear,
+      semester: s.semester,
+      fees: s.fees,
+      totalDemand: s.totalDemand,
+      totalPaid: s.totalPaid,
+      totalBalance: s.totalBalance,
+      status: s.totalBalance > 0 ? 'PENDING' : 'PAID',
+    }));
+
+    return {
+      collegeId,
+      rows,
+      summary: {
+        totalStudents: rows.length,
+        totalDemand: rows.reduce((s, r) => s + r.totalDemand, 0),
+        totalPaid: rows.reduce((s, r) => s + r.totalPaid, 0),
+        totalBalance: rows.reduce((s, r) => s + r.totalBalance, 0),
+      },
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  // ── Report: Student Statement List ───────────────────────
+  async reportsStudentStatement(
+    user: JwtUser,
+    query: {
+      academicYear?: string;
+      department?: string;
+      course?: string;
+      semester?: string;
+      feeType?: string;
+    },
+    overrideCollegeId?: string,
+  ) {
+    const collegeId = this.resolveCollege(user, overrideCollegeId);
+    const where: any = { collegeId };
+    if (query.academicYear) where.academicYear = query.academicYear;
+    if (query.feeType) where.feeType = query.feeType;
+    if (query.semester) where.semester = parseInt(query.semester, 10);
+    const studentWhere: any = {};
+    if (query.department) studentWhere.department = query.department;
+    if (query.course) studentWhere.course = query.course;
+    if (Object.keys(studentWhere).length) where.student = studentWhere;
+
+    const fees = await this.prisma.studentFee.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        student: {
+          select: {
+            id: true,
+            name: true,
+            rollNumber: true,
+            admissionNo: true,
+            email: true,
+            phone: true,
+            department: true,
+            course: true,
+            status: true,
+          },
+        },
+        payments: { where: { status: 'SUCCESS' }, orderBy: { paidAt: 'desc' } },
+        refunds: true,
+        concessions: true,
+      },
+    });
+
+    const byStudent = new Map<string, any>();
+    for (const f of fees) {
+      const sid = f.studentId;
+      if (!byStudent.has(sid)) {
+        byStudent.set(sid, {
+          id: f.student?.id ?? sid,
+          studentId: sid,
+          admissionNo: f.student?.admissionNo ?? null,
+          name: f.student?.name ?? null,
+          email: f.student?.email ?? null,
+          phone: f.student?.phone ?? null,
+          department: f.student?.department ?? null,
+          course: f.student?.course ?? null,
+          semester: f.semester,
+          rollNumber: f.student?.rollNumber ?? null,
+          status: f.student?.status ?? null,
+          breakdown: [],
+          totalDemand: 0,
+          totalPaid: 0,
+          totalConcession: 0,
+        });
+      }
+      const s = byStudent.get(sid);
+      s.breakdown.push({
+        studentFeeId: f.id,
+        feeHead: null,
+        feeType: f.feeType,
+        academicYear: f.academicYear,
+        semester: f.semester,
+        demand: f.amount,
+        paid: f.paidAmount,
+        balance: f.amount - f.paidAmount,
+        dueDate: f.dueDate.toISOString(),
+        status: f.status,
+        payments: f.payments.map((p) => ({
+          id: p.id,
+          receiptNo: p.receiptNo,
+          amount: p.amount,
+          mode: p.mode,
+          paidAt: p.paidAt.toISOString(),
+          status: p.status,
+        })),
+        refunds: f.refunds,
+      });
+      s.totalDemand += f.amount;
+      s.totalPaid += f.paidAmount;
+      s.totalConcession += (f as any).concessionAmount ?? 0;
+    }
+
+    const students = Array.from(byStudent.values()).map((s) => {
+      const totalBalance = s.totalDemand - s.totalPaid;
+      return {
+        collegeId,
+        student: {
+          id: s.id,
+          studentId: s.studentId,
+          admissionNo: s.admissionNo,
+          name: s.name,
+          email: s.email,
+          phone: s.phone,
+          department: s.department,
+          course: s.course,
+          semester: s.semester,
+          rollNumber: s.rollNumber,
+          status: s.status,
+        },
+        breakdown: s.breakdown,
+        summary: {
+          totalDemand: s.totalDemand,
+          totalPaid: s.totalPaid,
+          totalConcession: s.totalConcession,
+          totalBalance,
+          nextDueDate: null,
+          paymentStatus: totalBalance > 0 ? 'PENDING' : 'PAID',
+        },
+      };
+    });
+
+    return {
+      collegeId,
+      students,
+      totalStudents: students.length,
+      summary: {
+        totalDemand: students.reduce((a, b) => a + b.summary.totalDemand, 0),
+        totalPaid: students.reduce((a, b) => a + b.summary.totalPaid, 0),
+        totalConcession: students.reduce((a, b) => a + b.summary.totalConcession, 0),
+        totalBalance: students.reduce((a, b) => a + b.summary.totalBalance, 0),
+      },
+    };
+  }
+
+  // ── Report: Date-wise Transactions ───────────────────────
+  async reportsDateWise(
+    user: JwtUser,
+    query: {
+      fromDate?: string;
+      toDate?: string;
+      status?: string;
+      page?: string;
+      limit?: string;
+    },
+    overrideCollegeId?: string,
+  ) {
+    const collegeId = this.resolveCollege(user, overrideCollegeId);
+    const page = Math.max(1, parseInt(query.page ?? '1', 10));
+    const limit = Math.max(1, Math.min(100, parseInt(query.limit ?? '50', 10)));
+    const skip = (page - 1) * limit;
+    const where: any = { collegeId, status: 'SUCCESS' };
+    if (query.fromDate) where.paidAt = { gte: new Date(query.fromDate) };
+    if (query.toDate)
+      where.paidAt = {
+        ...where.paidAt,
+        lte: new Date(query.toDate),
+      };
+    if (query.status) where.status = query.status;
+
+    const [payments, total] = await this.prisma.$transaction([
+      this.prisma.feePayment.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { paidAt: 'desc' },
+        include: {
+          student: { select: { id: true, name: true, admissionNo: true, studentId: true } },
+          studentFee: { select: { id: true, feeType: true } },
+        },
+      }),
+      this.prisma.feePayment.count({ where }),
+    ]);
+
+    const rows = payments.map((p) => ({
+      id: p.id,
+      receiptNo: p.receiptNo,
+      date: p.paidAt.toISOString().split('T')[0],
+      time: p.paidAt.toISOString().split('T')[1]?.split('.')[0] ?? '',
+      studentName: p.student?.name ?? null,
+      studentId: p.studentId,
+      admissionNo: p.student?.admissionNo ?? null,
+      feeType: p.studentFee?.feeType ?? null,
+      mode: p.mode,
+      amount: p.amount,
+      status: p.status,
+      reference: p.reference ?? null,
+      collectedBy: p.collectedBy ?? null,
+    }));
+
+    const dayWise = new Map<string, { amount: number; count: number }>();
+    for (const p of payments) {
+      const d = p.paidAt.toISOString().split('T')[0];
+      const cur = dayWise.get(d) || { amount: 0, count: 0 };
+      cur.amount += p.amount;
+      cur.count += 1;
+      dayWise.set(d, cur);
+    }
+
+    return {
+      collegeId,
+      rows,
+      summary: {
+        totalTransactions: total,
+        totalAmount: payments.reduce((s, p) => s + p.amount, 0),
+        dayWise: Array.from(dayWise.entries()).map(([date, v]) => ({
+          date,
+          amount: v.amount,
+          count: v.count,
+        })),
+      },
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  // ── Report: Concession & Scholarship ─────────────────────
+  async reportsConcessionScholarship(
+    user: JwtUser,
+    query: {
+      academicYear?: string;
+      department?: string;
+      course?: string;
+      semester?: string;
+      page?: string;
+      limit?: string;
+    },
+    overrideCollegeId?: string,
+  ) {
+    const collegeId = this.resolveCollege(user, overrideCollegeId);
+    const page = Math.max(1, parseInt(query.page ?? '1', 10));
+    const limit = Math.max(1, Math.min(100, parseInt(query.limit ?? '50', 10)));
+    const skip = (page - 1) * limit;
+    const where: any = { collegeId };
+    if (query.academicYear) where.academicYear = query.academicYear;
+    if (query.semester) where.semester = parseInt(query.semester, 10);
+    const studentWhere: any = {};
+    if (query.department) studentWhere.department = query.department;
+    if (query.course) studentWhere.course = query.course;
+    if (Object.keys(studentWhere).length) where.student = studentWhere;
+
+    const [fees, total] = await this.prisma.$transaction([
+      this.prisma.studentFee.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          student: {
+            select: {
+              id: true,
+              name: true,
+              admissionNo: true,
+              department: true,
+              course: true,
+            },
+          },
+          concessions: {
+            where: { status: 'APPROVED' },
+            orderBy: { createdAt: 'desc' },
+          },
+        },
+      }),
+      this.prisma.studentFee.count({ where }),
+    ]);
+
+    const scholarships = new Map<string, { name: string; type: string; amount: number }>();
+    const rows = fees.map((f) => {
+      const concession = f.concessions[0];
+      const concessionAmount = concession
+        ? concession.fixedAmount ?? (concession.percentage ?? 0) * (f.amount / 100)
+        : 0;
+      const netPayable = f.amount - concessionAmount;
+      if (concession) {
+        const key = concession.type;
+        const cur = scholarships.get(key) || { name: key, type: key, amount: 0 };
+        cur.amount += concessionAmount;
+        scholarships.set(key, cur);
+      }
+      return {
+        studentFeeId: f.id,
+        studentId: f.studentId,
+        admissionNo: f.student?.admissionNo ?? null,
+        name: f.student?.name ?? null,
+        department: f.student?.department ?? null,
+        course: f.student?.course ?? null,
+        academicYear: f.academicYear,
+        semester: f.semester,
+        feeType: f.feeType,
+        totalFee: f.amount,
+        concessionType: concession?.type ?? null,
+        concessionAmount,
+        sanctionedBy: concession?.approvedBy ?? null,
+        sanctionDate: concession?.approvedAt?.toISOString() ?? null,
+        netPayable,
+        paid: f.paidAmount,
+        balance: netPayable - f.paidAmount,
+        status: f.status,
+      };
+    });
+
+    return {
+      collegeId,
+      rows,
+      scholarships: Array.from(scholarships.values()),
+      summary: {
+        totalConcession: rows.reduce((s, r) => s + r.concessionAmount, 0),
+        totalNetPayable: rows.reduce((s, r) => s + r.netPayable, 0),
+        totalStudents: rows.length,
+      },
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  // ── Report: Refunds ──────────────────────────────────────
+  async reportsRefund(
+    user: JwtUser,
+    query: {
+      fromDate?: string;
+      toDate?: string;
+      status?: string;
+      page?: string;
+      limit?: string;
+    },
+    overrideCollegeId?: string,
+  ) {
+    const collegeId = this.resolveCollege(user, overrideCollegeId);
+    const page = Math.max(1, parseInt(query.page ?? '1', 10));
+    const limit = Math.max(1, Math.min(100, parseInt(query.limit ?? '50', 10)));
+    const skip = (page - 1) * limit;
+    const where: any = { collegeId };
+    if (query.fromDate) where.createdAt = { gte: new Date(query.fromDate) };
+    if (query.toDate)
+      where.createdAt = { ...where.createdAt, lte: new Date(query.toDate) };
+    if (query.status) where.status = query.status;
+
+    const [refunds, total] = await this.prisma.$transaction([
+      this.prisma.feeRefund.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          studentFee: {
+            select: {
+              id: true,
+              studentId: true,
+              feeType: true,
+              student: { select: { id: true, name: true, admissionNo: true, studentId: true } },
+            },
+          },
+        },
+      }),
+      this.prisma.feeRefund.count({ where }),
+    ]);
+
+    const rows = refunds.map((r) => ({
+      id: r.id,
+      receiptNo: r.refundReceiptNo ?? null,
+      studentName: r.studentFee?.student?.name ?? null,
+      studentId: r.studentFee?.studentId ?? null,
+      admissionNo: r.studentFee?.student?.admissionNo ?? null,
+      feeType: r.studentFee?.feeType ?? null,
+      reason: r.reason ?? null,
+      grossRefund: r.amount,
+      deduction: r.deduction,
+      netRefunded: r.netRefunded,
+      status: r.status,
+      approvedBy: r.approvedBy ?? null,
+      approvedAt: r.approvedAt?.toISOString() ?? null,
+      processedBy: r.processedBy ?? null,
+      processedAt: r.processedAt?.toISOString() ?? null,
+      createdAt: r.createdAt.toISOString(),
+    }));
+
+    return {
+      collegeId,
+      rows,
+      summary: {
+        totalRefunds: rows.length,
+        grossRefund: rows.reduce((s, r) => s + r.grossRefund, 0),
+        totalDeduction: rows.reduce((s, r) => s + r.deduction, 0),
+        netRefunded: rows.reduce((s, r) => s + r.netRefunded, 0),
+      },
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  // ── Report: Advance Payments ─────────────────────────────
+  async reportsAdvancePayment(
+    user: JwtUser,
+    query: {
+      academicYear?: string;
+      department?: string;
+      course?: string;
+      semester?: string;
+      page?: string;
+      limit?: string;
+    },
+    overrideCollegeId?: string,
+  ) {
+    const collegeId = this.resolveCollege(user, overrideCollegeId);
+    const page = Math.max(1, parseInt(query.page ?? '1', 10));
+    const limit = Math.max(1, Math.min(100, parseInt(query.limit ?? '50', 10)));
+    const skip = (page - 1) * limit;
+    const where: any = { collegeId };
+    if (query.academicYear) where.academicYear = query.academicYear;
+    if (query.semester) where.semester = parseInt(query.semester, 10);
+    const studentWhere: any = {};
+    if (query.department) studentWhere.department = query.department;
+    if (query.course) studentWhere.course = query.course;
+    if (Object.keys(studentWhere).length) where.student = studentWhere;
+
+    const [fees, total] = await this.prisma.$transaction([
+      this.prisma.studentFee.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          student: {
+            select: {
+              id: true,
+              name: true,
+              admissionNo: true,
+              department: true,
+              course: true,
+            },
+          },
+        },
+      }),
+      this.prisma.studentFee.count({ where }),
+    ]);
+
+    const rows = fees.map((f) => {
+      const paid = f.paidAmount;
+      const balance = f.amount - paid;
+      return {
+        studentFeeId: f.id,
+        studentId: f.studentId,
+        admissionNo: f.student?.admissionNo ?? null,
+        name: f.student?.name ?? null,
+        department: f.student?.department ?? null,
+        course: f.student?.course ?? null,
+        academicYear: f.academicYear,
+        semester: f.semester,
+        feeType: f.feeType,
+        feeDue: f.amount,
+        amountPaid: paid,
+        advanceExcess: Math.max(0, paid - f.amount),
+        carriedForward: 0,
+        refunded: 0,
+        refundPending: 0,
+        balance,
+        status: f.status,
+      };
+    });
+
+    return {
+      collegeId,
+      rows,
+      summary: {
+        totalStudents: rows.length,
+        totalDue: rows.reduce((s, r) => s + r.feeDue, 0),
+        totalPaid: rows.reduce((s, r) => s + r.amountPaid, 0),
+        totalAdvance: rows.reduce((s, r) => s + r.advanceExcess, 0),
+        totalCarriedForward: rows.reduce((s, r) => s + r.carriedForward, 0),
+        totalRefunded: rows.reduce((s, r) => s + r.refunded, 0),
+        totalRefundPending: rows.reduce((s, r) => s + r.refundPending, 0),
+      },
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
   // ── Settings ─────────────────────────────────────────────
   async getSettings(user: JwtUser, overrideCollegeId?: string) {
     const collegeId = this.resolveCollege(user, overrideCollegeId);

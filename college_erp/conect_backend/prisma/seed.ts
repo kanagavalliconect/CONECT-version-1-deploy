@@ -112,12 +112,12 @@ async function main() {
   // 3. Users (all password: password123)
   // ══════════════════════════════════════════════════════
   const hashed = await bcrypt.hash('password123', 10);
-  const superAdminHashed = await bcrypt.hash('jerinoviya@2026', 10);
+  const superAdminHashed = await bcrypt.hash('123456', 10);
 
   // Super Admin
   const superAdmin = await prisma.user.create({
     data: {
-      email: 'jerinoviya@admin.com',
+      email: 'super@conect.com',
       password: superAdminHashed,
       name: 'Super Admin',
       role: 'SUPER_ADMIN',
@@ -365,7 +365,7 @@ async function main() {
   console.log(`  Users:      ${counts.users}`);
 
   console.log(`\n🔐 Test Logins:`);
-  console.log(`  Super Admin:   jerinoviya@admin.com (password: jerinoviya@2026)`);
+  console.log(`  Super Admin:   super@conect.com (password: 123456)`);
   console.log(`  College Admin: college@admin.com (password: password123)`);
   console.log(`  Faculty:       college.faculty@admin.com (password: password123)`);
   console.log(`  Student:       college.student@admin.com (password: password123)\n`);

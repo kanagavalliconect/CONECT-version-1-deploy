@@ -1119,7 +1119,8 @@ class _FeesDashboardPageState extends ConsumerState<FeesDashboardPage>
               )
             : null,
       ),
-      body: dashboardAsync.when(
+      body: SafeArea(
+        child: dashboardAsync.when(
         skipLoadingOnRefresh: true,
         loading: () => const Center(
             child: CircularProgressIndicator(color: FeesColors.primary)),
@@ -1131,7 +1132,9 @@ class _FeesDashboardPageState extends ConsumerState<FeesDashboardPage>
               ))),
         ),
         data: (data) => ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          padding: EdgeInsets.fromLTRB(
+            16, 8, 16, 8 + MediaQuery.of(context).padding.bottom,
+          ),
           children: [
             CollegeHeader(
               collegeName: widget.collegeName,
@@ -1164,6 +1167,7 @@ class _FeesDashboardPageState extends ConsumerState<FeesDashboardPage>
             ),
           ],
         ),
+      ),
       ),
     );
   }

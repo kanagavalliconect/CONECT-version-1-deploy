@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Post,
@@ -29,6 +30,7 @@ import {
   AddActionDto,
   AppealDto,
   AppealDecisionDto,
+  ReplyDto,
 } from './dto/discipline.dto';
 
 const ALL_ROLES = [
@@ -37,6 +39,7 @@ const ALL_ROLES = [
   'COLLEGE_FACULTY',
   'COLLEGE_STUDENT',
   'STUDENT',
+  'PARENT',
 ] as const;
 const ADMIN_ROLES = ['SUPER_ADMIN', 'COLLEGE_ADMIN'] as const;
 const STAFF_ROLES = [
@@ -58,6 +61,15 @@ export class DisciplineController {
     @Query('overrideCollegeId') overrideCollegeId?: string,
   ) {
     return this.service.stats(user, overrideCollegeId);
+  }
+
+  @Get('cases/analytics')
+  @Roles(...ADMIN_ROLES)
+  analytics(
+    @CurrentUser() user: JwtUser,
+    @Query('overrideCollegeId') overrideCollegeId?: string,
+  ) {
+    return this.service.analytics(user, overrideCollegeId);
   }
 
   @Get('cases')
@@ -145,6 +157,16 @@ export class DisciplineController {
     return this.service.close(user, id, overrideCollegeId);
   }
 
+  @Delete('cases/:id')
+  @Roles(...ADMIN_ROLES)
+  deleteCase(
+    @CurrentUser() user: JwtUser,
+    @Param('id') id: string,
+    @Query('overrideCollegeId') overrideCollegeId?: string,
+  ) {
+    return this.service.delete(user, id, overrideCollegeId);
+  }
+
   @Post('cases/:id/appeal')
   @Roles('COLLEGE_STUDENT', 'STUDENT')
   appeal(
@@ -154,6 +176,17 @@ export class DisciplineController {
     @Query('overrideCollegeId') overrideCollegeId?: string,
   ) {
     return this.service.appeal(user, id, dto, overrideCollegeId);
+  }
+
+  @Post('cases/:id/reply')
+  @Roles(...ALL_ROLES)
+  reply(
+    @CurrentUser() user: JwtUser,
+    @Param('id') id: string,
+    @Body() dto: ReplyDto,
+    @Query('overrideCollegeId') overrideCollegeId?: string,
+  ) {
+    return this.service.reply(user, id, dto, overrideCollegeId);
   }
 
   @Post('appeals/:appealId/decision')

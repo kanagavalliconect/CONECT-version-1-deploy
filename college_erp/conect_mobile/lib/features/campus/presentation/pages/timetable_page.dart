@@ -476,9 +476,10 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _kBgA,
-      body: Column(
-        children: [
-          _appBar(),
+      body: SafeArea(
+        child: Column(
+          children: [
+            _appBar(),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator(color: _kPrimary))
@@ -490,12 +491,15 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
           if (_collegeId != null && _offering != null && _semester != null) _bottomBar(),
         ],
       ),
+      ),
     );
   }
 
   Widget _buildContent() {
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.fromLTRB(
+        12, 12, 12, 12 + MediaQuery.of(context).padding.bottom,
+      ),
       children: [
         if (_colleges.length > 1) ...[
           _collegePicker(),
@@ -686,28 +690,31 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
   void _showSelectorSheet(String label, List<String> options, String? current, ValueChanged<String> onSelect) {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text('Select $label', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: _kInk)),
-            ),
-            ...options.map((opt) => ListTile(
-                  title: Text(opt, style: const TextStyle(fontSize: 14, color: _kInk)),
-                  trailing: current == opt ? const Icon(Icons.check_circle_rounded, color: _kPrimary) : null,
-                  onTap: () { onSelect(opt); Navigator.pop(ctx); },
-                )),
-            if (options.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Text('Nothing available yet', style: TextStyle(color: _kMuted)),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text('Select $label', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: _kInk)),
               ),
-            const SizedBox(height: 8),
-          ],
+              ...options.map((opt) => ListTile(
+                    title: Text(opt, style: const TextStyle(fontSize: 14, color: _kInk)),
+                    trailing: current == opt ? const Icon(Icons.check_circle_rounded, color: _kPrimary) : null,
+                    onTap: () { onSelect(opt); Navigator.pop(ctx); },
+                  )),
+              if (options.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text('Nothing available yet', style: TextStyle(color: _kMuted)),
+                ),
+              const SizedBox(height: 24),
+            ],
+          ),
         ),
       ),
     );

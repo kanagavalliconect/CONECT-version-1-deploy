@@ -290,62 +290,64 @@ class _PeriodAttendancePageState extends ConsumerState<PeriodAttendancePage> {
       ),
       body: _collegeId == null || _collegeId!.isEmpty
           ? Center(child: Text('No college context', style: TextStyle(color: AppColors.textMuted)))
-          : Column(
-              children: [
-                _filterCard(),
-                const SizedBox(height: 10),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.view_timeline_rounded, size: 16, color: AppColors.primary),
-                      const SizedBox(width: 6),
-                      Text('${_dayName(_date)} Schedule',
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: Color(0xFF24151B))),
-                      const Spacer(),
-                      Text('Tap a period to mark',
-                          style: TextStyle(fontSize: 11, color: const Color(0xFF9C8A90), fontWeight: FontWeight.w600)),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                _periodSelector(),
-                const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      Text('Mark Attendance (${_roster.length})', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: Color(0xFF24151B))),
-                      const Spacer(),
-                      InkWell(
-                        onTap: _roster.isEmpty ? null : _toggleAll,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF10B981).withOpacity(0.10),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFF10B981).withOpacity(0.35)),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(_selectAllPresent ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded, size: 16, color: const Color(0xFF10B981)),
-                              const SizedBox(width: 6),
-                              const Text('All Present', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: Color(0xFF10B981))),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Expanded(child: _loading ? const Center(child: CircularProgressIndicator()) : _rosterList()),
-                const SizedBox(height: 12),
-                _saveButton(),
-                const SizedBox(height: 16),
-              ],
+          : SafeArea(
+              child: Column(
+          children: [
+            _filterCard(),
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  const Icon(Icons.view_timeline_rounded, size: 16, color: AppColors.primary),
+                  const SizedBox(width: 6),
+                  Text('${_dayName(_date)} Schedule',
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: Color(0xFF24151B))),
+                  const Spacer(),
+                  Text('Tap a period to mark',
+                      style: TextStyle(fontSize: 11, color: const Color(0xFF9C8A90), fontWeight: FontWeight.w600)),
+                ],
+              ),
             ),
+            const SizedBox(height: 8),
+            _periodSelector(),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  Text('Mark Attendance (${_roster.length})', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: Color(0xFF24151B))),
+                  const Spacer(),
+                  InkWell(
+                    onTap: _roster.isEmpty ? null : _toggleAll,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10B981).withOpacity(0.10),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFF10B981).withOpacity(0.35)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(_selectAllPresent ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded, size: 16, color: const Color(0xFF10B981)),
+                          const SizedBox(width: 6),
+                          const Text('All Present', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: Color(0xFF10B981))),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Expanded(child: _loading ? const Center(child: CircularProgressIndicator()) : _rosterList()),
+            const SizedBox(height: 12),
+            _saveButton(),
+            const SizedBox(height: 16),
+          ],
+        ),
+      ),
     );
   }
 
@@ -559,7 +561,9 @@ class _PeriodAttendancePageState extends ConsumerState<PeriodAttendancePage> {
       return const Center(child: Text('No students enrolled in this class', style: TextStyle(color: Color(0xFF9C8A90))));
     }
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.fromLTRB(
+        16, 16, 16, 16 + MediaQuery.of(context).padding.bottom,
+      ),
       itemCount: _roster.length,
       itemBuilder: (_, i) => _studentRow(_roster[i]),
     );
@@ -633,7 +637,9 @@ class _PeriodAttendancePageState extends ConsumerState<PeriodAttendancePage> {
 
   Widget _saveButton() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.fromLTRB(
+        16, 0, 16, 16 + MediaQuery.of(context).padding.bottom,
+      ),
       child: SizedBox(
         width: double.infinity,
         height: 52,

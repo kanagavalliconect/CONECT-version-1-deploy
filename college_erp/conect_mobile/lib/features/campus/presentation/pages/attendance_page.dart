@@ -129,27 +129,31 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         title: const Text('Attendance Management',
             style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 19, letterSpacing: -0.4)),
       ),
-      body: Column(
-        children: [
-          _selector(),
-          const SizedBox(height: 4),
-          _heroCard(),
-          const SizedBox(height: 12),
-          Expanded(
-            child: GridView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                childAspectRatio: 1.18,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
+      body: SafeArea(
+        child: Column(
+          children: [
+            _selector(),
+            const SizedBox(height: 4),
+            _heroCard(),
+            const SizedBox(height: 12),
+            Expanded(
+              child: GridView.builder(
+                padding: EdgeInsets.fromLTRB(
+                  16, 0, 16, 16 + MediaQuery.of(context).padding.bottom,
+                ),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: MediaQuery.of(context).size.width < 600 ? 2 : 4,
+                  childAspectRatio: 1.18,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                ),
+                itemCount: _features.length,
+                itemBuilder: (_, i) => _featureCard(_features[i]),
               ),
-              itemCount: _features.length,
-              itemBuilder: (_, i) => _featureCard(_features[i]),
             ),
-          ),
-          const SizedBox(height: 8),
-        ],
+            const SizedBox(height: 8),
+          ],
+        ),
       ),
     );
   }

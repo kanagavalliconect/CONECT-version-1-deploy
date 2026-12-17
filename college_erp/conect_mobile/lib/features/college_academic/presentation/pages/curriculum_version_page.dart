@@ -143,8 +143,9 @@ class _CurriculumVersionPageState extends ConsumerState<CurriculumVersionPage> {
             title: Text(
                 '${existing == null ? 'Add' : 'Edit'} Subject Mapping',
                 style: const TextStyle(fontWeight: FontWeight.w800)),
-            content: SizedBox(
-              width: 360,
+            content: ConstrainedBox(
+              constraints: BoxConstraints(
+                  maxWidth: MediaQuery.of(context).size.width - 32),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -438,7 +439,8 @@ class _CurriculumVersionPageState extends ConsumerState<CurriculumVersionPage> {
           ),
         ],
       ),
-      body: _isLoading
+      body: SafeArea(
+        child: _isLoading
           ? const AcademicLoadingState(message: 'Loading curriculum structure…')
           : _error.isNotEmpty
               ? AcademicErrorState(message: _error, onRetry: _load)
@@ -454,7 +456,7 @@ class _CurriculumVersionPageState extends ConsumerState<CurriculumVersionPage> {
                       color: AppColors.primary,
                       onRefresh: _load,
                       child: ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
+                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
                         itemCount: _structure.keys.length,
                         itemBuilder: (_, yearIdx) {
                           final year = _structure.keys.elementAt(yearIdx);
@@ -484,11 +486,15 @@ class _CurriculumVersionPageState extends ConsumerState<CurriculumVersionPage> {
                                   ],
                                 ),
                                 const SizedBox(height: 16),
-                                Row(
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
                                   children: List.generate(_semestersPerYear, (semIdx) {
                                     final sem = semIdx + 1;
                                     final subjects = semesters[sem] ?? [];
-                                    return Expanded(
+                                    return SizedBox(
+                                      width: (MediaQuery.of(context).size.width - 48) /
+                                          _semestersPerYear,
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
@@ -681,6 +687,8 @@ class _CurriculumVersionPageState extends ConsumerState<CurriculumVersionPage> {
                         },
                       ),
                     ),
+      ),
+
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showSubjectMappingDialog(),
         icon: const Icon(Icons.add_rounded, size: 18),

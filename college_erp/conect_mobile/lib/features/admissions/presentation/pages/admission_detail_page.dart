@@ -183,17 +183,21 @@ class _AdmissionDetailPageState extends ConsumerState<AdmissionDetailPage> {
           ),
         ],
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
-          : _a == null
-              ? const Center(child: Text('Not found'))
-              : _content(_a!),
+      body: SafeArea(
+        child: _loading
+            ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+            : _a == null
+                ? const Center(child: Text('Not found'))
+                : _content(_a!),
+      ),
     );
   }
 
   Widget _content(AdmissionModel a) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
+      padding: EdgeInsets.fromLTRB(
+        16, 14, 16, 14 + MediaQuery.of(context).padding.bottom,
+      ),
       children: [
         Container(
           width: double.infinity,

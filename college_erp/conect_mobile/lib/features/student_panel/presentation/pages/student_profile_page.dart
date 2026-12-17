@@ -1,4 +1,6 @@
 import 'package:conect_college_erp/core/theme/app_colors.dart';
+import 'package:conect_college_erp/features/colleges/data/college_api.dart';
+import 'package:conect_college_erp/shared/widgets/cached_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -20,15 +22,24 @@ class StudentProfilePage extends ConsumerStatefulWidget {
 
 class _StudentProfilePageState extends ConsumerState<StudentProfilePage> {
   late Future<StudentDashboardData> _future;
+  late Future<Map<String, dynamic>> _collegeFuture;
 
   @override
   void initState() {
     super.initState();
     _future = _load();
+    _collegeFuture = _loadCollege();
   }
 
   Future<StudentDashboardData> _load() =>
       ref.read(studentWorkspaceProvider).load();
+
+  Future<Map<String, dynamic>> _loadCollege() async {
+    final user = ref.read(authProvider).user;
+    final collegeId = user?.collegeId?.toString() ?? '';
+    if (collegeId.isEmpty) return <String, dynamic>{};
+    return CollegeApi.instance.detail(collegeId);
+  }
 
   Future<void> _refresh() async {
     final next = _load();
@@ -50,50 +61,430 @@ class _StudentProfilePageState extends ConsumerState<StudentProfilePage> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authProvider).user;
-    return Scaffold(
-      backgroundColor: AppColors.surfaceAlt,
-      appBar: AppBar(
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        backgroundColor: AppColors.primary,
-        foregroundColor: AppColors.textOnPrimary,
-        title: const Text('My Profile',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-      ),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: FutureBuilder<StudentDashboardData>(
-          future: _future,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(
-                  child: CircularProgressIndicator(color: AppColors.primary));
-            }
-            final data = snapshot.data ?? const StudentDashboardData();
-            final p = data.profile;
-            final name = (p?.name.isNotEmpty ?? false)
-                ? p!.name
-                : (user?.name?.toString() ?? 'Student');
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-              children: [
-                _headerCard(p, name),
-                const SizedBox(height: 16),
-                if (p != null) ...[
-                  _sectionTitle('Student Details'),
-                  const SizedBox(height: 10),
-                  _detailsCard(p),
-                  const SizedBox(height: 16),
-                ],
-                _sectionTitle('About College'),
-                const SizedBox(height: 10),
-                _collegeCard(p?.college, user?.collegeName?.toString()),
-                const SizedBox(height: 24),
-                _logoutButton(),
-              ],
-            );
-          },
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        backgroundColor: AppColors.surfaceAlt,
+        appBar: AppBar(
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          backgroundColor: AppColors.primary,
+          foregroundColor: AppColors.textOnPrimary,
+          title: const Text('My Profile',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+          bottom: const TabBar(
+            indicatorColor: Colors.white,
+            labelColor: Colors.white,
+            unselectedLabelColor: Colors.white70,
+            tabs: [
+              Tab(text: 'Profile'),
+              Tab(text: 'About College'),
+            ],
+          ),
         ),
+        body: TabBarView(
+          children: [
+            _profileTab(user),
+            _aboutCollegeTab(user),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _profileTab(dynamic user) {
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: FutureBuilder<StudentDashboardData>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(
+                child: CircularProgressIndicator(color: AppColors.primary));
+          }
+          final data = snapshot.data ?? const StudentDashboardData();
+          final p = data.profile;
+          final name = (p?.name.isNotEmpty ?? false)
+              ? p!.name
+              : (user?.name?.toString() ?? 'Student');
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+            children: [
+              _headerCard(p, name),
+              const SizedBox(height: 16),
+              if (p != null) ...[
+                _sectionTitle('Student Details'),
+                const SizedBox(height: 10),
+                _detailsCard(p),
+                const SizedBox(height: 16),
+              ],
+              _sectionTitle('About College'),
+              const SizedBox(height: 10),
+              _collegeCard(p?.college, user?.collegeName?.toString()),
+              const SizedBox(height: 24),
+              _logoutButton(),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _aboutCollegeTab(dynamic user) {
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _collegeFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+              child: CircularProgressIndicator(color: AppColors.primary));
+        }
+        final c = snapshot.data ?? <String, dynamic>{};
+        if (c.isEmpty) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.school_outlined,
+                    size: 48, color: AppColors.textMuted),
+                const SizedBox(height: 12),
+                const Text('College details not available',
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary)),
+                const SizedBox(height: 6),
+                const Text('Please contact the college office.',
+                    style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
+              ],
+            ),
+          );
+        }
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+          children: [
+            _aboutCollegeHeader(c),
+            const SizedBox(height: 20),
+            _sectionTitle('College Details'),
+            const SizedBox(height: 10),
+            _aboutCollegeDetails(c),
+            const SizedBox(height: 20),
+            _sectionTitle('Leadership'),
+            const SizedBox(height: 10),
+            _aboutCollegeLeadership(c),
+            const SizedBox(height: 24),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _aboutCollegeHeader(Map<String, dynamic> c) {
+    final name = c['name']?.toString() ?? 'College';
+    final code = c['code']?.toString() ?? '';
+    final logoUrl = c['logoUrl']?.toString() ?? '';
+    final bannerUrl = c['bannerUrl']?.toString() ?? '';
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(
+          colors: [AppColors.primary, AppColors.primaryLight],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withOpacity(0.30),
+            blurRadius: 24,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (bannerUrl.isNotEmpty) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: CachedImage(bannerUrl,
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  height: 120,
+                  errorBuilder: (_, __, ___) => Container(
+                    height: 120,
+                    color: AppColors.primary.withOpacity(0.2),
+                    child: const Icon(Icons.school_rounded,
+                        color: Colors.white, size: 34),
+                  )),
+            ),
+            const SizedBox(height: 12),
+          ],
+          Row(
+            children: [
+              Container(
+                height: 64,
+                width: 64,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  boxShadow: [
+                    BoxShadow(
+                        color: Colors.black.withOpacity(0.18),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4))
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: CachedImage(
+                    logoUrl.isNotEmpty ? logoUrl : '',
+                    fit: BoxFit.cover,
+                    width: double.infinity,
+                    height: double.infinity,
+                    errorBuilder: (_, __, ___) => Container(
+                      color: AppColors.primary.withOpacity(0.2),
+                      child: const Icon(Icons.school_rounded,
+                          color: Colors.white, size: 30),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                            height: 1.2)),
+                    if (code.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text('Code · $code',
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.white.withOpacity(0.80),
+                              fontWeight: FontWeight.w600)),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _aboutCollegeDetails(Map<String, dynamic> c) {
+    final rows = <_DetailRow>[
+      _DetailRow('College Code', c['code']?.toString() ?? '', Icons.badge_rounded),
+      _DetailRow('Type', c['type']?.toString() ?? '', Icons.category_rounded),
+      _DetailRow('Category', c['category']?.toString() ?? '', Icons.label_rounded),
+      _DetailRow('Affiliated University',
+          c['affiliatedUniversity']?.toString() ?? '', Icons.school_rounded),
+      _DetailRow('Established Year',
+          c['establishedYear']?.toString() ?? '', Icons.calendar_today_outlined),
+      _DetailRow('Academic Year', c['academicYear']?.toString() ?? '',
+          Icons.event_available_outlined),
+      _DetailRow('Status', c['status']?.toString() ?? '', Icons.info_outlined),
+      _DetailRow('Website', c['website']?.toString() ?? '', Icons.language),
+      _DetailRow('Email', c['email']?.toString() ?? '', Icons.email_outlined),
+      _DetailRow('Phone', c['phone']?.toString() ?? '', Icons.phone_outlined),
+      _DetailRow('Address',
+          '${c['addressLine1']?.toString() ?? ''}, ${c['city']?.toString() ?? ''}, ${c['state']?.toString() ?? ''} - ${c['pincode']?.toString() ?? ''}',
+          Icons.location_on_outlined),
+    ]..removeWhere((r) => r.value.isEmpty);
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        children: [
+          for (int i = 0; i < rows.length; i++) ...[
+            _detailTile(rows[i]),
+            if (i != rows.length - 1)
+              const Divider(height: 1, color: AppColors.border),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _aboutCollegeLeadership(Map<String, dynamic> c) {
+    final chairmanName = c['chairmanName']?.toString() ?? '';
+    final chairmanPhoto = c['chairmanPhotoUrl']?.toString() ?? '';
+    final principalName = c['principalName']?.toString() ?? '';
+    final principalPhoto = c['principalPhotoUrl']?.toString() ?? '';
+    final boardMembers = (c['boardMembers'] as List?) ?? [];
+    final hods = (c['hods'] as List?) ?? [];
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (chairmanName.isNotEmpty) ...[
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 24,
+                  backgroundImage:
+                      chairmanPhoto.isNotEmpty
+                          ? NetworkImage(chairmanPhoto)
+                          : null,
+                  child: chairmanPhoto.isEmpty
+                      ? Text(_initials(chairmanName),
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900))
+                      : null,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Chairman',
+                          style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textMuted)),
+                      const SizedBox(height: 2),
+                      Text(chairmanName,
+                          style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textPrimary)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (principalName.isNotEmpty) ...[
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 24,
+                  backgroundImage:
+                      principalPhoto.isNotEmpty
+                          ? NetworkImage(principalPhoto)
+                          : null,
+                  child: principalPhoto.isEmpty
+                      ? Text(_initials(principalName),
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900))
+                      : null,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Principal',
+                          style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textMuted)),
+                      const SizedBox(height: 2),
+                      Text(principalName,
+                          style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textPrimary)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (boardMembers.isNotEmpty) ...[
+            Text('Board Members',
+                style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textMuted)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: boardMembers.map((e) {
+                final m = e as Map;
+                return _peopleChip(m['name']?.toString() ?? 'Member',
+                    m['photoUrl']?.toString() ?? '');
+              }).toList(),
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (hods.isNotEmpty) ...[
+            Text('Heads of Departments',
+                style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textMuted)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: hods.map((e) {
+                final h = e as Map;
+                return _peopleChip(
+                    '${h['name']?.toString() ?? 'HOD'} (${h['department']?.toString() ?? ''})',
+                    h['photoUrl']?.toString() ?? '');
+              }).toList(),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _peopleChip(String name, String photoUrl) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withOpacity(0.10),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.primary.withOpacity(0.30)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (photoUrl.isNotEmpty) ...[
+            CircleAvatar(
+              radius: 10,
+              backgroundImage: NetworkImage(photoUrl),
+              backgroundColor: Colors.transparent,
+            ),
+            const SizedBox(width: 6),
+          ],
+          Text(name,
+              style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary)),
+        ],
       ),
     );
   }
@@ -172,83 +563,29 @@ class _StudentProfilePageState extends ConsumerState<StudentProfilePage> {
     );
   }
 
-  Widget _pill(IconData icon, String text) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.16),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: Colors.white),
-          const SizedBox(width: 5),
-          Flexible(
-            child: Text(text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _sectionTitle(String text) {
-    return Row(
-      children: [
-        Container(
-          width: 6,
-          height: 18,
-          decoration: BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.circular(3),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Text(text,
-            style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary)),
-      ],
-    );
-  }
-
-  Widget _detailsCard(StudentProfile s) {
+  Widget _detailsCard(StudentProfile p) {
     final rows = <_DetailRow>[
-      _DetailRow('Student ID', s.studentId, Icons.badge_rounded),
-      _DetailRow('Admission No', s.admissionNo, Icons.confirmation_number_rounded),
-      _DetailRow('Course', s.course, Icons.menu_book_rounded),
-      _DetailRow('Department', s.department, Icons.groups_rounded),
-      _DetailRow('Semester', s.semester?.toString(), Icons.layers_rounded),
-      _DetailRow('Roll Number', s.rollNumber, Icons.numbers_rounded),
-      _DetailRow('Academic Year', s.academicYear, Icons.calendar_today_rounded),
-      _DetailRow('Status', s.status, Icons.info_outline_rounded),
-      _DetailRow('Email', s.email, Icons.email_rounded),
-      _DetailRow('Phone', s.phone, Icons.phone_rounded),
-    ].where((r) => r.value != null && r.value!.trim().isNotEmpty).toList();
-
-    if (rows.isEmpty) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: const Text('No additional details available.',
-            style: TextStyle(color: AppColors.textMuted)),
-      );
-    }
+      _DetailRow('Student ID', p.studentId, Icons.badge_rounded),
+      if (p.admissionNo != null && p.admissionNo!.isNotEmpty)
+        _DetailRow('Admission No', p.admissionNo!, Icons.confirmation_number_rounded),
+      if (p.course != null && p.course!.isNotEmpty)
+        _DetailRow('Course', p.course!, Icons.school_rounded),
+      if (p.department != null && p.department!.isNotEmpty)
+        _DetailRow('Department', p.department!, Icons.groups_rounded),
+      if (p.semester != null) _DetailRow('Semester', p.semester!.toString(), Icons.layers_rounded),
+      if (p.rollNumber != null && p.rollNumber!.isNotEmpty)
+        _DetailRow('Roll Number', p.rollNumber!, Icons.confirmation_number_rounded),
+      if (p.email != null && p.email!.isNotEmpty)
+        _DetailRow('Email', p.email!, Icons.email_outlined),
+      if (p.phone != null && p.phone!.isNotEmpty)
+        _DetailRow('Phone', p.phone!, Icons.phone_outlined),
+      if (p.academicYear != null && p.academicYear!.isNotEmpty)
+        _DetailRow('Academic Year', p.academicYear!, Icons.event_available_outlined),
+      _DetailRow('Status', p.status ?? 'Active', Icons.info_outlined),
+    ];
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(18),
@@ -256,7 +593,7 @@ class _StudentProfilePageState extends ConsumerState<StudentProfilePage> {
       ),
       child: Column(
         children: [
-          for (var i = 0; i < rows.length; i++) ...[
+          for (int i = 0; i < rows.length; i++) ...[
             _detailTile(rows[i]),
             if (i != rows.length - 1)
               const Divider(height: 1, color: AppColors.border),
@@ -294,6 +631,39 @@ class _StudentProfilePageState extends ConsumerState<StudentProfilePage> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _pill(IconData icon, String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.16),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: Colors.white),
+          const SizedBox(width: 6),
+          Text(text,
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionTitle(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 4),
+      child: Text(title,
+          style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary)),
     );
   }
 
@@ -366,7 +736,7 @@ class _StudentProfilePageState extends ConsumerState<StudentProfilePage> {
 
 class _DetailRow {
   final String label;
-  final String? value;
+  final String value;
   final IconData icon;
   const _DetailRow(this.label, this.value, this.icon);
 }

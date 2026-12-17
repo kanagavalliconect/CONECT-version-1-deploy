@@ -200,7 +200,9 @@ class _FeesSettingsPageState extends ConsumerState<FeesSettingsPage> {
       );
     }
     return ListView(
-      padding: const EdgeInsets.only(bottom: 32),
+      padding: EdgeInsets.only(
+        bottom: 16 + MediaQuery.of(context).padding.bottom,
+      ),
       children: [
         _header(),
         _sectionCard(

@@ -7,6 +7,8 @@ import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/app_drawer.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../auth/data/repositories/auth_repository.dart';
+import '../../../auth/presentation/widgets/welcome_popup.dart';
 import '../providers/analytics_provider.dart';
 
 class SuperAdminDashboardPage extends ConsumerStatefulWidget {
@@ -29,6 +31,27 @@ class _SuperAdminDashboardPageState
     _tabController.addListener(() {
       if (_tabController.indexIsChanging) return;
       setState(() => _currentTab = _tabController.index);
+    });
+    _showWelcomeIfNeeded();
+  }
+
+  Future<void> _showWelcomeIfNeeded() async {
+    final user = ref.read(authProvider).user;
+    if (user == null) return;
+    final shown = await ref.read(authRepositoryProvider).isWelcomeShown(user.role);
+    if (shown) return;
+    await Future.delayed(const Duration(milliseconds: 100));
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => WelcomePopup(
+        role: user.role,
+        name: user.name,
+        collegeName: user.collegeName ?? 'your institution',
+      ),
+    ).then((_) {
+      if (mounted) ref.read(authRepositoryProvider).markWelcomeShown(user.role);
     });
   }
 

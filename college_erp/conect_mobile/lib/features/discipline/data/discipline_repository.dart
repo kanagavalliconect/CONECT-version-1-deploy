@@ -147,12 +147,49 @@ class DisciplineRepository {
     }
   }
 
+  Future<DisciplineReply> reply(
+      String id, String message,
+      {String? overrideCollegeId}) async {
+    try {
+      final res = await _dio.post('/discipline/cases/$id/reply',
+          data: { 'message': message }, queryParameters: {
+        if (overrideCollegeId != null) 'overrideCollegeId': overrideCollegeId,
+      });
+      return DisciplineReply.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw DioClient.handleError(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> deleteCase(
+      String id, {String? overrideCollegeId}) async {
+    try {
+      final res = await _dio.delete('/discipline/cases/$id', queryParameters: {
+        if (overrideCollegeId != null) 'overrideCollegeId': overrideCollegeId,
+      });
+      return res.data as Map<String, dynamic>;
+    } on DioException catch (e) {
+      throw DioClient.handleError(e);
+    }
+  }
+
   Future<DisciplineStats> stats({String? overrideCollegeId}) async {
     try {
       final res = await _dio.get('/discipline/cases/stats', queryParameters: {
         if (overrideCollegeId != null) 'overrideCollegeId': overrideCollegeId,
       });
       return DisciplineStats.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw DioClient.handleError(e);
+    }
+  }
+
+  Future<DisciplineAnalyticsStats> analytics({String? overrideCollegeId}) async {
+    try {
+      final res = await _dio.get('/discipline/cases/analytics', queryParameters: {
+        if (overrideCollegeId != null) 'overrideCollegeId': overrideCollegeId,
+      });
+      return DisciplineAnalyticsStats.fromJson(res.data as Map<String, dynamic>);
     } on DioException catch (e) {
       throw DioClient.handleError(e);
     }

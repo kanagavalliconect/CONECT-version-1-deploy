@@ -124,7 +124,8 @@ class _StudentAttendancePageState
         title: const Text('My Attendance',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
       ),
-      body: FutureBuilder<StudentDashboardData>(
+      body: SafeArea(
+        child: FutureBuilder<StudentDashboardData>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -146,7 +147,9 @@ class _StudentAttendancePageState
             color: AppColors.primary,
             onRefresh: _refresh,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
+              padding: EdgeInsets.fromLTRB(
+                16, 14, 16, 14 + MediaQuery.of(context).padding.bottom,
+              ),
               children: [
                 if (profile != null) _periodChips(profile),
                 const SizedBox(height: 14),
@@ -168,7 +171,8 @@ class _StudentAttendancePageState
           );
         },
       ),
-    );
+    ),
+  );
   }
 
   // ── Sections ───────────────────────────────────────────────────────────

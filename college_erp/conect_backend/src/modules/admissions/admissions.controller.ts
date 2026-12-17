@@ -59,6 +59,23 @@ export class AdmissionsController {
     return this.service.stats(user, overrideCollegeId);
   }
 
+  @Get('analytics')
+  analytics(
+    @CurrentUser() user: JwtUser,
+    @Query('overrideCollegeId') overrideCollegeId?: string,
+  ) {
+    return this.service.admissionAnalytics(user, overrideCollegeId);
+  }
+
+  @Get('report')
+  report(
+    @CurrentUser() user: JwtUser,
+    @Query('academicYearId') academicYearId?: string,
+    @Query('overrideCollegeId') overrideCollegeId?: string,
+  ) {
+    return this.service.admissionReport(user, { academicYearId }, overrideCollegeId);
+  }
+
   @Get()
   list(
     @CurrentUser() user: JwtUser,

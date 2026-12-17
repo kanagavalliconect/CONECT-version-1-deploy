@@ -79,7 +79,8 @@ class _RolloverPageState extends ConsumerState<RolloverPage> {
         backgroundColor: AppColors.primary,
         foregroundColor: AppColors.textOnPrimary,
       ),
-      body: _isLoading
+      body: SafeArea(
+        child: _isLoading
           ? const AcademicLoadingState(message: 'Loading years…')
           : _error.isNotEmpty
               ? AcademicErrorState(message: _error, onRetry: _load)
@@ -174,7 +175,7 @@ class _RolloverPageState extends ConsumerState<RolloverPage> {
                                       )),
                                 )
                               : ListView.builder(
-                                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
+                                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                                   itemCount: _allYears.length,
                                   itemBuilder: (_, i) {
                                     final y = _allYears[i];
@@ -245,6 +246,7 @@ class _RolloverPageState extends ConsumerState<RolloverPage> {
                         ),
                       ],
                     ),
+      ),
     );
   }
 

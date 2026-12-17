@@ -11,12 +11,14 @@ class DisciplineCaseDetailPage extends StatefulWidget {
   final String? collegeId;
   final bool canApprove;
   final bool canAppeal;
+  final bool canDelete;
   const DisciplineCaseDetailPage({
     super.key,
     required this.caseId,
     this.collegeId,
     this.canApprove = false,
     this.canAppeal = false,
+    this.canDelete = false,
   });
 
   @override
@@ -28,11 +30,19 @@ class _DisciplineCaseDetailPageState extends State<DisciplineCaseDetailPage> {
   DisciplineCase? _c;
   bool _loading = true;
   bool _busy = false;
+  bool _replying = false;
+  final _replyCtrl = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _replyCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -118,6 +128,61 @@ class _DisciplineCaseDetailPageState extends State<DisciplineCaseDetailPage> {
     if (reason == null || reason.isEmpty) return;
     await _run(() => disciplineRepositoryProvider
         .appeal(c.id, reason, overrideCollegeId: widget.collegeId));
+  }
+
+  Future<void> _submitReply() async {
+    final message = _replyCtrl.text.trim();
+    if (message.isEmpty) return;
+    final c = _c!;
+    setState(() => _replying = true);
+    try {
+      await disciplineRepositoryProvider.reply(
+        c.id,
+        message,
+        overrideCollegeId: widget.collegeId,
+      );
+      _replyCtrl.clear();
+      await _load();
+      if (mounted) _snack('Reply sent');
+    } catch (e) {
+      if (mounted) _snack('Error: $e');
+    } finally {
+      if (mounted) setState(() => _replying = false);
+    }
+  }
+
+  Future<void> _delete() async {
+    final c = _c!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Case'),
+        content: const Text('Are you sure you want to delete this discipline case? This cannot be undone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    setState(() => _busy = true);
+    try {
+      await disciplineRepositoryProvider.deleteCase(
+        c.id,
+        overrideCollegeId: widget.collegeId,
+      );
+      if (mounted) _snack('Case deleted');
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) _snack('Error: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<String?> _choiceSheet(String title, List<String> opts) {
@@ -261,7 +326,12 @@ class _DisciplineCaseDetailPageState extends State<DisciplineCaseDetailPage> {
               ? const Center(
                   child: Text('Case not found',
                       style: TextStyle(color: AppColors.textMuted)))
-              : _body(_c!),
+              : Column(
+                  children: [
+                    Expanded(child: _body(_c!)),
+                    _replyInput(),
+                  ],
+                ),
       bottomNavigationBar: (_loading || _c == null) ? null : _actionBar(_c!),
     );
   }
@@ -284,6 +354,10 @@ class _DisciplineCaseDetailPageState extends State<DisciplineCaseDetailPage> {
       actions.add(_actionButton('Appeal', Icons.gpp_maybe_rounded, _appeal,
           color: AppColors.warning));
     }
+    if (widget.canDelete) {
+      actions.add(_actionButton('Delete', Icons.delete_rounded, _delete,
+          color: AppColors.danger));
+    }
     if (actions.isEmpty) return const SizedBox.shrink();
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
@@ -300,7 +374,7 @@ class _DisciplineCaseDetailPageState extends State<DisciplineCaseDetailPage> {
 
   Widget _body(DisciplineCase c) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -377,24 +451,26 @@ class _DisciplineCaseDetailPageState extends State<DisciplineCaseDetailPage> {
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: c.attachmentUrls
-                    .map((u) => ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: CachedImage(
-                              u.startsWith('http')
-                                  ? u
-                                  : '${DioClient.origin}$u',
-                              width: 92,
-                              height: 92,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Container(
-                                  width: 92,
-                                  height: 92,
-                                  color: AppColors.surfaceAlt,
-                                  child: const Icon(Icons.broken_image_rounded,
-                                      color: AppColors.textMuted))),
-                        ))
-                    .toList(),
+                children: c.attachmentUrls.map((u) {
+                  final fullUrl = u.startsWith('http') ? u : '${DioClient.origin}$u';
+                  return GestureDetector(
+                    onTap: () => _showImagePopup(fullUrl),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: CachedImage(
+                        fullUrl,
+                        width: 92,
+                        height: 92,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Container(
+                            width: 92,
+                            height: 92,
+                            color: AppColors.surfaceAlt,
+                            child: const Icon(Icons.broken_image_rounded,
+                                color: AppColors.textMuted))),
+                    ),
+                  );
+                }).toList(),
               ),
             ]),
           ],
@@ -506,7 +582,182 @@ class _DisciplineCaseDetailPageState extends State<DisciplineCaseDetailPage> {
                   )),
             ]),
           ],
+          if (c.replies.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _card('Replies', [
+              ...c.replies.map((r) => _replyTile(r)),
+            ]),
+          ],
         ],
+      ),
+    );
+  }
+
+  void _showImagePopup(String url) {
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (_) => Dialog(
+        backgroundColor: Colors.black,
+        insetPadding: const EdgeInsets.all(8),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            Expanded(
+              child: InteractiveViewer(
+                boundaryMargin: const EdgeInsets.all(0),
+                minScale: 0.5,
+                maxScale: 3.0,
+                child: Center(
+                  child: CachedImage(
+                    url,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.broken_image_rounded,
+                            size: 64, color: Colors.white54),
+                        SizedBox(height: 8),
+                        Text('Failed to load image',
+                            style: TextStyle(color: Colors.white54)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 12, bottom: 8),
+                child: GestureDetector(
+                  onTap: () => Navigator.pop(context),
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.black54,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: const Icon(Icons.close_rounded,
+                        color: Colors.white, size: 24),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _replyTile(DisciplineReply r) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: const BoxDecoration(
+                  color: AppColors.primary,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.person_rounded, color: Colors.white, size: 14)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(r.userName.isNotEmpty ? r.userName : 'Unknown',
+                    style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary)),
+              ),
+              const Spacer(),
+              Text(_fmt(r.createdAt),
+                  style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(r.message,
+              style: const TextStyle(fontSize: 13.5, color: AppColors.textPrimary)),
+        ],
+      ),
+    );
+  }
+
+  Widget _replyInput() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 8,
+              offset: const Offset(0, -2)),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _replyCtrl,
+                maxLines: 3,
+                minLines: 1,
+                decoration: InputDecoration(
+                  hintText: 'Write a reply...',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: AppColors.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: AppColors.primary, width: 2),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  filled: true,
+                  fillColor: AppColors.surfaceAlt,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            SizedBox(
+              width: 48,
+              height: 48,
+              child: FilledButton(
+                onPressed: _replying ? null : _submitReply,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: AppColors.textOnPrimary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: _replying
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2.4, color: Colors.white))
+                    : const Icon(Icons.send_rounded, size: 22),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../fees/presentation/fees_providers.dart';
 import '../widgets/report_shared_widgets.dart';
+import '../widgets/report_filter_popup.dart';
 import '../../data/report_pdf_export.dart';
 
 class RefundReportPage extends ConsumerStatefulWidget {
@@ -19,30 +20,71 @@ class _RefundReportPageState extends ConsumerState<RefundReportPage> {
   String? _department;
   String? _course;
   int? _semester;
+  String? _status;
   String? _fromDate;
   String? _toDate;
-  String? _status;
+  String? _student;
+  String _groupBy = 'date';
   int _page = 1;
   int _limit = 50;
+
+  ({String collegeId, String? academicYear, String? department, String? course, int? semester, String? feeType, String? fromDate, String? toDate, String? status, int? page, int? limit, String? sortBy, String? sortOrder}) _buildFilters() => (
+    collegeId: ref.read(authProvider).user?.collegeId ?? '',
+    academicYear: _academicYear,
+    department: _department,
+    course: _course,
+    semester: _semester,
+    feeType: null,
+    fromDate: _fromDate,
+    toDate: _toDate,
+    status: _status,
+    page: _page,
+    limit: _limit,
+    sortBy: 'createdAt',
+    sortOrder: 'desc',
+  );
+
+  Future<void> _openFilterPopup() async {
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => ReportFilterPopup(
+        collegeId: ref.read(authProvider).user?.collegeId ?? '',
+        initial: (
+          academicYear: _academicYear,
+          department: _department,
+          course: _course,
+          semester: _semester,
+          feeType: null,
+          fromDate: _fromDate,
+          toDate: _toDate,
+          student: _student,
+          status: _status,
+          groupBy: _groupBy,
+        ),
+      ),
+    );
+    if (result != null) {
+      setState(() {
+        _academicYear = result['academicYear'];
+        _department = result['department'];
+        _course = result['course'];
+        _semester = result['semester'] is int ? result['semester'] : (result['semester'] == null ? null : int.tryParse(result['semester'].toString()));
+        _status = result['status'];
+        _fromDate = result['fromDate'];
+        _toDate = result['toDate'];
+        _student = result['student'];
+        _groupBy = result['groupBy'] ?? 'date';
+        _page = 1;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final collegeId = ref.watch(authProvider).user?.collegeId ?? '';
-    final reportAsync = ref.watch(refundReportProvider((
-      collegeId: collegeId,
-      academicYear: _academicYear,
-      department: _department,
-      course: _course,
-      semester: _semester,
-      feeType: null,
-      fromDate: _fromDate,
-      toDate: _toDate,
-      status: _status,
-      page: _page,
-      limit: _limit,
-      sortBy: 'createdAt',
-      sortOrder: 'desc',
-    )));
+    final collegeName = ref.watch(authProvider).user?.collegeName ?? 'MIT College';
+    final args = _buildFilters();
+    final reportAsync = ref.watch(refundReportProvider(args));
 
     return Scaffold(
       backgroundColor: ReportColors.background,
@@ -51,15 +93,16 @@ class _RefundReportPageState extends ConsumerState<RefundReportPage> {
         foregroundColor: AppColors.textOnPrimary,
         title: const Text('Refund Report', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
+          IconButton(icon: const Icon(Icons.filter_list_rounded), onPressed: _openFilterPopup, tooltip: 'Filters'),
           IconButton(
             icon: const Icon(Icons.picture_as_pdf),
-            onPressed: () => reportAsync.whenData((r) => _exportPdf(context, r)),
+            onPressed: () => reportAsync.whenData((r) => _confirmExportPdf(context, r)),
           ),
-          IconButton(icon: const Icon(Icons.refresh), onPressed: () => ref.invalidate(refundReportProvider)),
+          IconButton(icon: const Icon(Icons.refresh), onPressed: () => ref.invalidate(refundReportProvider(args))),
         ],
       ),
       body: reportAsync.when(
-        data: (r) => _buildBody(context, r),
+        data: (r) => _buildBody(context, r, collegeName),
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
           child: Column(
@@ -68,7 +111,7 @@ class _RefundReportPageState extends ConsumerState<RefundReportPage> {
               const Text('Failed to load report', style: TextStyle(color: Colors.red)),
               const SizedBox(height: 8),
               ElevatedButton(
-                onPressed: () => ref.invalidate(refundReportProvider),
+                onPressed: () => ref.invalidate(refundReportProvider(args)),
                 child: const Text('Retry'),
               )
             ],
@@ -78,13 +121,12 @@ class _RefundReportPageState extends ConsumerState<RefundReportPage> {
     );
   }
 
-  Widget _buildBody(BuildContext context, RefundReport r) {
+  Widget _buildBody(BuildContext context, RefundReport r, String collegeName) {
     final rows = r.rows;
-    final collegeName = ref.watch(authProvider).user?.collegeName ?? 'MIT College';
     final summary = r.summary;
 
     return RefreshIndicator(
-      onRefresh: () async => ref.invalidate(refundReportProvider),
+      onRefresh: () async => ref.invalidate(refundReportProvider(_buildFilters())),
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -92,7 +134,7 @@ class _RefundReportPageState extends ConsumerState<RefundReportPage> {
           children: [
             ReportHeader(
               reportTitle: 'Refund Report',
-              subtitle: 'Period: ${_fromDate ?? 'All'} to ${_toDate ?? 'All'}',
+              subtitle: '${_groupBy.toUpperCase()} wise | Period: ${_fromDate ?? 'All'} to ${_toDate ?? 'All'}',
               collegeName: collegeName,
             ),
             const SizedBox(height: 12),
@@ -111,7 +153,7 @@ class _RefundReportPageState extends ConsumerState<RefundReportPage> {
                 child: DataTable(
                   headingRowColor: WidgetStateProperty.all(ReportColors.maroon),
                   headingTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
-                  columns: const [DataColumn(label: Text('S.No')), DataColumn(label: Text('Receipt No')), DataColumn(label: Text('Date')), DataColumn(label: Text('Student Name')), DataColumn(label: Text('Fee Type')), DataColumn(label: Text('Reason')), DataColumn(label: Text('Gross'), numeric: true), DataColumn(label: Text('Deduction'), numeric: true), DataColumn(label: Text('Net Refunded'), numeric: true), DataColumn(label: Text('Status'))],
+                  columns: const [DataColumn(label: Text('S.No')), DataColumn(label: Text('Receipt No')), DataColumn(label: Text('Date')), DataColumn(label: Text('Student Name')), DataColumn(label: Text('Fee Type')), DataColumn(label: Text('Reason')), DataColumn(label: Text('Gross')), DataColumn(label: Text('Deduction')), DataColumn(label: Text('Net Refunded')), DataColumn(label: Text('Status'))],
                   rows: rows.asMap().entries.map((e) {
                     final row = e.value;
                     final statusColor = row.status == 'APPROVED' ? ReportColors.success : (row.status == 'REJECTED' ? ReportColors.danger : ReportColors.warning);
@@ -155,6 +197,27 @@ class _RefundReportPageState extends ConsumerState<RefundReportPage> {
     );
   }
 
+  Future<void> _confirmExportPdf(BuildContext context, RefundReport r) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Export PDF'),
+        content: Text('Download "Refund Report" as PDF for period ${_fromDate ?? 'All'} to ${_toDate ?? 'All'}?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: ReportColors.maroon),
+            child: const Text('Download'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      _exportPdf(context, r);
+    }
+  }
+
   Future<void> _exportPdf(BuildContext context, RefundReport r) async {
     final collegeName = ref.read(authProvider).user?.collegeName ?? 'MIT College';
     final rows = r.rows.asMap().entries.map((e) {
@@ -176,7 +239,7 @@ class _RefundReportPageState extends ConsumerState<RefundReportPage> {
     await exportReportPdf(
       filename: 'refund_report',
       title: 'Refund Report',
-      subtitle: 'Period: ${_fromDate ?? 'All'} to ${_toDate ?? 'All'}',
+      subtitle: '${_groupBy.toUpperCase()} wise | Period: ${_fromDate ?? 'All'} to ${_toDate ?? 'All'}',
       headers: ['S.No', 'Receipt No', 'Date', 'Student Name', 'Fee Type', 'Reason', 'Gross', 'Deduction', 'Net Refunded', 'Status'],
       rows: rows,
       collegeName: collegeName,

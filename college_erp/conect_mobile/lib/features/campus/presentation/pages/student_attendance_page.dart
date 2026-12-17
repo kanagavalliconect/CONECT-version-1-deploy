@@ -141,11 +141,13 @@ class _StudentAttendancePageState extends ConsumerState<StudentAttendancePage> {
           const SizedBox(width: 8),
         ],
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : isPicker
-              ? _studentPicker()
-              : _historyView(),
+      body: SafeArea(
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : isPicker
+                ? _studentPicker()
+                : _historyView(),
+      ),
     );
   }
 
@@ -183,8 +185,10 @@ class _StudentAttendancePageState extends ConsumerState<StudentAttendancePage> {
         Expanded(
           child: list.isEmpty
               ? const Center(child: Text('No students found', style: TextStyle(color: Color(0xFF9C8A90))))
-              : ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  : ListView.builder(
+                   padding: EdgeInsets.fromLTRB(
+                     16, 16, 16, 16 + MediaQuery.of(context).padding.bottom,
+                   ),
                   itemCount: list.length,
                   itemBuilder: (_, i) {
                     final s = list[i];
@@ -217,7 +221,9 @@ class _StudentAttendancePageState extends ConsumerState<StudentAttendancePage> {
       return const Center(child: Text('No data', style: TextStyle(color: Color(0xFF9C8A90))));
     }
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(
+        16, 16, 16, 16 + MediaQuery.of(context).padding.bottom,
+      ),
       children: [
         _profileCard(h),
         const SizedBox(height: 14),

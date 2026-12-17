@@ -52,7 +52,10 @@ class _AcademicYearListPageState extends ConsumerState<AcademicYearListPage> {
         backgroundColor: AppColors.primary,
         foregroundColor: AppColors.textOnPrimary,
       ),
-      body: _isLoading
+      body: SafeArea(
+        child: Stack(
+          children: [
+            _isLoading
           ? const AcademicLoadingState(message: 'Loading academic years…')
           : _error.isNotEmpty
               ? AcademicErrorState(message: _error, onRetry: _load)
@@ -68,7 +71,12 @@ class _AcademicYearListPageState extends ConsumerState<AcademicYearListPage> {
                       color: AppColors.primary,
                       onRefresh: _load,
                       child: ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
+                        padding: EdgeInsets.fromLTRB(
+                          20,
+                          16,
+                          20,
+                          16 + MediaQuery.of(context).padding.bottom + 80,
+                        ),
                         itemCount: years.length,
                         itemBuilder: (_, i) {
                           final y = years[i];
@@ -172,27 +180,27 @@ class _AcademicYearListPageState extends ConsumerState<AcademicYearListPage> {
                         },
                       ),
                     ),
-      floatingActionButton: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          FloatingActionButton.extended(
-            heroTag: 'add_year',
-            onPressed: () => context.push('/college/${widget.collegeId}/academic/years/add'),
-            icon: const Icon(Icons.add_rounded, size: 18),
-            label: const Text('Add Year', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-            backgroundColor: AppColors.primary,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          Positioned(
+            bottom: 16 + MediaQuery.of(context).padding.bottom,
+            right: 16,
+            child: FloatingActionButton.extended(
+              heroTag: 'rollover',
+              onPressed: () => context.push('/college/${widget.collegeId}/academic/rollover'),
+              icon: const Icon(Icons.sync_rounded, size: 18),
+              label: const Text('Rollover', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+              backgroundColor: AppColors.success,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
           ),
-          const SizedBox(height: 12),
-          FloatingActionButton.extended(
-            heroTag: 'rollover',
-            onPressed: () => context.push('/college/${widget.collegeId}/academic/rollover'),
-            icon: const Icon(Icons.sync_rounded, size: 18),
-            label: const Text('Rollover', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-            backgroundColor: AppColors.success,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          ),
-        ],
+        ]),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'add_year',
+        onPressed: () => context.push('/college/${widget.collegeId}/academic/years/add'),
+        icon: const Icon(Icons.add_rounded, size: 18),
+        label: const Text('Add Year', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+        backgroundColor: AppColors.primary,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
     );
   }

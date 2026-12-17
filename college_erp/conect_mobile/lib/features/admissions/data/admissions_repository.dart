@@ -40,6 +40,33 @@ class AdmissionsRepository {
     }
   }
 
+  Future<AdmissionGenderStats> genderStats({String? overrideCollegeId}) async {
+    try {
+      final res = await _dio.get('/admissions/analytics', queryParameters: {
+        if (overrideCollegeId != null) 'overrideCollegeId': overrideCollegeId,
+      });
+      return AdmissionGenderStats.fromJson((res.data as Map).cast<String, dynamic>());
+    } on DioException catch (e) {
+      throw DioClient.handleError(e);
+    }
+  }
+
+  Future<AdmissionReport> report({
+    String? academicYearId,
+    String? overrideCollegeId,
+  }) async {
+    try {
+      final res = await _dio.get('/admissions/report', queryParameters: {
+        if (academicYearId != null && academicYearId.isNotEmpty)
+          'academicYearId': academicYearId,
+        if (overrideCollegeId != null) 'overrideCollegeId': overrideCollegeId,
+      });
+      return AdmissionReport.fromJson((res.data as Map).cast<String, dynamic>());
+    } on DioException catch (e) {
+      throw DioClient.handleError(e);
+    }
+  }
+
   Future<AdmissionModel> getOne(String id, {String? overrideCollegeId}) async {
     try {
       final res = await _dio.get('/admissions/$id', queryParameters: {

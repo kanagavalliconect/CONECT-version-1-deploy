@@ -62,6 +62,7 @@ import '../../features/colleges/presentation/pages/college_admins_page.dart';
 import '../../features/college_academic/presentation/pages/academic_dashboard_page.dart';
 import '../../features/college_academic/presentation/pages/department_list_page.dart';
 import '../../features/college_academic/presentation/pages/department_form_page.dart';
+import '../../features/colleges/presentation/pages/department_bulk_upload_page.dart';
 import '../../features/college_academic/presentation/pages/course_list_page.dart';
 import '../../features/college_academic/presentation/pages/course_form_page.dart';
 import '../../features/college_academic/presentation/pages/academic_year_list_page.dart';
@@ -360,6 +361,13 @@ final routerProvider = Provider.family<GoRouter, VoidCallback?>(
             DepartmentFormPage(
           collegeId: s.pathParameters['collegeId']!,
           deptId: s.pathParameters['deptId']!,
+        ),
+      ),
+      GoRoute(
+        path: '/college/:collegeId/departments/bulk-upload',
+        builder: (_, s) =>
+            DepartmentBulkUploadPage(
+          collegeId: s.pathParameters['collegeId']!,
         ),
       ),
       GoRoute(

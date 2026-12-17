@@ -73,24 +73,27 @@ class _ExamDetailPageState extends ConsumerState<ExamDetailPage> {
         title: const Text('Exam Details',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
       ),
-      body: FutureBuilder<Exam>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-                child: CircularProgressIndicator(color: AppColors.primary));
-          }
-          if (snapshot.hasError) {
-            return Center(
-              child: Text('Error: ${snapshot.error}',
-                  style: const TextStyle(color: AppColors.textMuted)),
-            );
-          }
-          final e = snapshot.data!;
-          return RefreshIndicator(
-            onRefresh: _reload,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 120),
+      body: SafeArea(
+        child: FutureBuilder<Exam>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(
+                  child: CircularProgressIndicator(color: AppColors.primary));
+            }
+            if (snapshot.hasError) {
+              return Center(
+                child: Text('Error: ${snapshot.error}',
+                    style: const TextStyle(color: AppColors.textMuted)),
+              );
+            }
+            final e = snapshot.data!;
+            return RefreshIndicator(
+              onRefresh: _reload,
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  18, 16, 18, 16 + MediaQuery.of(context).padding.bottom,
+                ),
               children: [
                 _hero(e),
                 const SizedBox(height: 16),
@@ -112,6 +115,7 @@ class _ExamDetailPageState extends ConsumerState<ExamDetailPage> {
             ),
           );
         },
+      ),
       ),
     );
   }
@@ -716,9 +720,12 @@ class _PaperFormPageState extends ConsumerState<PaperFormPage> {
         title: Text(_isEdit ? 'Edit Paper' : 'Add Subject Paper',
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-        child: Form(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            20, 16, 20, 16 + MediaQuery.of(context).padding.bottom,
+          ),
+          child: Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -812,9 +819,9 @@ class _PaperFormPageState extends ConsumerState<PaperFormPage> {
                           style: const TextStyle(
                               fontSize: 15.5,
                               fontWeight: FontWeight.w800)),
-                ),
-              ),
-            ],
+                )),
+              ],
+            ),
           ),
         ),
       ),
@@ -1082,56 +1089,61 @@ class PaperMarksPageState extends ConsumerState<PaperMarksPage> {
         title: Text(p.subjectName ?? 'Marks',
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
       ),
-      body: Column(
-        children: [
-          Container(
-            width: double.infinity,
-            color: AppColors.surface,
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                _info(Icons.calendar_today_rounded, _fmtDate(p.examDate)),
-                const SizedBox(width: 16),
-                _info(Icons.schedule_rounded, p.startTime),
-                const Spacer(),
-                _info(Icons.emoji_events_rounded,
-                    '${p.totalMarks} (pass ${p.passingMarks})'),
-              ],
+      body: SafeArea(
+        child: Column(
+          children: [
+            Container(
+              width: double.infinity,
+              color: AppColors.surface,
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  _info(Icons.calendar_today_rounded, _fmtDate(p.examDate)),
+                  const SizedBox(width: 16),
+                  _info(Icons.schedule_rounded, p.startTime),
+                  const Spacer(),
+                  _info(Icons.emoji_events_rounded,
+                      '${p.totalMarks} (pass ${p.passingMarks})'),
+                ],
+              ),
             ),
-          ),
-          Expanded(
-            child: FutureBuilder<List<RosterEntry>>(
-              future: _roster,
-              builder: (context, snap) {
-                if (snap.connectionState == ConnectionState.waiting) {
-                  return const Center(
-                      child:
-                          CircularProgressIndicator(color: AppColors.primary));
-                }
-                final roster = snap.data ?? const [];
-                if (roster.isEmpty) {
-                  return const Center(
-                    child: Text(
-                        'No students enrolled for this semester.',
-                        style: TextStyle(
-                            color: AppColors.textMuted, fontSize: 13)),
-                  );
-                }
-                if (readOnly) {
-                  final markMap = {
-                    for (final m in p.marks) m.studentId: m
-                  };
+            Expanded(
+              child: FutureBuilder<List<RosterEntry>>(
+                future: _roster,
+                builder: (context, snap) {
+                  if (snap.connectionState == ConnectionState.waiting) {
+                    return const Center(
+                        child:
+                            CircularProgressIndicator(color: AppColors.primary));
+                  }
+                  final roster = snap.data ?? const [];
+                  if (roster.isEmpty) {
+                    return const Center(
+                      child: Text(
+                          'No students enrolled for this semester.',
+                          style: TextStyle(
+                              color: AppColors.textMuted, fontSize: 13)),
+                    );
+                  }
+                  if (readOnly) {
+                    final markMap = {
+                      for (final m in p.marks) m.studentId: m
+                    };
+                    _rosterList = roster;
+                    return ListView(
+                      padding: EdgeInsets.fromLTRB(
+                        16, 16, 16, 16 + MediaQuery.of(context).padding.bottom,
+                      ),
+                      children: roster
+                          .map((r) => _readonlyCard(r, markMap[r.studentId], p))
+                          .toList(),
+                    );
+                  }
                   _rosterList = roster;
                   return ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: roster
-                        .map((r) => _readonlyCard(r, markMap[r.studentId], p))
-                        .toList(),
-                  );
-                }
-                _rosterList = roster;
-                return ListView(
-                  padding: const EdgeInsets.all(16),
+                    padding: EdgeInsets.fromLTRB(
+                      16, 16, 16, 16 + MediaQuery.of(context).padding.bottom,
+                    ),
                   children: [
                     ...roster.map((r) => _editableCard(r, p)),
                     const SizedBox(height: 8),
@@ -1164,7 +1176,7 @@ class PaperMarksPageState extends ConsumerState<PaperMarksPage> {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 

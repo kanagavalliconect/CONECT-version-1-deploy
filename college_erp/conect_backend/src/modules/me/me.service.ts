@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../database/prisma.service';
 import { JwtUser } from '../../common/interfaces/jwt-user.interface';
 
@@ -86,7 +87,9 @@ function sessionOf(startTime: string): 'FN' | 'AN' {
 
 @Injectable()
 export class MeService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+  ) {}
 
   /**
    * Enabled module keys for the caller's college (core modules always on).
@@ -529,6 +532,94 @@ export class MeService {
     };
   }
 
+  /** Teachers assigned to the classes the logged-in student is enrolled in,
+   *  grouped by department. Self-scoped — a student sees only their own teachers.
+   */
+  async myTeachers(user: JwtUser) {
+    const student = await this.prisma.student.findFirst({
+      where: { userId: user.id },
+      include: {
+        enrollments: {
+          include: { semester: true },
+          orderBy: { enrollmentDate: 'desc' },
+        },
+      },
+    });
+    if (!student) return { teachers: [], departments: [] };
+
+    const active =
+      student.enrollments.find((e: any) => e.isActive && e.semesterId) ??
+      student.enrollments.find((e: any) => e.semesterId) ??
+      null;
+    if (!active?.semesterId) return { teachers: [], departments: [] };
+
+    const offeringId = active?.semester?.courseOfferingId ?? null;
+    if (!offeringId) return { teachers: [], departments: [] };
+
+    // Find teaching assignments for this offering + semester
+    const assignments = await this.prisma.teachingAssignment.findMany({
+      where: {
+        collegeId: student.collegeId,
+        courseOfferingId: offeringId,
+        semesterId: active.semesterId,
+      },
+      select: { staffId: true },
+    });
+    const staffIds = assignments.map((a) => a.staffId);
+    if (!staffIds.length) return { teachers: [], departments: [] };
+
+    const staffs = await this.prisma.staff.findMany({
+      where: { id: { in: staffIds }, userId: { not: null } },
+      select: {
+        id: true,
+        name: true,
+        department: true,
+        departmentRef: { select: { name: true } },
+        designation: true,
+        employeeId: true,
+        profileUrl: true,
+        email: true,
+        phone: true,
+      },
+    });
+
+    // Group by department
+    const byDept = new Map<string, any[]>();
+    for (const s of staffs) {
+      const dept = (s.departmentRef as any)?.name || s.department || 'General';
+      if (!byDept.has(dept)) byDept.set(dept, []);
+      byDept.get(dept)!.push({
+        id: s.id,
+        employeeId: s.employeeId,
+        name: s.name,
+        email: s.email,
+        phone: s.phone,
+        designation: s.designation,
+        department: dept,
+        photoUrl: s.profileUrl,
+      });
+    }
+
+    const departments = Array.from(byDept.entries()).map(([dept, teachers]) => ({
+      department: dept,
+      teachers,
+    }));
+
+    return {
+      teachers: staffs.map((s) => ({
+        id: s.id,
+        employeeId: s.employeeId,
+        name: s.name,
+        email: s.email,
+        phone: s.phone,
+        designation: s.designation,
+        department: (s.departmentRef as any)?.name || s.department || 'General',
+        photoUrl: s.profileUrl,
+      })),
+      departments,
+    };
+  }
+
   /** Resolve the student record + active semester for the current user. */
   private async resolveStudent(user: JwtUser) {
     const student = await this.prisma.student.findFirst({
@@ -727,6 +818,96 @@ export class MeService {
       children: summaries,
       ...(await this.buildDashboard(primary)),
     };
+  }
+
+  /** Link a student to a parent account (authenticates parent via email/password). */
+  async linkChild(
+    studentId: string,
+    parentEmail: string,
+    parentPassword: string,
+    relation?: string,
+    collegeId?: string,
+  ) {
+    const cid = collegeId;
+
+    try {
+      // Verify the student exists in this college
+      const student = await this.prisma.student.findFirst({
+        where: { id: studentId, ...(cid ? { collegeId: cid } : {}) },
+      });
+      if (!student) {
+        throw new Error('Student not found in this college');
+      }
+
+      // Authenticate the parent by email/password
+      const normalizedEmail = parentEmail.trim().toLowerCase();
+      const parentUser = await this.prisma.user.findUnique({
+        where: { email: normalizedEmail },
+      });
+      if (!parentUser) {
+        throw new Error('Parent account not found');
+      }
+      if (!parentUser.password) {
+        throw new Error('Parent account has no password set');
+      }
+      if (parentUser.isActive === false) {
+        throw new Error('Parent account is disabled');
+      }
+
+      const valid = await bcrypt.compare(parentPassword, parentUser.password);
+      if (!valid) {
+        throw new Error('Invalid parent password');
+      }
+
+      // Check if this exact parent-student link already existed before upsert
+      const existingLink = await this.prisma.parentChild.findUnique({
+        where: { parentUserId_studentId: { parentUserId: parentUser.id, studentId } },
+      });
+
+      // Create or update the parent-child link (collegeId required by DB constraint)
+      const linkId = `pc_${Date.now()}`;
+      await this.prisma.$executeRawUnsafe(
+        `INSERT INTO "ParentChild" (id, "parentUserId", "studentId", "relation", "collegeId", "createdAt")
+         VALUES ($1, $2, $3, $4, $5, NOW())
+         ON CONFLICT ("parentUserId", "studentId")
+         DO UPDATE SET "relation" = $4, "collegeId" = $5
+         RETURNING id, "parentUserId", "studentId", "relation", "collegeId", "createdAt"`,
+        linkId,
+        parentUser.id,
+        studentId,
+        relation ?? null,
+        student.collegeId,
+      );
+
+      // Check if this parent is linked to OTHER students (besides this one)
+      const otherLinks = await this.prisma.parentChild.findMany({
+        where: { parentUserId: parentUser.id, studentId: { not: studentId } },
+        include: { student: { select: { id: true, studentId: true, name: true } } },
+      });
+
+      return {
+        id: linkId,
+        studentId,
+        parentUserId: parentUser.id,
+        relation,
+        collegeId: student.collegeId,
+        parentName: parentUser.name,
+        parentEmail: parentUser.email,
+        wasAlreadyLinked: !!existingLink,
+        isLinkedToOtherStudents: otherLinks.length > 0,
+        otherStudents: otherLinks.map((l) => ({
+          studentId: l.student.id,
+          rollNumber: l.student.studentId,
+          name: l.student.name,
+        })),
+      };
+    } catch (e: any) {
+      // Re-throw known errors with clear messages
+      if (e instanceof Error && e.message) {
+        throw new Error(e.message);
+      }
+      throw new Error('Failed to link parent to student');
+    }
   }
 
   async parentExams(user: JwtUser, childId?: string) {

@@ -5,7 +5,8 @@ import '../../../../core/theme/app_colors.dart';
 import '../../data/models/academic_models.dart';
 import '../providers/college_academic_provider.dart';
 import '../widgets/academic_widgets.dart'
-    show AcademicLoadingState, AcademicErrorState, AcademicEmptyState;
+    show AcademicLoadingState, AcademicErrorState, AcademicEmptyState,
+        showAcademicSnackBar, showAcademicConfirmDialog;
 
 /// Course Structure Management — REAL DATA.
 /// Course → Years (by duration) → Semesters → Subjects, all on one screen.
@@ -450,7 +451,7 @@ class _CourseStructureManagementPageState
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 14, 16, 16 + MediaQuery.of(context).padding.bottom),
         children: [
           _selectorCard(),
           const SizedBox(height: 12),
@@ -1019,75 +1020,6 @@ class _YearView {
     required this.semesters,
     required this.subjectsBySemester,
   });
-}
-
-void showAcademicSnackBar(BuildContext context,
-    {required String message, bool isError = false}) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Row(
-        children: [
-          Icon(isError ? Icons.error_outline_rounded : Icons.check_circle_rounded,
-              color: Colors.white, size: 20),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(message,
-                style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white)),
-          ),
-        ],
-      ),
-      backgroundColor: isError ? AppColors.danger : AppColors.success,
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      margin: const EdgeInsets.all(20),
-      duration: const Duration(seconds: 3),
-    ),
-  );
-}
-
-Future<bool> showAcademicConfirmDialog(BuildContext context,
-    {required String title, required String subtitle}) async {
-  return await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Text(title,
-              style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary)),
-          content: Text(subtitle,
-              style: const TextStyle(
-                  fontSize: 14,
-                  color: AppColors.textMuted,
-                  fontWeight: FontWeight.w500)),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel',
-                  style: TextStyle(
-                      color: AppColors.textMuted,
-                      fontWeight: FontWeight.w700)),
-            ),
-            ElevatedButton.icon(
-              onPressed: () => Navigator.pop(context, true),
-              icon: const Icon(Icons.delete_forever_rounded, size: 18),
-              label: const Text('Delete'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.danger,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8)),
-              ),
-            ),
-          ],
-        ),
-      ) ??
-      false;
 }
 
 /// Add/Edit semester bottom sheet (persists via parent).

@@ -6,6 +6,9 @@ import '../../../../core/theme/app_colors.dart';
 import '../providers/college_academic_provider.dart';
 import '../widgets/academic_widgets.dart';
 import '../../data/models/academic_models.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../auth/data/repositories/auth_repository.dart';
+import '../../../auth/presentation/widgets/welcome_popup.dart';
 
 class AcademicDashboardPage extends ConsumerStatefulWidget {
   final String collegeId;
@@ -16,8 +19,33 @@ class AcademicDashboardPage extends ConsumerStatefulWidget {
 }
 
 class _AcademicDashboardPageState extends ConsumerState<AcademicDashboardPage> {
-  static const List<Map<String, dynamic>> _academicBoxes = [
-    {
+  @override
+  void initState() {
+    super.initState();
+    _showWelcomeIfNeeded();
+  }
+
+  Future<void> _showWelcomeIfNeeded() async {
+    final user = ref.read(authProvider).user;
+    if (user == null) return;
+    final shown = await ref.read(authRepositoryProvider).isWelcomeShown(user.role);
+    if (shown) return;
+    await Future.delayed(const Duration(milliseconds: 100));
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => WelcomePopup(
+        role: user.role,
+        name: user.name,
+        collegeName: user.collegeName ?? 'your institution',
+      ),
+    ).then((_) {
+      if (mounted) ref.read(authRepositoryProvider).markWelcomeShown(user.role);
+    });
+  }
+
+  static const List<Map<String, dynamic>> _academicBoxes = [    {
       'title': 'Departments',
       'subtitle': 'Manage college departments',
       'icon': Icons.departure_board_rounded,
@@ -94,20 +122,21 @@ class _AcademicDashboardPageState extends ConsumerState<AcademicDashboardPage> {
           ),
         ),
       ),
-      body: RefreshIndicator(
-        color: AppColors.primary,
-        onRefresh: () async {
-          await ref.read(collegeAcademicProvider.notifier).loadDepartments(widget.collegeId);
-          await ref.read(collegeAcademicProvider.notifier).loadCourses(widget.collegeId);
-          await ref.read(collegeAcademicProvider.notifier).loadOfferings(widget.collegeId);
-          await ref.read(collegeAcademicProvider.notifier).loadAcademicYears(widget.collegeId);
-          await ref.read(collegeAcademicProvider.notifier).loadSubjects(widget.collegeId);
-        },
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+      body: SafeArea(
+        child: RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: () async {
+            await ref.read(collegeAcademicProvider.notifier).loadDepartments(widget.collegeId);
+            await ref.read(collegeAcademicProvider.notifier).loadCourses(widget.collegeId);
+            await ref.read(collegeAcademicProvider.notifier).loadOfferings(widget.collegeId);
+            await ref.read(collegeAcademicProvider.notifier).loadAcademicYears(widget.collegeId);
+            await ref.read(collegeAcademicProvider.notifier).loadSubjects(widget.collegeId);
+          },
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
               // ── HERO ──
               Container(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
@@ -205,7 +234,7 @@ class _AcademicDashboardPageState extends ConsumerState<AcademicDashboardPage> {
                 child: GridView.count(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  crossAxisCount: 3,
+                  crossAxisCount: MediaQuery.of(context).size.width < 600 ? 2 : 3,
                   mainAxisSpacing: 12,
                   crossAxisSpacing: 12,
                   childAspectRatio: 1.15,
@@ -328,6 +357,7 @@ class _AcademicDashboardPageState extends ConsumerState<AcademicDashboardPage> {
           ),
         ),
       ),
+    ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push('/college/${widget.collegeId}/academic/departments/add'),
         icon: const Icon(Icons.add_rounded, size: 18),

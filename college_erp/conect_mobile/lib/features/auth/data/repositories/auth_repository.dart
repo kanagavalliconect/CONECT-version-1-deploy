@@ -22,6 +22,25 @@ class AuthRepository {
   static const _kRefreshToken = 'college_refresh_token';
   static const _kUserData = 'college_cached_user';
   static const _kRole = 'college_user_role';
+  static String _kWelcomeShown(String role) => 'college_welcome_shown_$role';
+
+  Future<bool> isWelcomeShown(String role) async {
+    final v = await _storage.read(key: _kWelcomeShown(role));
+    return v == 'true';
+  }
+
+  Future<void> markWelcomeShown(String role) async {
+    await _storage.write(key: _kWelcomeShown(role), value: 'true');
+  }
+
+  Future<void> resetWelcomeShown() async {
+    await _storage.delete(key: _kWelcomeShown('COLLEGE_ADMIN'));
+    await _storage.delete(key: _kWelcomeShown('COLLEGE_STUDENT'));
+    await _storage.delete(key: _kWelcomeShown('STUDENT'));
+    await _storage.delete(key: _kWelcomeShown('COLLEGE_FACULTY'));
+    await _storage.delete(key: _kWelcomeShown('TEACHER'));
+    await _storage.delete(key: _kWelcomeShown('PARENT'));
+  }
 
   // ═══════════════════════════════════════════════════════════
   // LOGIN

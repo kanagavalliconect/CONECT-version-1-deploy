@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../fees/presentation/fees_providers.dart';
 import '../widgets/report_shared_widgets.dart';
+import '../widgets/report_filter_popup.dart';
 import '../../data/report_pdf_export.dart';
 
 class AdvancePaymentReportPage extends ConsumerStatefulWidget {
@@ -20,27 +21,70 @@ class _AdvancePaymentReportPageState extends ConsumerState<AdvancePaymentReportP
   String? _course;
   int? _semester;
   String? _status;
+  String? _fromDate;
+  String? _toDate;
+  String? _student;
+  String _groupBy = 'date';
   int _page = 1;
   int _limit = 50;
+
+  ({String collegeId, String? academicYear, String? department, String? course, int? semester, String? feeType, String? fromDate, String? toDate, String? status, int? page, int? limit, String? sortBy, String? sortOrder}) _buildFilters() => (
+    collegeId: ref.read(authProvider).user?.collegeId ?? '',
+    academicYear: _academicYear,
+    department: _department,
+    course: _course,
+    semester: _semester,
+    feeType: null,
+    fromDate: _fromDate,
+    toDate: _toDate,
+    status: _status,
+    page: _page,
+    limit: _limit,
+    sortBy: 'createdAt',
+    sortOrder: 'desc',
+  );
+
+  Future<void> _openFilterPopup() async {
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => ReportFilterPopup(
+        collegeId: ref.read(authProvider).user?.collegeId ?? '',
+        initial: (
+          academicYear: _academicYear,
+          department: _department,
+          course: _course,
+          semester: _semester,
+          feeType: null,
+          fromDate: _fromDate,
+          toDate: _toDate,
+          student: _student,
+          status: _status,
+          groupBy: _groupBy,
+        ),
+      ),
+    );
+    if (result != null) {
+      setState(() {
+        _academicYear = result['academicYear'];
+        _department = result['department'];
+        _course = result['course'];
+        _semester = result['semester'] is int ? result['semester'] : (result['semester'] == null ? null : int.tryParse(result['semester'].toString()));
+        _status = result['status'];
+        _fromDate = result['fromDate'];
+        _toDate = result['toDate'];
+        _student = result['student'];
+        _groupBy = result['groupBy'] ?? 'date';
+        _page = 1;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final collegeId = ref.watch(authProvider).user?.collegeId ?? '';
-    final reportAsync = ref.watch(advancePaymentReportProvider((
-      collegeId: collegeId,
-      academicYear: _academicYear,
-      department: _department,
-      course: _course,
-      semester: _semester,
-      feeType: null,
-      fromDate: null,
-      toDate: null,
-      status: _status,
-      page: _page,
-      limit: _limit,
-      sortBy: 'createdAt',
-      sortOrder: 'desc',
-    )));
+    final collegeName = ref.watch(authProvider).user?.collegeName ?? 'MIT College';
+    final args = _buildFilters();
+    final reportAsync = ref.watch(advancePaymentReportProvider(args));
 
     return Scaffold(
       backgroundColor: ReportColors.background,
@@ -49,15 +93,16 @@ class _AdvancePaymentReportPageState extends ConsumerState<AdvancePaymentReportP
         foregroundColor: AppColors.textOnPrimary,
         title: const Text('Advance Payment Report', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
+          IconButton(icon: const Icon(Icons.filter_list_rounded), onPressed: _openFilterPopup, tooltip: 'Filters'),
           IconButton(
             icon: const Icon(Icons.picture_as_pdf),
-            onPressed: () => reportAsync.whenData((r) => _exportPdf(context, r)),
+            onPressed: () => reportAsync.whenData((r) => _confirmExportPdf(context, r)),
           ),
-          IconButton(icon: const Icon(Icons.refresh), onPressed: () => ref.invalidate(advancePaymentReportProvider)),
+          IconButton(icon: const Icon(Icons.refresh), onPressed: () => ref.invalidate(advancePaymentReportProvider(args))),
         ],
       ),
       body: reportAsync.when(
-        data: (r) => _buildBody(context, r),
+        data: (r) => _buildBody(context, r, collegeName),
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
           child: Column(
@@ -66,7 +111,7 @@ class _AdvancePaymentReportPageState extends ConsumerState<AdvancePaymentReportP
               const Text('Failed to load report', style: TextStyle(color: Colors.red)),
               const SizedBox(height: 8),
               ElevatedButton(
-                onPressed: () => ref.invalidate(advancePaymentReportProvider),
+                onPressed: () => ref.invalidate(advancePaymentReportProvider(args)),
                 child: const Text('Retry'),
               )
             ],
@@ -76,13 +121,12 @@ class _AdvancePaymentReportPageState extends ConsumerState<AdvancePaymentReportP
     );
   }
 
-  Widget _buildBody(BuildContext context, AdvancePaymentReport r) {
+  Widget _buildBody(BuildContext context, AdvancePaymentReport r, String collegeName) {
     final rows = r.rows;
-    final collegeName = ref.watch(authProvider).user?.collegeName ?? 'MIT College';
     final summary = r.summary;
 
     return RefreshIndicator(
-      onRefresh: () async => ref.invalidate(advancePaymentReportProvider),
+      onRefresh: () async => ref.invalidate(advancePaymentReportProvider(_buildFilters())),
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -90,7 +134,7 @@ class _AdvancePaymentReportPageState extends ConsumerState<AdvancePaymentReportP
           children: [
             ReportHeader(
               reportTitle: 'Advance Payment Report',
-              subtitle: 'Academic Year: ${_academicYear ?? 'All'} | Status: ${_status ?? 'All'}',
+              subtitle: '${_groupBy.toUpperCase()} wise | Year: ${_academicYear ?? 'All'} | Period: ${_fromDate ?? 'All'} to ${_toDate ?? 'All'}',
               collegeName: collegeName,
             ),
             const SizedBox(height: 12),
@@ -112,11 +156,14 @@ class _AdvancePaymentReportPageState extends ConsumerState<AdvancePaymentReportP
                   columns: const [
                     DataColumn(label: Text('S.No')),
                     DataColumn(label: Text('Student')),
+                    DataColumn(label: Text('Department')),
+                    DataColumn(label: Text('Course')),
+                    DataColumn(label: Text('Sem')),
                     DataColumn(label: Text('Fee Type')),
-                    DataColumn(label: Text('Fee Due'), numeric: true),
-                    DataColumn(label: Text('Amount Paid'), numeric: true),
-                    DataColumn(label: Text('Advance'), numeric: true),
-                    DataColumn(label: Text('Balance'), numeric: true),
+                    DataColumn(label: Text('Fee Due')),
+                    DataColumn(label: Text('Amount Paid')),
+                    DataColumn(label: Text('Advance')),
+                    DataColumn(label: Text('Balance')),
                     DataColumn(label: Text('Status')),
                   ],
                   rows: rows.asMap().entries.map((e) {
@@ -127,6 +174,9 @@ class _AdvancePaymentReportPageState extends ConsumerState<AdvancePaymentReportP
                       cells: [
                         DataCell(Text('${e.key + 1}')),
                         DataCell(Text(row.name)),
+                        DataCell(Text(row.department)),
+                        DataCell(Text(row.course)),
+                        DataCell(Text(row.semester.toString())),
                         DataCell(Text(row.feeType)),
                         DataCell(Text(inr(row.feeDue))),
                         DataCell(Text(inr(row.amountPaid))),
@@ -160,6 +210,27 @@ class _AdvancePaymentReportPageState extends ConsumerState<AdvancePaymentReportP
     );
   }
 
+  Future<void> _confirmExportPdf(BuildContext context, AdvancePaymentReport r) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Export PDF'),
+        content: Text('Download "Advance Payment Report" as PDF for period ${_fromDate ?? 'All'} to ${_toDate ?? 'All'}?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: ReportColors.maroon),
+            child: const Text('Download'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      _exportPdf(context, r);
+    }
+  }
+
   Future<void> _exportPdf(BuildContext context, AdvancePaymentReport r) async {
     final collegeName = ref.read(authProvider).user?.collegeName ?? 'MIT College';
     final rows = r.rows.asMap().entries.map((e) {
@@ -167,6 +238,9 @@ class _AdvancePaymentReportPageState extends ConsumerState<AdvancePaymentReportP
       return [
         '${e.key + 1}',
         row.name,
+        row.department,
+        row.course,
+        row.semester.toString(),
         row.feeType,
         inr(row.feeDue),
         inr(row.amountPaid),
@@ -179,8 +253,8 @@ class _AdvancePaymentReportPageState extends ConsumerState<AdvancePaymentReportP
     await exportReportPdf(
       filename: 'advance_payment_report',
       title: 'Advance Payment Report',
-      subtitle: 'Academic Year: ${_academicYear ?? 'All'} | Status: ${_status ?? 'All'}',
-      headers: ['S.No', 'Student', 'Fee Type', 'Fee Due', 'Amount Paid', 'Advance', 'Balance', 'Status'],
+      subtitle: '${_groupBy.toUpperCase()} wise | Year: ${_academicYear ?? 'All'} | From ${_fromDate ?? 'All'} To ${_toDate ?? 'All'}',
+      headers: ['S.No', 'Student', 'Department', 'Course', 'Sem', 'Fee Type', 'Fee Due', 'Amount Paid', 'Advance', 'Balance', 'Status'],
       rows: rows,
       collegeName: collegeName,
       academicYear: _academicYear ?? '2026-27',

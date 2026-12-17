@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../discipline/data/discipline_models.dart';
+import '../../../discipline/data/discipline_repository.dart';
 import '../../data/parent_repository.dart';
+import 'parent_discipline_detail_page.dart';
 
-enum ParentSection { homework, exams, results, subjects, attendance, fees, notifications }
+enum ParentSection { homework, exams, results, subjects, attendance, fees, notifications, discipline }
 
 class ParentSectionPage extends StatefulWidget {
   final ParentSection section;
@@ -20,8 +23,15 @@ class _Row {
   final String? status;
   final Color color;
   final String? id;
+  final String studentName;
   final bool isRead;
-  _Row(this.title, this.subtitle, {this.status, required this.color, this.id, this.isRead = true});
+  _Row(this.title, this.subtitle, {
+    this.status,
+    required this.color,
+    this.id,
+    this.studentName = '',
+    this.isRead = true,
+  });
 }
 
 class _ParentSectionPageState extends State<ParentSectionPage> {
@@ -36,6 +46,7 @@ class _ParentSectionPageState extends State<ParentSectionPage> {
         ParentSection.attendance => 'Attendance',
         ParentSection.fees => 'Fees',
         ParentSection.notifications => 'Notifications',
+        ParentSection.discipline => 'Discipline',
       };
 
   @override
@@ -158,6 +169,20 @@ class _ParentSectionPageState extends State<ParentSectionPage> {
                 isRead: n['isRead'] == true,
               )).toList();
           break;
+        case ParentSection.discipline:
+          final data = await repo.discipline(childId: widget.childId);
+          rows = data.map((d) {
+            final sev = d['severity']?.toString() ?? 'LOW';
+            return _Row(
+              d['title']?.toString() ?? 'Discipline Case',
+              '${d['caseNo'] ?? ''} · ${d['category'] ?? ''} · ${d['studentName'] ?? ''}',
+              status: sev,
+              color: sev == 'HIGH' || sev == 'CRITICAL' ? AppColors.danger : AppColors.warning,
+              id: d['id']?.toString(),
+              studentName: d['studentName']?.toString() ?? '',
+            );
+          }).toList();
+          break;
       }
       if (mounted) setState(() {
         _rows = rows;
@@ -198,15 +223,19 @@ class _ParentSectionPageState extends State<ParentSectionPage> {
             ),
         ],
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
-          : _rows.isEmpty
-              ? Center(child: Text('No $_title', style: const TextStyle(color: AppColors.textMuted)))
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-                  itemCount: _rows.length,
-                  itemBuilder: (_, i) => _card(_rows[i], isNotif),
-                ),
+      body: SafeArea(
+        child: _loading
+            ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+            : _rows.isEmpty
+                ? Center(child: Text('No $_title', style: const TextStyle(color: AppColors.textMuted)))
+                : ListView.builder(
+                    padding: EdgeInsets.fromLTRB(
+                      16, 14, 16, 14 + MediaQuery.of(context).padding.bottom,
+                    ),
+                    itemCount: _rows.length,
+                    itemBuilder: (_, i) => _card(_rows[i], isNotif),
+                  ),
+      ),
     );
   }
 
@@ -217,7 +246,17 @@ class _ParentSectionPageState extends State<ParentSectionPage> {
               await parentRepositoryProvider.markRead(r.id!, childId: widget.childId);
               _load();
             }
-          : null,
+          : widget.section == ParentSection.discipline
+              ? () {
+                  Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => ParentDisciplineDetailPage(
+                      caseId: r.id!,
+                      childId: widget.childId,
+                      childName: r.studentName.isNotEmpty ? r.studentName : r.title,
+                    ),
+                  ));
+                }
+              : null,
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(14),

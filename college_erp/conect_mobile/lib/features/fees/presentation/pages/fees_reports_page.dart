@@ -5,6 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../auth/presentation/providers/auth_provider.dart';
+import 'advance_payment_report_page.dart';
+import 'concession_scholarship_report_page.dart';
+import 'date_wise_transaction_report_page.dart';
+import 'fee_collection_report_page.dart';
+import 'individual_student_fee_statement_page.dart';
+import 'pending_fees_report_page.dart';
+import 'refund_report_page.dart';
+import 'student_wise_fee_report_page.dart';
 import '../../data/fees_export.dart';
 import '../../data/fees_models.dart';
 import '../fees_providers.dart';
@@ -111,13 +119,16 @@ class _FeesReportsPageState extends ConsumerState<FeesReportsPage> {
             ),
           ),
           data: (report) => ListView(
-            padding: const EdgeInsets.only(bottom: 24),
+            padding: EdgeInsets.only(
+              bottom: 16 + MediaQuery.of(context).padding.bottom,
+            ),
             children: [
               _header(),
               _periodSelector(),
               _summaryCards(report.summary),
               _barChartCard(report),
               _deptBreakdownCard(report.departments),
+              _reportsGrid(),
               _exportRow(report),
             ],
           ),
@@ -448,6 +459,145 @@ class _FeesReportsPageState extends ConsumerState<FeesReportsPage> {
                   fontWeight: FontWeight.w800,
                   color: _C.primary)),
         ],
+      ),
+    );
+  }
+
+  Widget _reportsGrid() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Quick Reports',
+              style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: _C.textPrimary)),
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              const spacing = 10.0;
+              const columns = 3;
+              final totalSpacing = spacing * (columns - 1);
+              final tileWidth = (constraints.maxWidth - totalSpacing) / columns;
+              return Wrap(
+                spacing: spacing,
+                runSpacing: 14,
+                children: [
+                  SizedBox(
+                    width: tileWidth,
+                    child: _reportTile(
+                        'Fee Collection', Icons.account_balance_wallet_rounded,
+                        () => Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => FeeCollectionReportPage(
+                                collegeId: _college)))),
+                  ),
+                  SizedBox(
+                    width: tileWidth,
+                    child: _reportTile('Pending Fees', Icons.schedule_rounded,
+                        () => Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => PendingFeesReportPage(
+                                collegeId: _college)))),
+                  ),
+                  SizedBox(
+                    width: tileWidth,
+                    child: _reportTile('Student Wise', Icons.people_rounded,
+                        () => Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => StudentWiseFeeReportPage(
+                                collegeId: _college)))),
+                  ),
+                  SizedBox(
+                    width: tileWidth,
+                    child: _reportTile(
+                        'Student Statement', Icons.receipt_long_rounded,
+                        () => Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => IndividualStudentFeeStatementPage(
+                                collegeId: _college)))),
+                  ),
+                  SizedBox(
+                    width: tileWidth,
+                    child: _reportTile('Date Wise', Icons.date_range_rounded,
+                        () => Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => DateWiseTransactionReportPage(
+                                collegeId: _college)))),
+                  ),
+                  SizedBox(
+                    width: tileWidth,
+                    child: _reportTile('Concession/Scholarship',
+                        Icons.local_offer_rounded,
+                        () => Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => ConcessionScholarshipReportPage(
+                                collegeId: _college)))),
+                  ),
+                  SizedBox(
+                    width: tileWidth,
+                    child: _reportTile('Refunds', Icons.keyboard_return_rounded,
+                        () => Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => RefundReportPage(
+                                collegeId: _college)))),
+                  ),
+                  SizedBox(
+                    width: tileWidth,
+                    child: _reportTile('Advance Payment', Icons.payment_rounded,
+                        () => Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => AdvancePaymentReportPage(
+                                collegeId: _college)))),
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _reportTile(String label, IconData icon, VoidCallback onTap) {
+    return SizedBox(
+      width: double.infinity,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 10),
+          decoration: BoxDecoration(
+            color: _C.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: _C.border),
+            boxShadow: [
+              BoxShadow(
+                color: _C.primary.withOpacity(0.04),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: _C.primary.withOpacity(0.10),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon,
+                    color: _C.primary, size: 20),
+              ),
+              const SizedBox(height: 8),
+              Text(label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: _C.textPrimary)),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -94,67 +94,71 @@ class _BulkImportSubjectsPageState extends ConsumerState<BulkImportSubjectsPage>
         title: const Text('Bulk Add Subjects',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 30),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-                'Upload a CSV, then validate and import. Columns: name, code, type (CORE/LANGUAGE/ELECTIVE), credits, is_active.',
-                style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textMuted)),
-            const SizedBox(height: 16),
-            Row(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: _duplicateDropdown()),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _downloadTemplate,
-                    icon: const Icon(Icons.download_rounded, size: 18),
-                    label: const Text('Template'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            _fileBox(),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: (_busy || !_canImport) ? null : () => _run(dryRun: true),
-                    icon: const Icon(Icons.fact_check_rounded, size: 18),
-                    label: const Text('Validate'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: (_busy || !_canImport) ? null : () => _run(dryRun: false),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: AppColors.textOnPrimary,
+                const Text(
+                    'Upload a CSV, then validate and import. Columns: name, code, type (CORE/LANGUAGE/ELECTIVE), credits, is_active.',
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textMuted)),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(child: _duplicateDropdown()),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _downloadTemplate,
+                        icon: const Icon(Icons.download_rounded, size: 18),
+                        label: const Text('Template'),
+                      ),
                     ),
-                    icon: const Icon(Icons.upload_rounded, size: 18),
-                    label: const Text('Import'),
-                  ),
+                  ],
                 ),
+                const SizedBox(height: 14),
+                _fileBox(),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: (_busy || !_canImport) ? null : () => _run(dryRun: true),
+                        icon: const Icon(Icons.fact_check_rounded, size: 18),
+                        label: const Text('Validate'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: (_busy || !_canImport) ? null : () => _run(dryRun: false),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: AppColors.textOnPrimary,
+                        ),
+                        icon: const Icon(Icons.upload_rounded, size: 18),
+                        label: const Text('Import'),
+                      ),
+                    ),
+                  ],
+                ),
+                if (_busy) ...[
+                  const SizedBox(height: 16),
+                  const Center(
+                      child: CircularProgressIndicator(color: AppColors.primary)),
+                ],
+                if (_result != null) ...[
+                  const SizedBox(height: 20),
+                  _resultCard(_result!),
+                ],
               ],
             ),
-            if (_busy) ...[
-              const SizedBox(height: 16),
-              const Center(
-                  child: CircularProgressIndicator(color: AppColors.primary)),
-            ],
-            if (_result != null) ...[
-              const SizedBox(height: 20),
-              _resultCard(_result!),
-            ],
-          ],
+          ),
         ),
       ),
     );

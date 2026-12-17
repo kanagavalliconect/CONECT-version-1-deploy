@@ -14,6 +14,7 @@ import 'student_attendance_page.dart';
 import 'student_fees_page.dart';
 import 'student_profile_page.dart';
 import 'student_subjects_page.dart';
+import 'student_teachers_page.dart';
 import 'student_timetable_page.dart';
 
 /// Dedicated landing page for college students (COLLEGE_STUDENT).
@@ -119,12 +120,14 @@ class _StudentDashboardPageState extends ConsumerState<StudentDashboardPage> {
               final p = data.profile!;
               final name = p.name.isNotEmpty ? p.name : 'Student';
               return ListView(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+                padding: EdgeInsets.fromLTRB(
+                  16, 10, 16, 10 + MediaQuery.of(context).padding.bottom,
+                ),
                 children: [
                   StudentTopBar(
                     name: name,
                     avatarUrl: p.photoUrl ?? user?.avatarUrl,
-                    bell: const NotificationsBell(),
+                    bell: const NotificationsBell(color: AppColors.primary),
                     onProfileTap: () => _push(const StudentProfilePage()),
                   ),
                   const SizedBox(height: 16),
@@ -184,7 +187,7 @@ class _StudentDashboardPageState extends ConsumerState<StudentDashboardPage> {
                   const SizedBox(height: 20),
                   const StudentSectionHeader('Student Modules'),
                   const SizedBox(height: 12),
-                  _modulesGrid(showChat),
+                  _modulesGrid(showChat, user?.collegeId ?? ''),
                 ],
               );
             },
@@ -194,7 +197,7 @@ class _StudentDashboardPageState extends ConsumerState<StudentDashboardPage> {
     );
   }
 
-  Widget _modulesGrid(bool showChat) {
+  Widget _modulesGrid(bool showChat, String collegeId) {
     final modules = <_ModuleTile>[
       _ModuleTile('Attendance', 'View your attendance', Icons.fact_check_rounded,
           AppColors.success, () => _push(const StudentAttendancePage())),
@@ -205,11 +208,14 @@ class _StudentDashboardPageState extends ConsumerState<StudentDashboardPage> {
           AppColors.primary, () => _push(const StudentTimetablePage())),
       _ModuleTile('Subjects', 'Your subjects', Icons.menu_book_rounded,
           AppColors.accent, () => _push(const StudentSubjectsPage())),
+      _ModuleTile('Teachers', 'Your class teachers',
+          Icons.person_rounded, AppColors.purple,
+          () => _push(const StudentTeachersPage())),
       _ModuleTile('Exams', 'Examinations & results',
           Icons.assignment_turned_in_rounded, AppColors.primary,
           () => context.push('/student/exams')),
       _ModuleTile('Homework', 'Assignments & tasks', Icons.assignment_rounded,
-          AppColors.orange, () => context.push('/homework')),
+          AppColors.orange, () => context.push('/college/$collegeId/homework')),
       _ModuleTile('Discipline', 'Cases & appeals', Icons.gavel_rounded,
           AppColors.danger, () => context.push('/discipline')),
       if (showChat)

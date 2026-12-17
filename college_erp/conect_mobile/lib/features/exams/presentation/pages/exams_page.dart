@@ -67,16 +67,21 @@ class _ExamsPageState extends ConsumerState<ExamsPage> {
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
       ),
       floatingActionButton: _canManage()
-          ? FloatingActionButton.extended(
-              onPressed: _openCreate,
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.textOnPrimary,
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('New Exam',
-                  style: TextStyle(fontWeight: FontWeight.w700)),
+          ? SafeArea(
+              top: false,
+              bottom: true,
+              child: FloatingActionButton.extended(
+                onPressed: _openCreate,
+                backgroundColor: AppColors.primary,
+                foregroundColor: AppColors.textOnPrimary,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('New Exam',
+                    style: TextStyle(fontWeight: FontWeight.w700)),
+              ),
             )
           : null,
-      body: RefreshIndicator(
+      body: SafeArea(
+        child: RefreshIndicator(
         onRefresh: _refresh,
         child: FutureBuilder<List<Exam>>(
           future: _future,
@@ -88,7 +93,9 @@ class _ExamsPageState extends ConsumerState<ExamsPage> {
             final all = snapshot.data ?? const [];
             final visible = _applyFilter(all);
             return ListView(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 100),
+                padding: EdgeInsets.fromLTRB(
+                  18, 16, 18, 16 + MediaQuery.of(context).padding.bottom,
+                ),
               children: [
                 _hero(all),
                 const SizedBox(height: 18),
@@ -102,7 +109,7 @@ class _ExamsPageState extends ConsumerState<ExamsPage> {
             );
           },
         ),
-      ),
+      )),
     );
   }
 
@@ -561,9 +568,12 @@ class _CreateExamPageState extends ConsumerState<CreateExamPage> {
         title: const Text('Create Exam',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-        child: Form(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            20, 16, 20, 16 + MediaQuery.of(context).padding.bottom,
+          ),
+          child: Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -727,7 +737,7 @@ class _CreateExamPageState extends ConsumerState<CreateExamPage> {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 

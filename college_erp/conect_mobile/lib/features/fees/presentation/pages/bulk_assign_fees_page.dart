@@ -104,8 +104,11 @@ class _BulkAssignFeesPageState extends State<BulkAssignFeesPage> {
         elevation: 0,
         title: const Text('Bulk Assign Fees'),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      body: SafeArea(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            16, 16, 16, 16 + MediaQuery.of(context).padding.bottom,
+          ),
         children: [
           Row(
             children: [
@@ -208,6 +211,7 @@ class _BulkAssignFeesPageState extends State<BulkAssignFeesPage> {
             label: Text(_busy ? 'Assigning...' : 'Assign'),
           ),
         ],
+      ),
       ),
     );
   }

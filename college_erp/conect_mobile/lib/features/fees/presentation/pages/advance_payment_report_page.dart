@@ -1,9 +1,11 @@
 import 'package:conect_college_erp/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../../core/navigation/auto_refresh.dart';
+import '../../../reports/presentation/widgets/report_filter_popup.dart';
 import '../../data/fees_pdf_export.dart';
 import '../../data/fees_models.dart';
 import '../fees_providers.dart';
@@ -40,6 +42,16 @@ class _AdvancePaymentReportPageState extends ConsumerState<AdvancePaymentReportP
   int _page = 1;
   final int _limit = 50;
 
+  // Real-data filter popup state
+  String? _department;
+  String? _course;
+  int? _semester;
+  String? _fromDate;
+  String? _toDate;
+  String? _student;
+  String? _status;
+  String _groupBy = 'date';
+
   @override
   void refreshOnResume() {
     ref.invalidate(advancePaymentReportProvider(_buildFilters()));
@@ -51,18 +63,52 @@ class _AdvancePaymentReportPageState extends ConsumerState<AdvancePaymentReportP
   ({String collegeId, String? academicYear, String? department, String? course, int? semester, String? feeType, String? fromDate, String? toDate, String? status, int? page, int? limit, String? sortBy, String? sortOrder}) _buildFilters() => (
     collegeId: _college,
     academicYear: '',
-    department: null,
-    course: null,
-    semester: null,
+    department: _department,
+    course: _course,
+    semester: _semester,
     feeType: null,
-    fromDate: null,
-    toDate: null,
-    status: null,
+    fromDate: _fromDate,
+    toDate: _toDate,
+    status: _status,
     page: _page,
     limit: _limit,
     sortBy: null,
     sortOrder: null,
   );
+
+  Future<void> _openFilterPopup() async {
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => ReportFilterPopup(
+        collegeId: _college,
+        initial: (
+          academicYear: ref.read(feesAcademicYearProvider),
+          department: _department,
+          course: _course,
+          semester: _semester,
+          feeType: null,
+          fromDate: _fromDate,
+          toDate: _toDate,
+          student: _student,
+          status: _status,
+          groupBy: _groupBy,
+        ),
+      ),
+    );
+    if (result != null) {
+      setState(() {
+        _department = result['department'];
+        _course = result['course'];
+        _semester = result['semester'] is int ? result['semester'] : (result['semester'] == null ? null : int.tryParse(result['semester'].toString()));
+        _fromDate = result['fromDate'];
+        _toDate = result['toDate'];
+        _student = result['student'];
+        _status = result['status'];
+        _groupBy = result['groupBy'] ?? 'date';
+        _page = 1;
+      });
+    }
+  }
 
   String _money(double v) {
     if (v >= 100000) return '₹${(v / 100000).toStringAsFixed(2)} L';
@@ -96,6 +142,22 @@ class _AdvancePaymentReportPageState extends ConsumerState<AdvancePaymentReportP
     final reportAsync = ref.watch(advancePaymentReportProvider(filters));
     return Scaffold(
       backgroundColor: _C.background,
+      appBar: AppBar(
+        backgroundColor: _C.primary,
+        foregroundColor: Colors.white,
+        title: const Text('Advance Payment Report', style: TextStyle(fontWeight: FontWeight.bold)),
+        leading: IconButton(
+          onPressed: () => Navigator.of(context).pop(),
+          icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+        ),
+        actions: [
+          IconButton(icon: const Icon(Icons.filter_list_rounded), onPressed: _openFilterPopup, tooltip: 'Filters'),
+          IconButton(
+            icon: const Icon(Icons.picture_as_pdf),
+            onPressed: () => reportAsync.whenData((r) => _confirmExportPdf(context, r)),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: reportAsync.when(
           loading: () => const Center(
@@ -277,7 +339,9 @@ class _AdvancePaymentReportPageState extends ConsumerState<AdvancePaymentReportP
               'No advance/excess payment records for the selected filters.');
     }
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: EdgeInsets.fromLTRB(
+        16, 0, 16, 16 + MediaQuery.of(context).padding.bottom,
+      ),
       itemCount: report.rows.length,
       itemBuilder: (_, i) {
         final r = report.rows[i];
@@ -314,7 +378,7 @@ class _AdvancePaymentReportPageState extends ConsumerState<AdvancePaymentReportP
                    spacing: 8,
                    runSpacing: 4,
                    children: [
-                     _chip(r.studentId, _C.textMuted),
+                     _chip(r.admissionNo ?? r.studentId, _C.textMuted),
                      _chip(r.department, _C.primary),
                      _chip(r.course, _C.warning),
                      _chip('Sem ${r.semester}', _C.textMuted),
@@ -390,7 +454,7 @@ class _AdvancePaymentReportPageState extends ConsumerState<AdvancePaymentReportP
         children: [
           Expanded(
             child: _exportButton(
-                'Export PDF', Icons.table_view_rounded, () => _exportPdf(report)),
+                'Export PDF', Icons.table_view_rounded, () => _confirmExportPdf(context, report)),
           ),
         ],
       ),
@@ -424,6 +488,27 @@ class _AdvancePaymentReportPageState extends ConsumerState<AdvancePaymentReportP
     );
   }
 
+  Future<void> _confirmExportPdf(BuildContext context, AdvancePaymentReport report) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Export PDF'),
+        content: Text('Download "Advance Payment Report" as PDF?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: _C.primary),
+            child: const Text('Download'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      _exportPdf(report);
+    }
+  }
+
   Future<void> _exportPdf(AdvancePaymentReport report) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -432,7 +517,7 @@ class _AdvancePaymentReportPageState extends ConsumerState<AdvancePaymentReportP
         title: 'Advance Payment Report',
         subtitle: 'Excess / Advance Payments & Carry Forward',
         headers: ['Student ID', 'Name', 'Department', 'Course', 'Academic Year', 'Semester', 'Fee Type', 'Fee Due', 'Amount Paid', 'Advance/Excess', 'Carried Forward', 'Refunded', 'Refund Pending', 'Balance', 'Status'],
-        rows: [for (final r in report.rows) [r.studentId, r.name, r.department, r.course, r.academicYear, r.semester.toString(), r.feeType, r.feeDue.round().toString(), r.amountPaid.round().toString(), r.advanceExcess.round().toString(), r.carriedForward.round().toString(), r.refunded.round().toString(), r.refundPending.round().toString(), r.balance.round().toString(), r.status]],
+        rows: [for (final r in report.rows) [r.admissionNo ?? r.studentId, r.name, r.department, r.course, r.academicYear, r.semester.toString(), r.feeType, r.feeDue.round().toString(), r.amountPaid.round().toString(), r.advanceExcess.round().toString(), r.carriedForward.round().toString(), r.refunded.round().toString(), r.refundPending.round().toString(), r.balance.round().toString(), r.status]],
       );
       messenger.showSnackBar(const SnackBar(content: Text('Advance payment report exported as PDF')));
     } catch (e) { messenger.showSnackBar(SnackBar(content: Text('Export failed: $e'))); }

@@ -270,7 +270,7 @@ class _CampusOverview extends ConsumerWidget {
                   title: 'Home Work',
                   subtitle: 'AI Scanner & Hints',
                   color: AppColors.purple,
-                  onTap: () => context.push('/homework'),
+                  onTap: () => context.push('/college/${user.collegeId}/homework'),
                 ),
                 _ModuleCard(
                   icon: Icons.directions_bus_outlined,

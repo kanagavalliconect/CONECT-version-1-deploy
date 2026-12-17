@@ -124,11 +124,12 @@ class _DepartmentFormPageState extends ConsumerState<DepartmentFormPage> {
         backgroundColor: AppColors.primary,
         foregroundColor: AppColors.textOnPrimary,
       ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
+      body: SafeArea(
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
             AcademicFormField(
               controller: _nameCtrl,
               label: 'Department Name',
@@ -215,6 +216,7 @@ class _DepartmentFormPageState extends ConsumerState<DepartmentFormPage> {
           ],
         ),
       ),
+    ),
     );
   }
 }

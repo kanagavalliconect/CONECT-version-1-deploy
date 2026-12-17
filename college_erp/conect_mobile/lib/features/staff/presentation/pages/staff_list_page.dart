@@ -326,7 +326,9 @@ class _StaffListPageState extends ConsumerState<StaffListPage> {
                       children: [
                         Expanded(
                           child: ListView.builder(
-                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 90),
+                            padding: EdgeInsets.fromLTRB(
+                              20, 0, 20, 16 + MediaQuery.of(context).padding.bottom,
+                            ),
                             itemCount: filtered.length,
                             itemBuilder: (_, i) => _staffCard(filtered[i]),
                           ),
@@ -394,18 +396,21 @@ class _StaffListPageState extends ConsumerState<StaffListPage> {
         ),
       ),
       drawer: const AppDrawer(),
-      floatingActionButton: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.primary.withOpacity(0.38),
-              blurRadius: 22,
-              offset: const Offset(0, 10),
-            ),
-          ],
-        ),
-        child: FloatingActionButton.extended(
+      floatingActionButton: SafeArea(
+        top: false,
+        bottom: true,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primary.withOpacity(0.38),
+                blurRadius: 22,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
+          child: FloatingActionButton.extended(
           onPressed: () => context.push('/staff/add'),
           icon: const Icon(Icons.person_add_rounded, size: 20, color: AppColors.textWhite),
           label: const Text('Add Staff',
@@ -420,6 +425,7 @@ class _StaffListPageState extends ConsumerState<StaffListPage> {
           highlightElevation: 0,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         ),
+      ),
       ),
     );
   }

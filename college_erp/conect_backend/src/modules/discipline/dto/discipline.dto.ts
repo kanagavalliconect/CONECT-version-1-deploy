@@ -81,3 +81,8 @@ export class AppealDecisionDto {
   @IsEnum(['UPHELD', 'OVERRULED'] as const)
   decision: 'UPHELD' | 'OVERRULED';
 }
+
+export class ReplyDto {
+  @IsString()
+  message: string;
+}

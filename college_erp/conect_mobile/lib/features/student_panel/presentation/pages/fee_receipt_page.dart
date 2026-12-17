@@ -94,8 +94,11 @@ class _FeeReceiptPageState extends State<FeeReceiptPage> {
         title: const Text('Fee Receipt',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      body: SafeArea(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            16, 16, 16, 16 + MediaQuery.of(context).padding.bottom,
+          ),
         children: [
           Container(
             decoration: BoxDecoration(
@@ -223,6 +226,7 @@ class _FeeReceiptPageState extends State<FeeReceiptPage> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

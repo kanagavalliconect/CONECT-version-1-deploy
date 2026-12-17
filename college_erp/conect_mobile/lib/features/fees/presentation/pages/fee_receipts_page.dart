@@ -354,7 +354,9 @@ class _FeeReceiptsPageState extends ConsumerState<FeeReceiptsPage>
 
   Widget _receiptList(List<ReceiptRow> list) {
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 2, 16, 24),
+        padding: EdgeInsets.fromLTRB(
+          16, 2, 16, 2 + MediaQuery.of(context).padding.bottom,
+        ),
       itemCount: list.length,
       itemBuilder: (_, i) => _receiptCard(list[i]),
     );

@@ -47,11 +47,11 @@ class _HomeworkPageState extends ConsumerState<HomeworkPage> {
   static const _studentRoles = {'COLLEGE_STUDENT', 'STUDENT'};
 
   bool get _canCreate =>
-      widget.canCreate || _teacherRoles.contains(ref.read(authProvider).user?.role);
+      widget.canCreate || _teacherRoles.contains(ref.watch(authProvider).user?.role);
   bool get _canGrade =>
-      widget.canGrade || _teacherRoles.contains(ref.read(authProvider).user?.role);
+      widget.canGrade || _teacherRoles.contains(ref.watch(authProvider).user?.role);
   bool get _canSubmit =>
-      widget.canSubmit || _studentRoles.contains(ref.read(authProvider).user?.role);
+      widget.canSubmit || _studentRoles.contains(ref.watch(authProvider).user?.role);
   bool get _isStudent => _canSubmit && !_canCreate && !_canGrade;
 
   static const _studentFilters = [
@@ -204,25 +204,31 @@ class _HomeworkPageState extends ConsumerState<HomeworkPage> {
     return Scaffold(
       backgroundColor: AppColors.surfaceAlt,
       floatingActionButton: _canCreate
-          ? FloatingActionButton.extended(
-              onPressed: _openCreate,
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.textOnPrimary,
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('New Homework',
-                  style: TextStyle(fontWeight: FontWeight.w800)),
+          ? SafeArea(
+              top: false,
+              bottom: true,
+              child: FloatingActionButton.extended(
+                onPressed: _openCreate,
+                backgroundColor: AppColors.primary,
+                foregroundColor: AppColors.textOnPrimary,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('New Homework',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+              ),
             )
           : null,
-      body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.primary))
-          : _error != null
-              ? _errorState()
-              : RefreshIndicator(
-                  onRefresh: () => _load(showSpinner: false),
-                  color: AppColors.primary,
-                  child: _isStudent ? _studentBody() : _adminBody(),
-                ),
+      body: SafeArea(
+        child: _loading
+            ? const Center(
+                child: CircularProgressIndicator(color: AppColors.primary))
+            : _error != null
+                ? _errorState()
+                : RefreshIndicator(
+                    onRefresh: () => _load(showSpinner: false),
+                    color: AppColors.primary,
+                    child: _isStudent ? _studentBody() : _adminBody(),
+                  ),
+      ),
     );
   }
 
@@ -230,7 +236,9 @@ class _HomeworkPageState extends ConsumerState<HomeworkPage> {
     final c = _counts;
     final visible = _visible;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 90),
+      padding: EdgeInsets.fromLTRB(
+        16, 14, 16, 16 + MediaQuery.of(context).padding.bottom,
+      ),
       children: [
         _hero(c['total'] ?? 0),
         const SizedBox(height: 16),
@@ -267,8 +275,10 @@ class _HomeworkPageState extends ConsumerState<HomeworkPage> {
         if (_visible.isEmpty)
           SliverFillRemaining(hasScrollBody: false, child: _emptyState())
         else
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                16, 4, 16, 16 + MediaQuery.of(context).padding.bottom,
+              ),
             sliver: SliverList(
               delegate: SliverChildBuilderDelegate(
                 (ctx, i) => _adminCard(_visible[i]),
@@ -358,40 +368,40 @@ class _HomeworkPageState extends ConsumerState<HomeworkPage> {
       ('Overdue', c['overdue'] ?? 0, AppColors.danger, Icons.error_rounded),
       ('Evaluated', c['evaluated'] ?? 0, AppColors.purple, Icons.grade_rounded),
     ];
-    return GridView.count(
-      crossAxisCount: 3,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 10,
-      crossAxisSpacing: 10,
-      childAspectRatio: 1.15,
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
       children: items
-          .map((e) => Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(e.$4, color: e.$3, size: 20),
-                    const SizedBox(height: 6),
-                    Text('${e.$2}',
-                        style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w900,
-                            color: e.$3)),
-                    const SizedBox(height: 1),
-                    Text(e.$1,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textMuted)),
-                  ],
+          .map((e) => SizedBox(
+                width: (MediaQuery.of(context).size.width - 40 - 20) /
+                    (MediaQuery.of(context).size.width < 600 ? 2 : 5),
+                child: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(e.$4, color: e.$3, size: 20),
+                      const SizedBox(height: 6),
+                      Text('${e.$2}',
+                          style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w900,
+                              color: e.$3)),
+                      const SizedBox(height: 1),
+                      Text(e.$1,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textMuted)),
+                    ],
+                  ),
                 ),
               ))
           .toList(),

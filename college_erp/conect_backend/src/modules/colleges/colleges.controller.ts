@@ -776,8 +776,9 @@ export class CollegesController {
 
   // ═══════════════════════════════════════════════════
   // DETAIL  (must be LAST so static routes above win)
-  // ═══════════════════════════════════════════════════
+  // ════════════════════════════════════════════════════
   @Get(':id')
+  @Roles('SUPER_ADMIN', 'COLLEGE_ADMIN', 'COLLEGE_FACULTY', 'COLLEGE_STUDENT', 'STUDENT', 'PARENT')
   getById(@Param('id') id: string) {
     return this.colleges.getById(id);
   }

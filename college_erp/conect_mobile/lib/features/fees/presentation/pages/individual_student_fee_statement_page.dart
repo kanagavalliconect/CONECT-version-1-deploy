@@ -153,7 +153,7 @@ class _IndividualStudentFeeStatementPageState extends ConsumerState<IndividualSt
   Widget _statementView(IndividualStudentFeeStatement stmt) {
     final s = stmt.student;
     final sum = stmt.summary;
-    return SingleChildScrollView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return SingleChildScrollView(padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(context).padding.bottom), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _studentProfileCard(s),
       const SizedBox(height: 16),
       _summaryCards(sum),

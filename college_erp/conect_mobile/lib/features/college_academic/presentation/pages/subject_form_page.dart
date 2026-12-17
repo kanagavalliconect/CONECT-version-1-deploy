@@ -127,11 +127,12 @@ class _SubjectFormPageState extends ConsumerState<SubjectFormPage> {
         backgroundColor: AppColors.primary,
         foregroundColor: AppColors.textOnPrimary,
       ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
+      body: SafeArea(
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
             AcademicFormField(
               controller: _nameCtrl,
               label: 'Subject Name',
@@ -279,6 +280,7 @@ class _SubjectFormPageState extends ConsumerState<SubjectFormPage> {
           ],
         ),
       ),
+    ),
     );
   }
 

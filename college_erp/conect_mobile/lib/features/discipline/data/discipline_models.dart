@@ -23,6 +23,7 @@ class DisciplineCase {
   final List<DisciplineReview> reviews;
   final List<DisciplineActionItem> actions;
   final List<DisciplineAppeal> appeals;
+  final List<DisciplineReply> replies;
 
   const DisciplineCase({
     required this.id,
@@ -47,6 +48,7 @@ class DisciplineCase {
     this.reviews = const [],
     this.actions = const [],
     this.appeals = const [],
+    this.replies = const [],
   });
 
   bool get isPending => status == 'SUBMITTED' || status == 'UNDER_REVIEW';
@@ -85,6 +87,10 @@ class DisciplineCase {
             const [],
         appeals: (j['appeals'] as List?)
                 ?.map((e) => DisciplineAppeal.fromJson(e as Map<String, dynamic>))
+                .toList() ??
+            const [],
+        replies: (j['replies'] as List?)
+                ?.map((e) => DisciplineReply.fromJson(e as Map<String, dynamic>))
                 .toList() ??
             const [],
       );
@@ -188,5 +194,77 @@ class DisciplineStats {
         approved: (j['approved'] as num?)?.toInt() ?? 0,
         actioned: (j['actioned'] as num?)?.toInt() ?? 0,
         appeals: (j['appeals'] as num?)?.toInt() ?? 0,
+      );
+}
+
+class DisciplineAnalyticsStats {
+  final int total;
+  final List<DisciplineAnalyticsBucket> severity;
+  final List<DisciplineAnalyticsBucket> category;
+  final List<DisciplineAnalyticsBucket> monthly;
+  final List<DisciplineAnalyticsBucket> status;
+
+  const DisciplineAnalyticsStats({
+    required this.total,
+    required this.severity,
+    required this.category,
+    required this.monthly,
+    required this.status,
+  });
+
+  factory DisciplineAnalyticsStats.fromJson(Map<String, dynamic> j) {
+    return DisciplineAnalyticsStats(
+      total: (j['total'] as num?)?.toInt() ?? 0,
+      severity: ((j['severity'] as List?) ?? [])
+          .map((e) => DisciplineAnalyticsBucket.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      category: ((j['category'] as List?) ?? [])
+          .map((e) => DisciplineAnalyticsBucket.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      monthly: ((j['monthly'] as List?) ?? [])
+          .map((e) => DisciplineAnalyticsBucket.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      status: ((j['status'] as List?) ?? [])
+          .map((e) => DisciplineAnalyticsBucket.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+}
+
+class DisciplineAnalyticsBucket {
+  final String label;
+  final int count;
+  const DisciplineAnalyticsBucket({required this.label, required this.count});
+  factory DisciplineAnalyticsBucket.fromJson(Map<String, dynamic> j) =>
+      DisciplineAnalyticsBucket(
+        label: j['label']?.toString() ?? j['severity']?.toString() ?? j['category']?.toString() ?? j['month']?.toString() ?? j['status']?.toString() ?? '',
+        count: (j['count'] as num?)?.toInt() ?? 0,
+      );
+}
+
+class DisciplineReply {
+  final String id;
+  final String caseId;
+  final String userId;
+  final String userName;
+  final String message;
+  final String createdAt;
+
+  const DisciplineReply({
+    required this.id,
+    required this.caseId,
+    required this.userId,
+    required this.userName,
+    required this.message,
+    required this.createdAt,
+  });
+
+  factory DisciplineReply.fromJson(Map<String, dynamic> j) => DisciplineReply(
+        id: j['id']?.toString() ?? '',
+        caseId: j['caseId']?.toString() ?? '',
+        userId: j['userId']?.toString() ?? '',
+        userName: j['userName']?.toString() ?? 'Unknown',
+        message: j['message']?.toString() ?? '',
+        createdAt: j['createdAt']?.toString() ?? '',
       );
 }

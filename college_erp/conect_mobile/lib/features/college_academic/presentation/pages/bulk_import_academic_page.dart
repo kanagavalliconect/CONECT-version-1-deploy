@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/csv_download.dart';
 import '../../data/repositories/college_academic_repository.dart';
 
 enum BulkEntity { departments, courses }
@@ -120,7 +121,8 @@ class _BulkImportAcademicPageState extends State<BulkImportAcademicPage> {
         elevation: 0,
         title: Text(_isDept ? 'Bulk Import Departments' : 'Bulk Import Courses'),
       ),
-      body: ListView(
+      body: SafeArea(
+        child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           Card(
@@ -140,24 +142,43 @@ class _BulkImportAcademicPageState extends State<BulkImportAcademicPage> {
                       style: const TextStyle(
                           fontFamily: 'monospace', fontSize: 12, color: _ink)),
                   const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: () async {
-                          await Clipboard.setData(
-                              ClipboardData(text: _template));
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                  content: Text('Template copied')),
+                    Row(
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            await Clipboard.setData(
+                                ClipboardData(text: _template));
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text('Template copied')),
+                              );
+                            }
+                          },
+                          icon: const Icon(Icons.copy, size: 18),
+                          label: const Text('Copy template'),
+                        ),
+                        const SizedBox(width: 10),
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            downloadCsv(
+                              _isDept
+                                  ? 'departments_bulk_template.csv'
+                                  : 'courses_bulk_template.csv',
+                              _template,
                             );
-                          }
-                        },
-                        icon: const Icon(Icons.copy, size: 18),
-                        label: const Text('Copy template'),
-                      ),
-                    ],
-                  ),
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text('Template downloaded')),
+                              );
+                            }
+                          },
+                          icon: const Icon(Icons.download_rounded, size: 18),
+                          label: const Text('Download'),
+                        ),
+                      ],
+                    ),
                 ],
               ),
             ),
@@ -232,6 +253,7 @@ class _BulkImportAcademicPageState extends State<BulkImportAcademicPage> {
             label: Text(_busy ? 'Importing...' : 'Import'),
           ),
         ],
+      ),
       ),
     );
   }

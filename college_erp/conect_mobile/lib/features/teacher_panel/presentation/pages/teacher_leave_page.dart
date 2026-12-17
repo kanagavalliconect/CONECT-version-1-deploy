@@ -104,15 +104,20 @@ class _TeacherLeavePageState extends ConsumerState<TeacherLeavePage> {
         title: const Text('Leave',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openApply,
-        backgroundColor: AppColors.primary,
-        foregroundColor: AppColors.textOnPrimary,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Apply Leave',
-            style: TextStyle(fontWeight: FontWeight.w800)),
+      floatingActionButton: SafeArea(
+        top: false,
+        bottom: true,
+        child: FloatingActionButton.extended(
+          onPressed: _openApply,
+          backgroundColor: AppColors.primary,
+          foregroundColor: AppColors.textOnPrimary,
+          icon: const Icon(Icons.add_rounded),
+          label: const Text('Apply Leave',
+              style: TextStyle(fontWeight: FontWeight.w800)),
+        ),
       ),
-      body: FutureBuilder<List<StaffLeaveModel>>(
+      body: SafeArea(
+        child: FutureBuilder<List<StaffLeaveModel>>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -132,11 +137,14 @@ class _TeacherLeavePageState extends ConsumerState<TeacherLeavePage> {
           return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 100),
+              padding: EdgeInsets.fromLTRB(
+                18, 16, 18, 16 + MediaQuery.of(context).padding.bottom,
+              ),
               children: sorted.map(_card).toList(),
             ),
           );
         },
+      ),
       ),
     );
   }

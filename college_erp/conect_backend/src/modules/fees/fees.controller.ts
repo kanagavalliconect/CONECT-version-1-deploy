@@ -177,6 +177,154 @@ export class FeesController {
     return this.fees.reports(user, { period, academicYear }, collegeId);
   }
 
+  @Get('reports/collection')
+  reportsCollection(
+    @CurrentUser() user: JwtUser,
+    @Param('collegeId') collegeId: string,
+    @Query('academicYear') academicYear?: string,
+    @Query('department') department?: string,
+    @Query('course') course?: string,
+    @Query('semester') semester?: string,
+    @Query('feeType') feeType?: string,
+    @Query('fromDate') fromDate?: string,
+    @Query('toDate') toDate?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('sortBy') sortBy?: string,
+    @Query('sortOrder') sortOrder?: string,
+  ) {
+    return this.fees.reportsCollection(
+      user,
+      { academicYear, department, course, semester, feeType, fromDate, toDate, page, limit, sortBy, sortOrder },
+      collegeId,
+    );
+  }
+
+  @Get('reports/pending')
+  reportsPending(
+    @CurrentUser() user: JwtUser,
+    @Param('collegeId') collegeId: string,
+    @Query('academicYear') academicYear?: string,
+    @Query('department') department?: string,
+    @Query('course') course?: string,
+    @Query('semester') semester?: string,
+    @Query('feeType') feeType?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.fees.reportsPending(
+      user,
+      { academicYear, department, course, semester, feeType, page, limit },
+      collegeId,
+    );
+  }
+
+  @Get('reports/student-wise')
+  reportsStudentWise(
+    @CurrentUser() user: JwtUser,
+    @Param('collegeId') collegeId: string,
+    @Query('academicYear') academicYear?: string,
+    @Query('department') department?: string,
+    @Query('course') course?: string,
+    @Query('semester') semester?: string,
+    @Query('feeType') feeType?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.fees.reportsStudentWise(
+      user,
+      { academicYear, department, course, semester, feeType, page, limit },
+      collegeId,
+    );
+  }
+
+  @Get('reports/student-statement')
+  reportsStudentStatement(
+    @CurrentUser() user: JwtUser,
+    @Param('collegeId') collegeId: string,
+    @Query('academicYear') academicYear?: string,
+    @Query('department') department?: string,
+    @Query('course') course?: string,
+    @Query('semester') semester?: string,
+    @Query('feeType') feeType?: string,
+  ) {
+    return this.fees.reportsStudentStatement(
+      user,
+      { academicYear, department, course, semester, feeType },
+      collegeId,
+    );
+  }
+
+  @Get('reports/date-wise')
+  reportsDateWise(
+    @CurrentUser() user: JwtUser,
+    @Param('collegeId') collegeId: string,
+    @Query('fromDate') fromDate?: string,
+    @Query('toDate') toDate?: string,
+    @Query('status') status?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.fees.reportsDateWise(
+      user,
+      { fromDate, toDate, status, page, limit },
+      collegeId,
+    );
+  }
+
+  @Get('reports/concession-scholarship')
+  reportsConcessionScholarship(
+    @CurrentUser() user: JwtUser,
+    @Param('collegeId') collegeId: string,
+    @Query('academicYear') academicYear?: string,
+    @Query('department') department?: string,
+    @Query('course') course?: string,
+    @Query('semester') semester?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.fees.reportsConcessionScholarship(
+      user,
+      { academicYear, department, course, semester, page, limit },
+      collegeId,
+    );
+  }
+
+  @Get('reports/refund')
+  reportsRefund(
+    @CurrentUser() user: JwtUser,
+    @Param('collegeId') collegeId: string,
+    @Query('fromDate') fromDate?: string,
+    @Query('toDate') toDate?: string,
+    @Query('status') status?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.fees.reportsRefund(
+      user,
+      { fromDate, toDate, status, page, limit },
+      collegeId,
+    );
+  }
+
+  @Get('reports/advance-payment')
+  reportsAdvancePayment(
+    @CurrentUser() user: JwtUser,
+    @Param('collegeId') collegeId: string,
+    @Query('academicYear') academicYear?: string,
+    @Query('department') department?: string,
+    @Query('course') course?: string,
+    @Query('semester') semester?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.fees.reportsAdvancePayment(
+      user,
+      { academicYear, department, course, semester, page, limit },
+      collegeId,
+    );
+  }
+
   @Get('settings')
   getSettings(
     @CurrentUser() user: JwtUser,

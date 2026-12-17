@@ -66,7 +66,8 @@ class _CurriculumListPageState extends ConsumerState<CurriculumListPage> {
         backgroundColor: AppColors.primary,
         foregroundColor: AppColors.textOnPrimary,
       ),
-      body: _isLoading
+      body: SafeArea(
+        child: _isLoading
           ? const AcademicLoadingState(message: 'Loading curriculums…')
           : _error.isNotEmpty
               ? AcademicErrorState(message: _error, onRetry: _load)
@@ -84,7 +85,7 @@ class _CurriculumListPageState extends ConsumerState<CurriculumListPage> {
                           actionLabel: 'Add Curriculum',
                         )
                       : ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
+                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
                           itemCount: curriculums.length,
                           itemBuilder: (_, i) {
                             final c = curriculums[i];
@@ -172,6 +173,8 @@ class _CurriculumListPageState extends ConsumerState<CurriculumListPage> {
                           },
                         ),
                 ),
+      ),
+
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push(
           '/college/${widget.collegeId}/academic/curriculums/add',

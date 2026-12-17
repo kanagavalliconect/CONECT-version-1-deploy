@@ -364,7 +364,7 @@ describe('Academic scoping & multi-college isolation', () => {
       data: { receiptNo: `RCP${sfx}`, collegeId: collegeA, studentFeeId: fee!.id, studentId: studentA, amount: 500 },
     });
     const refund = await prisma.feeRefund.create({
-      data: { collegeId: collegeA, studentFeeId: fee!.id, amount: 100, reason: 'test' },
+      data: { collegeId: collegeA, studentFeeId: fee!.id, amount: 100, netRefunded: 100, createdBy: 'test', reason: 'test' },
     });
     const homework = await prisma.homework.create({
       data: {

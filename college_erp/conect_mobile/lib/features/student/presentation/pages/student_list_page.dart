@@ -117,18 +117,21 @@ class _StudentListPageState extends ConsumerState<StudentListPage> {
             ClassWiseStudentsBody(collegeId: widget.collegeId),
           ],
         ),
-        floatingActionButton: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primary.withOpacity(0.38),
-                blurRadius: 22,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
-          child: FloatingActionButton.extended(
+        floatingActionButton: SafeArea(
+          top: false,
+          bottom: true,
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primary.withOpacity(0.38),
+                  blurRadius: 22,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            ),
+            child: FloatingActionButton.extended(
             onPressed: () => context.push('/students/add'),
             icon: const Icon(Icons.person_add_rounded,
                 size: 20, color: AppColors.textWhite),
@@ -145,6 +148,7 @@ class _StudentListPageState extends ConsumerState<StudentListPage> {
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           ),
+        ),
         ),
       ),
     );
@@ -399,7 +403,9 @@ class _StudentListPageState extends ConsumerState<StudentListPage> {
                     Expanded(
                       child: ListView.builder(
                         controller: _scrollController,
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 90),
+                        padding: EdgeInsets.fromLTRB(
+                          20, 0, 20, 16 + MediaQuery.of(context).padding.bottom,
+                        ),
                         itemCount: filtered.length,
                         itemBuilder: (_, i) => _studentCard(filtered[i]),
                       ),

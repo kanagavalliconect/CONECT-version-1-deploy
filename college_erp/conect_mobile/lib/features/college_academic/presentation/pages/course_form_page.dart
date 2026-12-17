@@ -151,7 +151,8 @@ class _CourseFormPageState extends ConsumerState<CourseFormPage> {
         backgroundColor: AppColors.primary,
         foregroundColor: AppColors.textOnPrimary,
       ),
-      body: _isLoading
+      body: SafeArea(
+        child: _isLoading
           ? const AcademicLoadingState(message: 'Loading departments…')
           : Form(
               key: _formKey,
@@ -364,6 +365,7 @@ class _CourseFormPageState extends ConsumerState<CourseFormPage> {
                 ],
               ),
             ),
+          ),
     );
   }
 

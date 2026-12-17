@@ -430,7 +430,7 @@ model Department {
   collegeId   String
   college     College  @relation("DepartmentCollege", fields: [collegeId], references: [id], onDelete: Cascade)
   name        String
-  code        String   @unique
+  code        String
   description String?
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
@@ -451,7 +451,7 @@ model Course {
   departmentId   String
   department     Department @relation(fields: [departmentId], references: [id])
   name           String
-  code           String     @unique
+  code           String
   category       String
   durationYears  Int
   totalSemesters Int

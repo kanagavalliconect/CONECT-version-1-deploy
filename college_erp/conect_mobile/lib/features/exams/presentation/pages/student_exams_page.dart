@@ -163,26 +163,28 @@ class _StudentExamsPageState extends ConsumerState<StudentExamsPage>
           ],
         ),
       ),
-      body: FutureBuilder<_ExamBundle>(
-        future: _future,
-        builder: (context, snap) {
-          if (snap.connectionState == ConnectionState.waiting) {
-            return const Center(
-                child: CircularProgressIndicator(color: AppColors.primary));
-          }
-          if (snap.hasError) return _errorState(snap.error);
-          final b = snap.data ??
-              const _ExamBundle([], [], StudentDashboardData());
-          final vm = _vm(b);
-          return TabBarView(
-            controller: _tab,
-            children: [
-              _timetableTab(vm),
-              _hallTab(vm),
-              _resultsTab(vm),
-            ],
-          );
-        },
+      body: SafeArea(
+        child: FutureBuilder<_ExamBundle>(
+          future: _future,
+          builder: (context, snap) {
+            if (snap.connectionState == ConnectionState.waiting) {
+              return const Center(
+                  child: CircularProgressIndicator(color: AppColors.primary));
+            }
+            if (snap.hasError) return _errorState(snap.error);
+            final b = snap.data ??
+                const _ExamBundle([], [], StudentDashboardData());
+            final vm = _vm(b);
+            return TabBarView(
+              controller: _tab,
+              children: [
+                _timetableTab(vm),
+                _hallTab(vm),
+                _resultsTab(vm),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -231,7 +233,9 @@ class _StudentExamsPageState extends ConsumerState<StudentExamsPage>
       onRefresh: _refresh,
       color: AppColors.primary,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
+        padding: EdgeInsets.fromLTRB(
+          16, 14, 16, 16 + MediaQuery.of(context).padding.bottom,
+        ),
         children: [
           _hero(vm),
           const SizedBox(height: 16),
@@ -260,7 +264,9 @@ class _StudentExamsPageState extends ConsumerState<StudentExamsPage>
       onRefresh: _refresh,
       color: AppColors.primary,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+        padding: EdgeInsets.fromLTRB(
+          16, 16, 16, 16 + MediaQuery.of(context).padding.bottom,
+        ),
         children: [
           _hallTicketCard(vm.primaryGroup, vm.profile, vm.now),
           const SizedBox(height: 20),
@@ -278,7 +284,9 @@ class _StudentExamsPageState extends ConsumerState<StudentExamsPage>
       onRefresh: _refresh,
       color: AppColors.primary,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+        padding: EdgeInsets.fromLTRB(
+          16, 16, 16, 16 + MediaQuery.of(context).padding.bottom,
+        ),
         children: _resultsSection(vm.results),
       ),
     );

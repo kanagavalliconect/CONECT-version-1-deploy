@@ -26,6 +26,75 @@ class ParentRepository {
       _list('/me/parent/fees', childId);
   Future<List<Map<String, dynamic>>> subjects({String? childId}) async =>
       _list('/me/parent/subjects', childId);
+  Future<List<Map<String, dynamic>>> discipline({String? childId}) async {
+    try {
+      final res = await _dio.get(
+        '/discipline/cases',
+        queryParameters: {
+          if (childId != null) 'childId': childId,
+        },
+      );
+      final data = (res.data as Map).cast<String, dynamic>();
+      final raw = (data['data'] as List?) ?? [];
+      return raw.map((e) => (e as Map).cast<String, dynamic>()).toList();
+    } on DioException catch (e) {
+      throw DioClient.handleError(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> disciplineDetail(
+    String caseId, {
+    String? childId,
+  }) async {
+    try {
+      final res = await _dio.get(
+        '/discipline/cases/$caseId',
+        queryParameters: {
+          if (childId != null) 'childId': childId,
+        },
+      );
+      return (res.data as Map).cast<String, dynamic>();
+    } on DioException catch (e) {
+      throw DioClient.handleError(e);
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> getDisciplineReplies(
+    String caseId, {
+    String? childId,
+  }) async {
+    try {
+      final res = await _dio.get(
+        '/discipline/cases/$caseId',
+        queryParameters: {
+          if (childId != null) 'childId': childId,
+        },
+      );
+      final data = (res.data as Map).cast<String, dynamic>();
+      final replies = (data['replies'] as List?) ?? [];
+      return replies.map((e) => (e as Map).cast<String, dynamic>()).toList();
+    } on DioException catch (e) {
+      throw DioClient.handleError(e);
+    }
+  }
+
+  Future<void> addDisciplineReply(
+    String caseId,
+    String message, {
+    String? childId,
+  }) async {
+    try {
+      await _dio.post(
+        '/discipline/cases/$caseId/reply',
+        data: {'message': message},
+        queryParameters: {
+          if (childId != null) 'childId': childId,
+        },
+      );
+    } on DioException catch (e) {
+      throw DioClient.handleError(e);
+    }
+  }
   Future<List<Map<String, dynamic>>> notifications({String? childId}) async =>
       _list('/me/parent/notifications', childId);
 
