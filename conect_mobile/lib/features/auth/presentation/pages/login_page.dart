@@ -288,16 +288,16 @@ class _LoginPageState extends ConsumerState<LoginPage>
             context.go(_loginDestination('/admin/dashboard'));
             break;
           case UserRole.admin:
-            context.go(_loginDestination('/admin/home', adminOnly: true));
+            context.go(_loginDestination('/campus'));
             break;
           case UserRole.teacher:
-            context.go(_loginDestination('/teacher/dashboard'));
+            context.go(_loginDestination('/campus'));
             break;
           case UserRole.student:
-            context.go(_loginDestination('/student/dashboard'));
+            context.go(_loginDestination('/campus'));
             break;
           case UserRole.parent:
-            context.go(_loginDestination('/parent/dashboard'));
+            context.go(_loginDestination('/campus'));
             break;
           case UserRole.collegeAdmin:
           case UserRole.collegeFaculty:
