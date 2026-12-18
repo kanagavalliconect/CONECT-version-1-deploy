@@ -149,9 +149,9 @@ pw.Widget pdfSignatureBlock() {
     child: pw.Row(
       mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
       children: [
-        _sigCol('Prepared by\n(Accounts Office)'),
-        _sigCol('Verified by\n(Accountant)'),
-        _sigCol('Principal'),
+        _sigCol('Prepared by'),
+        _sigCol('Verified by'),
+        _sigCol('Approved by'),
       ],
     ),
   );

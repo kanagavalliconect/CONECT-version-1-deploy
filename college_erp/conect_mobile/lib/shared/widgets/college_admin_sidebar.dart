@@ -8,8 +8,6 @@ import '../../features/colleges/college_theme.dart';
 import '../../features/colleges/data/college_api.dart';
 import '../../features/colleges/presentation/pages/college_profile_page.dart';
 import '../../features/colleges/presentation/providers/college_home_nav_provider.dart';
-import '../../features/staff/presentation/pages/staff_list_page.dart';
-import '../../features/student/presentation/pages/student_list_page.dart';
 import '../../features/campus/presentation/pages/attendance_page.dart';
 import '../../features/campus/presentation/pages/timetable_page.dart';
 import '../../features/fees/presentation/pages/fees_dashboard_page.dart';
@@ -176,14 +174,12 @@ class _CollegeAdminSidebarState extends ConsumerState<CollegeAdminSidebar> {
     }
     if (title == 'Staff Management') {
       _afterNav();
-      Navigator.push(context,
-          MaterialPageRoute(builder: (_) => const StaffListPage()));
+      context.push('/staff');
       return;
     }
     if (title == 'Student Management') {
       _afterNav();
-      Navigator.push(context,
-          MaterialPageRoute(builder: (_) => const StudentListPage()));
+      context.push('/students');
       return;
     }
     if (title == 'Attendance Management') {

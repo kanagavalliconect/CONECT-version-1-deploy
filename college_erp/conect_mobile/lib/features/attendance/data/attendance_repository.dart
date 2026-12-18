@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../../../../core/network/dio_client.dart';
 import 'attendance_models.dart';
+import 'attendance_report_models.dart';
 
 class AttendanceRepository {
   final Dio _dio = DioClient.instance.client;
@@ -172,6 +173,23 @@ class AttendanceRepository {
   }) async {
     try {
       await _dio.put('${_base(collegeId)}/settings', data: settings.toJson());
+    } on DioException catch (e) {
+      throw DioClient.handleError(e);
+    }
+  }
+
+  // ── Reports ──────────────────────────────────────────────
+  Future<AttendanceReport> fetchReport({
+    required String collegeId,
+    required String report,
+    Map<String, String> filters = const {},
+  }) async {
+    try {
+      final res = await _dio.get(
+        '${_base(collegeId)}/reports/$report',
+        queryParameters: filters,
+      );
+      return AttendanceReport.fromJson(res.data as Map<String, dynamic>);
     } on DioException catch (e) {
       throw DioClient.handleError(e);
     }

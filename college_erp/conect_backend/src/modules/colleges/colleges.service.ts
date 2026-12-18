@@ -608,7 +608,7 @@ export class CollegesService {
       ? new Date(currentYear.endDate.getTime() + 24 * 60 * 60 * 1000)
       : endOfToday;
 
-    const [studentCount, staffCount, attendanceStats, feeStats] =
+    const [studentCount, staffCount, todayAttendanceStats, monthAttendanceStats, feeStats] =
       await Promise.all([
         // Student count (permanent)
         this.prisma.student.count({ where: { collegeId } }),
@@ -616,7 +616,20 @@ export class CollegesService {
         // Staff count (permanent)
         this.prisma.staff.count({ where: { collegeId } }),
 
-        // Attendance stats (current month, across all classes)
+        // Today's attendance stats (unique students present/late today)
+        this.prisma.studentAttendance.groupBy({
+          by: ['studentId'],
+          where: {
+            collegeId,
+            date: {
+              gte: startOfToday,
+              lt: endOfToday,
+            },
+            status: { in: ['PRESENT', 'LATE'] },
+          },
+        }),
+
+        // Monthly attendance stats (for monthly trend if needed)
         this.prisma.studentAttendance.groupBy({
           by: ['status'],
           where: {
@@ -639,22 +652,10 @@ export class CollegesService {
         }),
       ]);
 
-    // Present (PRESENT + LATE) across all classes in the current year
-    const presentCount = attendanceStats
-      .filter(
-        (s: { status: string }) =>
-          s.status === 'PRESENT' || s.status === 'LATE',
-      )
-      .reduce(
-        (sum: number, item: { _count: { status: number } }) =>
-          sum + item._count.status,
-        0,
-      );
-
-    // Percentage of all students present this month (unmarked = absent)
-    const denom = studentCount > 0 ? studentCount : 0;
+    // Today's attendance percentage: unique students present/late today / total students
+    const todayPresentStudents = todayAttendanceStats.length;
     const attendancePercent =
-      denom > 0 ? Math.round((presentCount / denom) * 100) : 0;
+      studentCount > 0 ? Math.round((todayPresentStudents / studentCount) * 100) : 0;
 
     // Monthly admission/student/staff counts for current year (chart data)
     const [monthlyAdmissions, monthlyStudents, monthlyStaff] = await Promise.all([
