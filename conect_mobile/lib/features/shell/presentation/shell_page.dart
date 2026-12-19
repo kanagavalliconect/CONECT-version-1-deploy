@@ -34,6 +34,11 @@ class _ShellPageState extends ConsumerState<ShellPage> {
 
     final role = (user?.role ?? '').toUpperCase();
     final modules = user?.modules ?? [];
+    final isCollegeUser = role.startsWith('COLLEGE_') ||
+        (user?.institutionType ?? 'SCHOOL').toUpperCase() == 'COLLEGE';
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final useDesktopRail = screenWidth >= 1024 && !isCollegeUser;
+    final extendedDesktopRail = screenWidth >= 1440;
 
     final isPublic = user == null || role == 'PUBLIC' || role == 'GUEST';
 
@@ -62,6 +67,15 @@ class _ShellPageState extends ConsumerState<ShellPage> {
     final brandColor = t.primary;
     final backgroundColor = t.background;
     final bottomColor = t.bottomNav;
+    final navigationDecoration = BoxDecoration(
+      color: bottomColor,
+      border: Border(
+        top: BorderSide(
+          color: Color.lerp(t.border, t.surface, 0.45) ?? t.border,
+          width: 0.8,
+        ),
+      ),
+    );
 
     // --------------------------------------------------
     // ROLE-BASED NAVIGATION
@@ -214,6 +228,9 @@ class _ShellPageState extends ConsumerState<ShellPage> {
         data: themedData,
         child: Scaffold(
           key: ShellPage.shellScaffoldKey,
+          onDrawerChanged: SchoolNavigationHistory.isSchoolRole(role)
+              ? SchoolBackNavigationScope.setDrawerOpen
+              : null,
 
           backgroundColor: backgroundColor,
 
@@ -231,7 +248,67 @@ class _ShellPageState extends ConsumerState<ShellPage> {
           // PAGE CONTENT
           // ------------------------------------------------
 
-          body: shell,
+          body: useDesktopRail
+              ? Row(
+                  children: [
+                    ColoredBox(
+                      color: bottomColor,
+                      child: SafeArea(
+                        top: true,
+                        bottom: true,
+                        right: false,
+                        child: NavigationRail(
+                          backgroundColor: bottomColor,
+                          selectedIndex: availableTabs.indexWhere(
+                            (tab) => tab.index == shell.currentIndex,
+                          ),
+                          onDestinationSelected: (tabIndex) {
+                            if (tabIndex >= 0 &&
+                                tabIndex < availableTabs.length) {
+                              _navigateToBranch(availableTabs[tabIndex].index);
+                            }
+                          },
+                          extended: extendedDesktopRail,
+                          labelType: extendedDesktopRail
+                              ? NavigationRailLabelType.none
+                              : NavigationRailLabelType.all,
+                          indicatorColor: t.selectedItem,
+                          selectedIconTheme: IconThemeData(
+                            color: t.selectedNavigationText,
+                          ),
+                          unselectedIconTheme: IconThemeData(
+                            color: t.unselectedItem,
+                          ),
+                          selectedLabelTextStyle: TextStyle(
+                            color: t.selectedNavigationText,
+                            fontWeight: FontWeight.w800,
+                          ),
+                          unselectedLabelTextStyle: TextStyle(
+                            color: t.unselectedItem,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          destinations: availableTabs
+                              .map(
+                                (tab) => NavigationRailDestination(
+                                  icon: Icon(tab.icon),
+                                  label: Text(tab.label),
+                                ),
+                              )
+                              .toList(growable: false),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 1600),
+                          child: shell,
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              : shell,
 
           // ------------------------------------------------
           // ROLE-BASED BOTTOM NAVIGATION
@@ -239,37 +316,37 @@ class _ShellPageState extends ConsumerState<ShellPage> {
 
           bottomNavigationBar: availableTabs.isEmpty
               ? null
-              : SafeArea(
-                  top: false,
-                  child: Container(
-                    height: 70,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: bottomColor,
-                      border: Border(
-                        top: BorderSide(
-                          color:
-                              Color.lerp(t.border, t.surface, 0.45) ?? t.border,
-                          width: 0.8,
-                        ),
-                      ),
-                    ),
-                    child: Row(
-                      children: availableTabs.map((tab) {
-                        return Expanded(
-                          child: _buildNavItem(
-                            tab: tab,
-                            isActive: shell.currentIndex == tab.index,
-                            tokens: t,
-                            onTap: () {
-                              _navigateToBranch(tab.index);
-                            },
+              : useDesktopRail
+                  ? null
+                  : isCollegeUser
+                      ? SafeArea(
+                          top: false,
+                          child: Container(
+                            height: 70,
+                            width: double.infinity,
+                            decoration: navigationDecoration,
+                            child: _buildNavigationRow(
+                              tabs: availableTabs,
+                              shell: shell,
+                              tokens: t,
+                            ),
                           ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                ),
+                        )
+                      : Container(
+                          width: double.infinity,
+                          decoration: navigationDecoration,
+                          child: SafeArea(
+                            top: false,
+                            child: SizedBox(
+                              height: 70,
+                              child: _buildNavigationRow(
+                                tabs: availableTabs,
+                                shell: shell,
+                                tokens: t,
+                              ),
+                            ),
+                          ),
+                        ),
         ),
       ),
     );
@@ -287,6 +364,25 @@ class _ShellPageState extends ConsumerState<ShellPage> {
     shell.goBranch(
       index,
       initialLocation: true,
+    );
+  }
+
+  Widget _buildNavigationRow({
+    required List<_NavTab> tabs,
+    required StatefulNavigationShell shell,
+    required ThemeTokens tokens,
+  }) {
+    return Row(
+      children: tabs.map((tab) {
+        return Expanded(
+          child: _buildNavItem(
+            tab: tab,
+            isActive: shell.currentIndex == tab.index,
+            tokens: tokens,
+            onTap: () => _navigateToBranch(tab.index),
+          ),
+        );
+      }).toList(growable: false),
     );
   }
 
@@ -310,8 +406,8 @@ class _ShellPageState extends ConsumerState<ShellPage> {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(12),
-          splashColor: tokens.primary.withOpacity(0.12),
-          highlightColor: tokens.primary.withOpacity(0.06),
+          splashColor: tokens.primary.withValues(alpha: 0.12),
+          highlightColor: tokens.primary.withValues(alpha: 0.06),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeInOut,

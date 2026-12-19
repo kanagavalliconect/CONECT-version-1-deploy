@@ -73,6 +73,12 @@ class SchoolNavigationHistory {
 /// Intercepts device back only for School roles and routes. Native GoRouter
 /// pushes still pop normally before the drawer history is considered.
 class SchoolBackNavigationScope extends StatelessWidget {
+  static final ValueNotifier<bool> drawerOpen = ValueNotifier<bool>(false);
+
+  static void setDrawerOpen(bool isOpen) {
+    drawerOpen.value = isOpen;
+  }
+
   const SchoolBackNavigationScope({
     required this.role,
     required this.location,
@@ -96,13 +102,16 @@ class SchoolBackNavigationScope extends StatelessWidget {
     final isHome = SchoolNavigationHistory.isHome(normalizedRole, location);
     final canPopRoute = GoRouter.of(context).canPop();
 
-    return PopScope<Object?>(
-      canPop: !isHome && canPopRoute,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        _handleBack(context, normalizedRole, isHome);
-      },
-      child: child,
+    return ValueListenableBuilder<bool>(
+      valueListenable: drawerOpen,
+      builder: (context, drawerIsOpen, _) => PopScope<Object?>(
+        canPop: drawerIsOpen || (!isHome && canPopRoute),
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop || drawerIsOpen) return;
+          _handleBack(context, normalizedRole, isHome);
+        },
+        child: child,
+      ),
     );
   }
 
@@ -111,19 +120,16 @@ class SchoolBackNavigationScope extends StatelessWidget {
     String normalizedRole,
     bool isHome,
   ) async {
-    final isStudentHome = normalizedRole == 'STUDENT' && isHome;
-    if (!isStudentHome) {
-      final previous = SchoolNavigationHistory.takePrevious(
-        role: normalizedRole,
-        current: location,
-      );
-      if (previous != null) {
-        if (context.mounted) context.go(previous);
-        return;
-      }
+    final previous = SchoolNavigationHistory.takePrevious(
+      role: normalizedRole,
+      current: location,
+    );
+    if (previous != null) {
+      if (context.mounted) context.go(previous);
+      return;
     }
 
-    if (!isHome && (onBack?.call() ?? false)) return;
+    if (onBack?.call() ?? false) return;
 
     if (!isHome) {
       if (context.mounted) {
@@ -135,20 +141,16 @@ class SchoolBackNavigationScope extends StatelessWidget {
     final shouldExit = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Exit app'),
-        content: Text(
-          isStudentHome
-              ? 'Are you sure you want to exit the app?'
-              : 'Do you want to exit the app?',
-        ),
+        title: const Text('Exit CONECT?'),
+        content: const Text('Are you sure you want to exit the application?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(isStudentHome ? 'Cancel' : 'No'),
+            child: const Text('NO'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(isStudentHome ? 'Exit' : 'Yes'),
+            child: const Text('YES'),
           ),
         ],
       ),

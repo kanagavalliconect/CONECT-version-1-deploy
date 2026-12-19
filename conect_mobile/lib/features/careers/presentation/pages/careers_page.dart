@@ -6,7 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/theme_tokens.dart';
+import '../../../../core/theme/super_admin_theme.dart';
 import '../../../../features/auth/presentation/providers/auth_provider.dart';
+import '../../../../features/admin/presentation/layouts/super_admin_shell.dart';
+import '../../../shell/presentation/shell_page.dart';
 import '../providers/careers_provider.dart';
 
 final savedJobsProvider =
@@ -77,37 +80,39 @@ class _CareersPageState extends ConsumerState<CareersPage> {
     final t = ref.watch(themeTokensProvider);
     final jobsAsync = ref.watch(careersProvider);
     final user = ref.watch(authProvider).user;
+    final isSuperAdmin = user?.role.toUpperCase() == 'SUPER_ADMIN';
 
-    return Scaffold(
-      backgroundColor: t.background,
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(80),
-        child: _buildHeroHeader(t),
-      ),
-      body: SafeArea(
-        bottom: false,
-        child: RefreshIndicator(
-          color: t.primary,
-          onRefresh: () async {
-            ref.invalidate(careersProvider);
-            await Future<void>.delayed(
-              const Duration(milliseconds: 500),
-            );
-          },
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildMainContent(
-                  t,
-                  jobsAsync,
-                  user,
+    return Container(
+      color: isSuperAdmin ? SuperAdminTheme.background : t.background,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final hPad = width > 932 ? (width - 900) / 2 : 16.0;
+
+          return RefreshIndicator(
+            color: t.primary,
+            onRefresh: () async {
+              ref.invalidate(careersProvider);
+              await Future<void>.delayed(
+                const Duration(milliseconds: 500),
+              );
+            },
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                _buildHeroHeader(t, width, isSuperAdmin),
+                SliverToBoxAdapter(
+                  child: _buildMainContent(
+                    t,
+                    jobsAsync,
+                    user,
+                    horizontalPadding: hPad,
+                  ),
                 ),
               ],
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -116,67 +121,79 @@ class _CareersPageState extends ConsumerState<CareersPage> {
   // HERO HEADER
   // ------------------------------------------------------------
 
-  Widget _buildHeroHeader(ThemeTokens t) {
-    return Container(
-      color: t.header,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1000),
-          child: Row(
-            children: [
-              _HeaderIconButton(
-                icon: Icons.menu_rounded,
-                tooltip: 'Open navigation menu',
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  Scaffold.of(context).openDrawer();
-                },
-              ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Campus Careers',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: t.appBarText,
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Discover opportunities. Build your future.',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: t.appBarText.withOpacity(0.78),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
+  Widget _buildHeroHeader(ThemeTokens t, double width, bool isSuperAdmin) {
+    return SliverAppBar(
+      pinned: true,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      automaticallyImplyLeading: false,
+      backgroundColor: t.header,
+      surfaceTintColor: Colors.transparent,
+      foregroundColor: t.appBarText,
+      systemOverlayStyle: SystemUiOverlayStyle.light,
+      toolbarHeight: 64,
+      titleSpacing: 0,
+      leading: isSuperAdmin && width >= 1024
+          ? null
+          : Builder(
+              builder: (_) => Padding(
+                padding: const EdgeInsets.only(left: 10),
+                child: _HeaderIconButton(
+                  icon: Icons.menu_rounded,
+                  tooltip: 'Open navigation menu',
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    if (isSuperAdmin) {
+                      SuperAdminShell.shellScaffoldKey.currentState
+                          ?.openDrawer();
+                    } else {
+                      ShellPage.shellScaffoldKey.currentState?.openDrawer();
+                    }
+                  },
                 ),
               ),
-              const SizedBox(width: 8),
-              _HeaderIconButton(
-                icon: Icons.refresh_rounded,
-                tooltip: 'Refresh jobs',
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  ref.invalidate(careersProvider);
-                },
-              ),
-            ],
+            ),
+      title: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Campus Careers',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: t.appBarText,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.2,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Discover opportunities. Build your future.',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: t.appBarText.withValues(alpha: 0.78),
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: _HeaderIconButton(
+            icon: Icons.refresh_rounded,
+            tooltip: 'Refresh jobs',
+            onTap: () {
+              HapticFeedback.selectionClick();
+              ref.invalidate(careersProvider);
+            },
           ),
         ),
-      ),
+      ],
     );
   }
 
@@ -187,73 +204,74 @@ class _CareersPageState extends ConsumerState<CareersPage> {
   Widget _buildMainContent(
     ThemeTokens t,
     AsyncValue<List<JobModel>> jobsAsync,
-    dynamic user,
-  ) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1000),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 22, 16, 120),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    dynamic user, {
+    required double horizontalPadding,
+  }) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        horizontalPadding,
+        16,
+        horizontalPadding,
+        110,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: _buildSectionHeading(
-                      t,
-                      'Explore opportunities',
-                      'Find the right role for your career.',
+              Expanded(
+                child: _buildSectionHeading(
+                  t,
+                  'Explore opportunities',
+                  'Find the right role for your career.',
+                ),
+              ),
+              if (_canPostJob(user)) ...[
+                const SizedBox(width: 12),
+                ElevatedButton.icon(
+                  onPressed: () {
+                    HapticFeedback.selectionClick();
+                    context.push('/careers/create');
+                  },
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: const Text('Post a Job'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: t.buttonPrimary,
+                    foregroundColor: t.buttonText,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(11),
                     ),
                   ),
-                  if (_canPostJob(user)) ...[
-                    const SizedBox(width: 12),
-                    ElevatedButton.icon(
-                      onPressed: () {
-                        HapticFeedback.selectionClick();
-                        context.push('/careers/create');
-                      },
-                      icon: const Icon(Icons.add_rounded, size: 18),
-                      label: const Text('Post a Job'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: t.buttonPrimary,
-                        foregroundColor: t.buttonText,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 12,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(11),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 16),
-              _buildInstitutionFilter(t),
-              const SizedBox(height: 14),
-              _buildSearchBar(t),
-              const SizedBox(height: 18),
-              _buildFilterSection(t),
-              const SizedBox(height: 22),
-              jobsAsync.when(
-                loading: () => _buildLoadingState(),
-                error: (error, stackTrace) => _buildErrorState(t, error),
-                data: (jobs) {
-                  final filteredJobs = _filterJobs(jobs);
-
-                  return _buildJobsList(
-                    t,
-                    filteredJobs,
-                  );
-                },
-              ),
+                ),
+              ],
             ],
           ),
-        ),
+          const SizedBox(height: 16),
+          _buildInstitutionFilter(t),
+          const SizedBox(height: 14),
+          _buildSearchBar(t),
+          const SizedBox(height: 18),
+          _buildFilterSection(t),
+          const SizedBox(height: 22),
+          jobsAsync.when(
+            loading: () => _buildLoadingState(),
+            error: (error, stackTrace) => _buildErrorState(t, error),
+            data: (jobs) {
+              final filteredJobs = _filterJobs(jobs);
+
+              return _buildJobsList(
+                t,
+                filteredJobs,
+              );
+            },
+          ),
+        ],
       ),
     );
   }

@@ -514,10 +514,9 @@ async subjects(user: JwtUser) {
         where: {
           id,
           schoolId: teacher.schoolId,
-          classRoomId: { in: teacher.classRoomIds },
           OR: [
+            { teacherId: user.id },
             { assignedTeacherId: user.id },
-            { assignedTeacherId: null, teacherId: user.id },
           ],
         },
       });
@@ -571,10 +570,9 @@ async subjects(user: JwtUser) {
         where: {
           id,
           schoolId: teacher.schoolId,
-          classRoomId: { in: teacher.classRoomIds },
           OR: [
+            { teacherId: user.id },
             { assignedTeacherId: user.id },
-            { assignedTeacherId: null, teacherId: user.id },
           ],
         },
       });
@@ -596,7 +594,11 @@ async subjects(user: JwtUser) {
         where: {
           id: assignmentId,
           schoolId: teacher.schoolId,
-          classRoomId: { in: teacher.classRoomIds },
+          OR: [
+            { classRoomId: { in: teacher.classRoomIds } },
+            { teacherId: user.id },
+            { assignedTeacherId: user.id },
+          ],
         },
       });
 
@@ -2092,10 +2094,10 @@ async classStudents(user: JwtUser, classRoomId: string) {
           reviewedAt: null,
           assignment: {
             schoolId: teacher.schoolId,
-            classRoomId: { in: teacher.classRoomIds },
             OR: [
+              { classRoomId: { in: teacher.classRoomIds } },
+              { teacherId: user.id },
               { assignedTeacherId: user.id },
-              { assignedTeacherId: null, teacherId: user.id },
             ],
           },
         },

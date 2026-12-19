@@ -13,10 +13,13 @@ import 'package:video_player/video_player.dart';
 
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../notifications/presentation/widgets/notification_bell.dart';
+import '../../../../core/navigation/school_back_navigation.dart';
 import '../../../../core/theme/theme_tokens.dart';
 import '../../../../core/theme/super_admin_theme.dart';
 import '../../../../shared/widgets/conect_card.dart';
 import '../../data/models/post_model.dart';
+import '../../data/services/download_notification_service.dart';
+import '../services/school_feed_playback.dart';
 import '../providers/feeds_provider.dart';
 import '../widgets/follow_button.dart';
 import '../widgets/comment_sheet.dart';
@@ -30,7 +33,8 @@ class FeedPage extends ConsumerStatefulWidget {
   ConsumerState<FeedPage> createState() => _FeedPageState();
 }
 
-class _FeedPageState extends ConsumerState<FeedPage> {
+class _FeedPageState extends ConsumerState<FeedPage>
+    with WidgetsBindingObserver {
   final _searchController = TextEditingController();
   final _scrollController = ScrollController();
   Timer? _autoRefreshTimer;
@@ -42,6 +46,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
   String _sourceFilter = 'ALL';
   bool _showScrollTop = false;
   bool _isRequestingMore = false;
+  bool _isSchoolCampusUser = false;
 
   static const _categories = [
     'ALL',
@@ -57,22 +62,36 @@ class _FeedPageState extends ConsumerState<FeedPage> {
   @override
   void initState() {
     super.initState();
+    _updateSchoolCampusScope();
+    WidgetsBinding.instance.addObserver(this);
+    SchoolBackNavigationScope.drawerOpen
+        .addListener(_handleSchoolDrawerChanged);
+    final lifecycleState = WidgetsBinding.instance.lifecycleState;
+    SchoolFeedPlayback.setPaused(
+      'lifecycle',
+      lifecycleState != null && lifecycleState != AppLifecycleState.resumed,
+    );
+    _handleSchoolDrawerChanged();
     _scrollController.addListener(_onScroll);
-    _autoRefreshTimer = Timer.periodic(const Duration(seconds: 20), (_) {
-      if (!mounted) return;
-      final path = GoRouter.of(context).routeInformationProvider.value.uri.path;
-      if (!mounted ||
-          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
-          (path != '/feeds' && path != '/admin/super/feed') ||
-          (_scrollController.hasClients &&
-              _scrollController.position.pixels > 100)) {
-        return;
-      }
+    if (!_isSchoolCampusUser) {
+      _autoRefreshTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+        if (!mounted) return;
+        final path =
+            GoRouter.of(context).routeInformationProvider.value.uri.path;
+        if (!mounted ||
+            WidgetsBinding.instance.lifecycleState !=
+                AppLifecycleState.resumed ||
+            (path != '/feeds' && path != '/admin/super/feed') ||
+            (_scrollController.hasClients &&
+                _scrollController.position.pixels > 100)) {
+          return;
+        }
 
-      final feedState = ref.read(feedsProvider).valueOrNull;
-      if (feedState == null || feedState.isLoadingMore) return;
-      unawaited(_refreshFeed(withFeedback: false));
-    });
+        final feedState = ref.read(feedsProvider).valueOrNull;
+        if (feedState == null || feedState.isLoadingMore) return;
+        unawaited(_refreshFeed(withFeedback: false));
+      });
+    }
   }
 
   @override
@@ -88,13 +107,46 @@ class _FeedPageState extends ConsumerState<FeedPage> {
 
   void _handleRouteInformationChanged() {
     final path = _routeInformationProvider?.value.uri.path;
+    final isFeedRoute = path == '/feeds' || path == '/admin/super/feed';
     _VideoPlayerWidgetState.setFeedActive(
-      path == '/feeds' || path == '/admin/super/feed',
+      isFeedRoute,
+    );
+    if (_isSchoolCampusUser) {
+      SchoolFeedPlayback.setPaused('route', !isFeedRoute);
+    }
+  }
+
+  void _handleSchoolDrawerChanged() {
+    if (!_isSchoolCampusUser) return;
+    SchoolFeedPlayback.setPaused(
+      'drawer',
+      SchoolBackNavigationScope.drawerOpen.value,
+    );
+  }
+
+  void _updateSchoolCampusScope() {
+    final user = ref.read(authProvider).user;
+    final role = user?.role.toUpperCase() ?? '';
+    _isSchoolCampusUser = user != null &&
+        role != 'SUPER_ADMIN' &&
+        !role.startsWith('COLLEGE_') &&
+        user.institutionType.toUpperCase() != 'COLLEGE';
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_isSchoolCampusUser) return;
+    SchoolFeedPlayback.setPaused(
+      'lifecycle',
+      state != AppLifecycleState.resumed,
     );
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    SchoolBackNavigationScope.drawerOpen
+        .removeListener(_handleSchoolDrawerChanged);
     _autoRefreshTimer?.cancel();
     _routeInformationProvider?.removeListener(_handleRouteInformationChanged);
     _scrollController
@@ -102,6 +154,9 @@ class _FeedPageState extends ConsumerState<FeedPage> {
       ..dispose();
 
     _searchController.dispose();
+    if (_isSchoolCampusUser) {
+      SchoolFeedPlayback.setPaused('route', true);
+    }
     super.dispose();
   }
 
@@ -226,6 +281,12 @@ class _FeedPageState extends ConsumerState<FeedPage> {
     final t = ref.watch(themeTokensProvider);
     final feedAsync = ref.watch(feedsProvider);
     final user = ref.watch(authProvider).user;
+    final role = user?.role.toUpperCase() ?? '';
+    final isSchoolFeed = user != null &&
+        role != 'SUPER_ADMIN' &&
+        !role.startsWith('COLLEGE_') &&
+        user.institutionType.toUpperCase() != 'COLLEGE';
+    _isSchoolCampusUser = isSchoolFeed;
 
     final canCreate = user != null &&
         const {
@@ -243,10 +304,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
       color: isSuperAdmin ? SuperAdminTheme.background : t.background,
       child: Stack(
         children: [
-          SafeArea(
-            top: false,
-            bottom: false,
-            child: RefreshIndicator(
+          RefreshIndicator(
               color: t.primary,
               onRefresh: _refreshFeed,
               child: CustomScrollView(
@@ -254,15 +312,20 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 cacheExtent: 450,
                 slivers: [
-            SliverPersistentHeader(
+                SliverAppBar(
               pinned: true,
-              delegate: _PinnedFeedHeaderDelegate(
-                child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: t.header,
-                      borderRadius: BorderRadius.zero,
-                    ),
-                    child: LayoutBuilder(
+                  elevation: 0,
+                  scrolledUnderElevation: 0,
+                  automaticallyImplyLeading: false,
+                  leadingWidth: 0,
+                  leading: const SizedBox.shrink(),
+                  backgroundColor: t.header,
+                  surfaceTintColor: Colors.transparent,
+                  foregroundColor: Colors.white,
+                  systemOverlayStyle: SystemUiOverlayStyle.light,
+                  toolbarHeight: 64,
+                  titleSpacing: 0,
+                  title: LayoutBuilder(
                       builder: (context, constraints) {
                         final compact = constraints.maxWidth < 520;
 
@@ -375,15 +438,14 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                                 onTap: _openCreatePost,
                               )
                             : const SizedBox.shrink();
-                        final brand = Row(
+                      final brand = Column(
                           mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
                                   'Campus Feed',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: Colors.white,
                                     fontSize: compact ? 15 : 22,
@@ -392,14 +454,14 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                                 ),
                                 Text(
                                   'Discover what is happening across your campus.',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: Colors.white70,
                                     fontSize: compact ? 10 : 13,
                                   ),
                                 ),
                               ],
-                            ),
-                          ],
                         );
 
                         Widget menuAction(BuildContext drawerContext) =>
@@ -436,8 +498,6 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                         );
                       },
                     ),
-                  ),
-                ),
               ),
                   feedAsync.when(
                     loading: () => SliverToBoxAdapter(
@@ -481,8 +541,8 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                       if (filtered.isEmpty) {
                         return SliverFillRemaining(
                           hasScrollBody: false,
-                          child: _EmptyState(
-                              searchActive: _searchQuery.isNotEmpty),
+                        child:
+                            _EmptyState(searchActive: _searchQuery.isNotEmpty),
                         );
                       }
 
@@ -493,7 +553,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                               width > 712 ? (width - 680) / 2 : 16.0;
                           return SliverPadding(
                             padding: EdgeInsets.fromLTRB(
-                                horizontalInset, 18, horizontalInset, 120),
+                              horizontalInset, 18, horizontalInset, 110),
                             sliver: SliverList(
                               delegate: SliverChildBuilderDelegate(
                                 (context, index) {
@@ -515,6 +575,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                                     child: _PostCard(
                                       post: post,
                                       scrollController: _scrollController,
+                                    schoolOptimized: isSchoolFeed,
                                       onClap: () => ref
                                           .read(feedsProvider.notifier)
                                           .react(post.id, 'CLAP'),
@@ -534,7 +595,6 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                 ],
               ),
             ),
-          ),
           // SCROLL TO TOP
           Positioned(
             right: 20,
@@ -746,32 +806,6 @@ class _FeedPageState extends ConsumerState<FeedPage> {
   }
 }
 
-// HEADER ACTION BUTTON
-
-class _PinnedFeedHeaderDelegate extends SliverPersistentHeaderDelegate {
-  final Widget child;
-  static const double _height = 80;
-
-  const _PinnedFeedHeaderDelegate({required this.child});
-
-  @override
-  double get minExtent => _height;
-
-  @override
-  double get maxExtent => _height;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) =>
-      child;
-
-  @override
-  bool shouldRebuild(covariant _PinnedFeedHeaderDelegate oldDelegate) => true;
-}
-
 class _HeaderActionButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
@@ -818,12 +852,14 @@ class _HeaderActionButton extends StatelessWidget {
 class _PostCard extends ConsumerStatefulWidget {
   final PostModel post;
   final ScrollController scrollController;
+  final bool schoolOptimized;
   final VoidCallback onClap;
   final VoidCallback onComment;
 
   const _PostCard({
     required this.post,
     required this.scrollController,
+    required this.schoolOptimized,
     required this.onClap,
     required this.onComment,
   });
@@ -897,34 +933,69 @@ class _PostCardState extends ConsumerState<_PostCard> {
     final post = widget.post;
     try {
       final hasMedia = post.mediaUrl?.trim().isNotEmpty == true;
-      final mediaPath =
-          hasMedia ? Uri.tryParse(post.mediaUrl!)?.path ?? '' : '';
+      final mediaUrl = hasMedia ? post.mediaUrl!.trim() : '';
+      final isDataUrl = mediaUrl.toLowerCase().startsWith('data:');
+      final mediaUri = hasMedia && !isDataUrl ? Uri.tryParse(mediaUrl) : null;
+      final mediaPath = mediaUri?.path ?? '';
       final isVideo = RegExp(r'\.(mp4|mov|m4v|webm)$', caseSensitive: false)
           .hasMatch(mediaPath);
-      final extension = hasMedia
+      var extension = hasMedia
           ? RegExp(r'\.([A-Za-z0-9]{2,5})$').firstMatch(mediaPath)?.group(1) ??
               (isVideo ? 'mp4' : 'jpg')
           : 'txt';
-      final bytes = hasMedia
-          ? (await Dio().get<List<int>>(
-              post.mediaUrl!,
+      late final Uint8List bytes;
+      if (!hasMedia) {
+        bytes = Uint8List.fromList(
+          utf8.encode('${post.content}\n\n$_postLink'),
+        );
+      } else if (isDataUrl) {
+        final data = UriData.parse(mediaUrl);
+        bytes = data.contentAsBytes();
+        final subtype = data.mimeType.split('/').last.split(';').first;
+        if (subtype.isNotEmpty &&
+            RegExp(r'^[A-Za-z0-9.+-]+$').hasMatch(subtype)) {
+          extension = subtype == 'jpeg' ? 'jpg' : subtype.split('+').first;
+        }
+      } else {
+        if (mediaUri == null || !mediaUri.hasAuthority) {
+          throw const FormatException('The post media URL is invalid.');
+        }
+        final response = await Dio().get<List<int>>(
+          mediaUri.toString(),
               options: Options(responseType: ResponseType.bytes),
-            ))
-              .data
-          : Uint8List.fromList(utf8.encode(
-              '${post.content}\n\n$_postLink',
-            ));
-      if (bytes == null || bytes.isEmpty) {
+        );
+        final responseBytes = response.data;
+        if (responseBytes == null) {
+          throw StateError('The post file is empty');
+        }
+        bytes = Uint8List.fromList(responseBytes);
+      }
+      if (bytes.isEmpty) {
         throw StateError('The post file is empty');
       }
-      await FileSaver.instance.saveFile(
-        name: 'conect_post_${post.id}',
-        bytes: Uint8List.fromList(bytes),
-        fileExtension: extension,
+      final fileName =
+          'conect_post_${post.id.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_')}';
+      final mimeType = _downloadMimeType(extension);
+      final savedPath = await FileSaver.instance.saveAs(
+        name: fileName,
+        bytes: bytes,
+        fileExtension: extension.replaceAll(RegExp(r'[^A-Za-z0-9]'), ''),
+        mimeType: mimeType,
+        customMimeType:
+            extension.toLowerCase() == 'mov' ? 'video/quicktime' : null,
       );
+      if (savedPath == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Download canceled')),
+          );
+        }
+        return;
+      }
+      await DownloadNotificationService.showComplete(fileName);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Post downloaded')),
+          const SnackBar(content: Text('Post saved to your selected folder')),
         );
       }
     } catch (error) {
@@ -933,6 +1004,35 @@ class _PostCardState extends ConsumerState<_PostCard> {
           SnackBar(content: Text('Could not download post: $error')),
         );
       }
+    }
+  }
+
+  MimeType _downloadMimeType(String extension) {
+    switch (extension.toLowerCase()) {
+      case 'jpg':
+      case 'jpeg':
+        return MimeType.jpeg;
+      case 'png':
+        return MimeType.png;
+      case 'gif':
+        return MimeType.gif;
+      case 'webp':
+        return MimeType.webp;
+      case 'heic':
+        return MimeType.heic;
+      case 'mp4':
+      case 'm4v':
+        return MimeType.mp4Video;
+      case 'webm':
+        return MimeType.webm;
+      case 'avi':
+        return MimeType.avi;
+      case 'txt':
+        return MimeType.text;
+      case 'mov':
+        return MimeType.custom;
+      default:
+        return MimeType.other;
     }
   }
 
@@ -1125,6 +1225,7 @@ class _PostCardState extends ConsumerState<_PostCard> {
         key: ValueKey(mediaUrl),
         url: mediaUrl,
         scrollController: widget.scrollController,
+        schoolOptimized: widget.schoolOptimized,
       );
     }
 
@@ -1700,11 +1801,13 @@ class _PostCardState extends ConsumerState<_PostCard> {
 class _VideoPlayerWidget extends StatefulWidget {
   final String url;
   final ScrollController scrollController;
+  final bool schoolOptimized;
 
   const _VideoPlayerWidget({
     super.key,
     required this.url,
     required this.scrollController,
+    required this.schoolOptimized,
   });
 
   @override
@@ -1715,6 +1818,7 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
   static _VideoPlayerWidgetState? _activeVideo;
   static final Set<_VideoPlayerWidgetState> _instances = {};
   static bool _isFeedActive = true;
+  static Future<void> _playbackQueue = Future<void>.value();
 
   Timer? _scrollCheckTimer;
   Timer? _controlsHideTimer;
@@ -1730,6 +1834,7 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
   bool _wasBuffering = false;
   bool _showControls = true;
   bool _feedIsActive = true;
+  bool _isMuted = false;
 
   @override
   void initState() {
@@ -1737,8 +1842,26 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
     _feedIsActive = _isFeedActive;
     _instances.add(this);
     widget.scrollController.addListener(_handleScroll);
+    if (widget.schoolOptimized) {
+      _isMuted = true;
+      SchoolFeedPlayback.addListener(_handleSchoolFeedActiveChanged);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _handleScroll());
   }
+
+  void _handleSchoolFeedActiveChanged(bool active) {
+    if (!mounted || !widget.schoolOptimized) return;
+    if (active) {
+      _handleScroll();
+    } else {
+      _scrollCheckTimer?.cancel();
+      _scrollCheckTimer = null;
+      unawaited(_pauseForNavigation());
+    }
+  }
+
+  bool get _canPlay =>
+      _feedIsActive && (!widget.schoolOptimized || SchoolFeedPlayback.isActive);
 
   static void setFeedActive(bool active) {
     _isFeedActive = active;
@@ -1759,7 +1882,10 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
     bool startPlaying = false,
     bool forcePlayback = false,
   }) async {
-    if (_controllerInitialized || !mounted || !_isNearViewport()) return;
+    if (_controllerInitialized ||
+        !mounted ||
+        !_isNearViewport() ||
+        (widget.schoolOptimized && !_isVisibleEnough())) return;
     setState(() {
       _controllerInitialized = true;
       _loading = true;
@@ -1781,15 +1907,29 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
         _ctrl = controller;
         controller.addListener(_handleControllerChange);
         try {
-          await controller.initialize();
+          final initialization = controller.initialize();
+          if (widget.schoolOptimized) {
+            await initialization.timeout(const Duration(seconds: 25));
+          } else {
+            await initialization;
+          }
+          if (!mounted) {
+            controller
+              ..removeListener(_handleControllerChange)
+              ..dispose();
+            return;
+          }
+          if (widget.schoolOptimized) {
+            await controller.setVolume(_isMuted ? 0 : 1);
+          }
           await controller.setLooping(true);
           initialized = true;
           break;
         } catch (_) {
-          if (!mounted) return;
           controller
             ..removeListener(_handleControllerChange)
             ..dispose();
+          if (!mounted) return;
         }
       }
 
@@ -1799,10 +1939,11 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
         _ready = true;
         _loading = false;
       });
-      if (_playWhenReady &&
-          !_userPaused &&
-          _feedIsActive &&
-          _isVisibleEnough()) {
+      if (widget.schoolOptimized && !_isNearViewport()) {
+        _releaseController();
+        return;
+      }
+      if (_playWhenReady && !_userPaused && _canPlay && _isVisibleEnough()) {
         await _activatePlayback(force: _forcePlayWhenReady);
       }
       _playWhenReady = false;
@@ -1887,7 +2028,7 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
     _scrollCheckTimer = Timer(const Duration(milliseconds: 80), () {
       _scrollCheckTimer = null;
       if (!mounted) return;
-      if (!_feedIsActive) {
+      if (!_canPlay) {
         _pauseForNavigation();
         return;
       }
@@ -1901,7 +2042,13 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
         }
       } else if (_activeVideo == this) {
         _pauseForNavigation();
-      } else if (!_controllerInitialized &&
+      } else if (widget.schoolOptimized &&
+          _controllerInitialized &&
+          !_loading &&
+          !_isNearViewport()) {
+        _releaseController();
+      } else if (!widget.schoolOptimized &&
+          !_controllerInitialized &&
           !_loadFailed &&
           _isNearViewport()) {
         _initializeController();
@@ -1941,7 +2088,8 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
         viewportObject.localToGlobal(Offset.zero) & viewportObject.size;
     final visibleRect = videoRect.intersect(viewportRect);
     if (visibleRect.isEmpty || videoRect.height <= 0) return false;
-    return visibleRect.height / videoRect.height >= 0.5;
+    return visibleRect.height / videoRect.height >=
+        (widget.schoolOptimized ? 0.6 : 0.5);
   }
 
   double _distanceFromViewportCenter() {
@@ -1965,24 +2113,89 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
     return (videoCenter - viewportCenter).abs();
   }
 
-  Future<void> _activatePlayback({bool force = false}) async {
-    if (!_feedIsActive || !_ready || !_isVisibleEnough()) return;
+  Future<void> _activatePlayback({bool force = false}) {
+    if (!widget.schoolOptimized) {
+      return _activatePlaybackImmediately(force: force);
+    }
+
+    final operation = _playbackQueue.then((_) async {
+      if (!_canPlay || !_ready || !_isVisibleEnough() || _userPaused) return;
+
+      final current = _activeVideo;
+      if (current != null && current != this && current.mounted) {
+        if (!force &&
+            current._isVisibleEnough() &&
+            current._distanceFromViewportCenter() <=
+                _distanceFromViewportCenter()) {
+          return;
+        }
+        await current._pauseImmediately();
+      }
+
+      if (!_canPlay || !_ready || !_isVisibleEnough() || _userPaused) return;
+      _activeVideo = this;
+      await _ctrl.play();
+    });
+    _playbackQueue = operation.catchError((Object _) {});
+    return operation;
+  }
+
+  Future<void> _activatePlaybackImmediately({bool force = false}) async {
+    if (!_canPlay || !_ready || !_isVisibleEnough()) return;
 
     final current = _activeVideo;
     if (current != null && current != this && current.mounted) {
       if (!force &&
           current._isVisibleEnough() &&
-          current._distanceFromViewportCenter() <= _distanceFromViewportCenter()) {
+          current._distanceFromViewportCenter() <=
+              _distanceFromViewportCenter()) {
         return;
       }
-      await current._pauseForNavigation();
+      await current._pauseImmediately();
     }
 
     _activeVideo = this;
     await _ctrl.play();
   }
 
-  Future<void> _pauseForNavigation() async {
+  void _releaseController() {
+    if (!_controllerInitialized || _loading) return;
+    if (_activeVideo == this) _activeVideo = null;
+    final controller = _ctrl;
+    controller
+      ..removeListener(_handleControllerChange)
+      ..dispose();
+    _controllerInitialized = false;
+    _ready = false;
+    _loading = false;
+    _loadFailed = false;
+    _playWhenReady = false;
+    _forcePlayWhenReady = false;
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _toggleMute() async {
+    if (!_controllerInitialized || !_ready) return;
+    _isMuted = !_isMuted;
+    await _ctrl.setVolume(_isMuted ? 0 : 1);
+    if (mounted) setState(() {});
+  }
+
+  String _formatDuration(Duration duration) {
+    String twoDigits(int value) => value.toString().padLeft(2, '0');
+    final minutes = duration.inMinutes;
+    final seconds = duration.inSeconds.remainder(60);
+    return '${twoDigits(minutes)}:${twoDigits(seconds)}';
+  }
+
+  Future<void> _pauseForNavigation() {
+    if (!widget.schoolOptimized) return _pauseImmediately();
+    final operation = _playbackQueue.then((_) => _pauseImmediately());
+    _playbackQueue = operation.catchError((Object _) {});
+    return operation;
+  }
+
+  Future<void> _pauseImmediately() async {
     if (_activeVideo == this) _activeVideo = null;
     if (_controllerInitialized && _ready && _ctrl.value.isPlaying) {
       await _ctrl.pause();
@@ -2002,7 +2215,8 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
           RegExp(r'\.(mp4|mov|webm|avi)$', caseSensitive: false),
           '.m3u8',
         );
-    final hlsPath = '${uri.path.substring(0, transformStart)}sp_auto/$mediaPath';
+    final hlsPath =
+        '${uri.path.substring(0, transformStart)}sp_auto/$mediaPath';
     return uri.replace(path: hlsPath);
   }
 
@@ -2035,8 +2249,11 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
     _controlsHideTimer?.cancel();
     _instances.remove(this);
     widget.scrollController.removeListener(_handleScroll);
+    if (widget.schoolOptimized) {
+      SchoolFeedPlayback.removeListener(_handleSchoolFeedActiveChanged);
+    }
     if (_activeVideo == this) _activeVideo = null;
-    if (_controllerInitialized) {
+    if (_controllerInitialized && (!widget.schoolOptimized || !_loading)) {
       _ctrl
         ..removeListener(_handleControllerChange)
         ..dispose();
@@ -2077,15 +2294,22 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
       );
     }
 
+    final sourceAspectRatio = _ctrl.value.aspectRatio;
+    final aspectRatio = widget.schoolOptimized &&
+            sourceAspectRatio.isFinite &&
+            sourceAspectRatio >= 0.4 &&
+            sourceAspectRatio <= 2.5
+        ? sourceAspectRatio
+        : 16 / 9;
     return AspectRatio(
-      aspectRatio: 16 / 9,
+      aspectRatio: aspectRatio,
       child: Stack(
         fit: StackFit.expand,
         children: [
           const ColoredBox(color: Colors.black),
           ClipRect(
             child: FittedBox(
-              fit: BoxFit.cover,
+              fit: widget.schoolOptimized ? BoxFit.contain : BoxFit.cover,
               child: SizedBox(
                 width: _ctrl.value.size.width,
                 height: _ctrl.value.size.height,
@@ -2103,7 +2327,7 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
               onTap: _onVideoTap,
             ),
           ),
-          if (_showControls)
+          if (_showControls) ...[
             Center(
               child: Material(
                 color: Colors.black.withValues(alpha: 0.58),
@@ -2121,6 +2345,52 @@ class _VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
                 ),
               ),
             ),
+            if (widget.schoolOptimized)
+              Positioned(
+                left: 8,
+                right: 8,
+                bottom: 8,
+                child: ValueListenableBuilder<VideoPlayerValue>(
+                  valueListenable: _ctrl,
+                  builder: (context, value, _) => Row(
+                    children: [
+                      IconButton(
+                        tooltip: _isMuted ? 'Unmute video' : 'Mute video',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: _toggleMute,
+                        icon: Icon(
+                          _isMuted ? Icons.volume_off : Icons.volume_up,
+                          color: Colors.white,
+                        ),
+                      ),
+                      Text(
+                        _formatDuration(value.position),
+                        style:
+                            const TextStyle(color: Colors.white, fontSize: 11),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: VideoProgressIndicator(
+                          _ctrl,
+                          allowScrubbing: true,
+                          colors: const VideoProgressColors(
+                            playedColor: Colors.white,
+                            bufferedColor: Colors.white54,
+                            backgroundColor: Colors.white24,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        _formatDuration(value.duration),
+                        style:
+                            const TextStyle(color: Colors.white, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
         ],
       ),
     );

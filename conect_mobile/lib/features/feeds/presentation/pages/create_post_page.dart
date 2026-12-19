@@ -26,6 +26,7 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
   final _contentCtrl = TextEditingController();
   final _tagsCtrl = TextEditingController();
   final _locationCtrl = TextEditingController();
+  final ValueNotifier<double> _schoolUploadProgress = ValueNotifier<double>(0);
 
   String _category = 'ALL';
   bool _isLoading = false;
@@ -50,6 +51,7 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
     _contentCtrl.dispose();
     _tagsCtrl.dispose();
     _locationCtrl.dispose();
+    _schoolUploadProgress.dispose();
     _videoController?.dispose();
     super.dispose();
   }
@@ -155,8 +157,14 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
         if (_isVideo) {
           mediaUrl = await VideoUploadService.uploadVideo(
             file: _mediaFile!,
+            schoolOnly: _isSchoolCampusUser,
             onProgress: (p) {
-              if (mounted) setState(() => _uploadProgress = p);
+              if (!mounted) return;
+              if (_isSchoolCampusUser) {
+                _schoolUploadProgress.value = p;
+              } else {
+                setState(() => _uploadProgress = p);
+              }
             },
           );
         } else {
@@ -180,11 +188,10 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
         if (success) {
           final user = ref.read(authProvider).user;
           if (user != null && user.id.isNotEmpty) {
-            final isCollege =
-                user.institutionType.toUpperCase() == 'COLLEGE' ||
+            final isCollege = user.institutionType.toUpperCase() == 'COLLEGE' ||
                     user.role.toUpperCase().startsWith('COLLEGE_');
-            final ownerId = user.id.startsWith('SCHOOL:') ||
-                    user.id.startsWith('COLLEGE:')
+            final ownerId =
+                user.id.startsWith('SCHOOL:') || user.id.startsWith('COLLEGE:')
                 ? user.id
                 : '${isCollege ? 'COLLEGE' : 'SCHOOL'}:${user.id}';
             ref.invalidate(profilePostsNotifierProvider(ownerId));
@@ -204,12 +211,23 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
         );
       }
     } finally {
-      if (mounted)
+      if (mounted) {
+        if (_isSchoolCampusUser) _schoolUploadProgress.value = 0;
         setState(() {
           _isLoading = false;
           _uploadProgress = 0;
         });
     }
+  }
+  }
+
+  bool get _isSchoolCampusUser {
+    final user = ref.read(authProvider).user;
+    final role = user?.role.toUpperCase() ?? '';
+    return user != null &&
+        role != 'SUPER_ADMIN' &&
+        !role.startsWith('COLLEGE_') &&
+        user.institutionType.toUpperCase() != 'COLLEGE';
   }
 
   @override
@@ -255,12 +273,18 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
                 padding: const EdgeInsets.symmetric(horizontal: 20),
               ),
               child: _isLoading
-                  ? SizedBox(
+                  ? ValueListenableBuilder<double>(
+                      valueListenable: _schoolUploadProgress,
+                      builder: (context, schoolProgress, _) {
+                        final progress = _isSchoolCampusUser
+                            ? schoolProgress
+                            : _uploadProgress;
+                        return SizedBox(
                       width: _isVideo ? 42 : 18,
-                      child: _isVideo && _uploadProgress > 0
+                          child: _isVideo && progress > 0
                           ? Center(
                               child: Text(
-                                '${(_uploadProgress * 100).round()}%',
+                                    '${(progress * 100).round()}%',
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 12,
@@ -269,15 +293,17 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
                               ),
                             )
                           : const Center(
-                              child: const SizedBox(
+                                  child: SizedBox(
                                 width: 18,
                                 height: 18,
-                                child: const CircularProgressIndicator(
+                                    child: CircularProgressIndicator(
                                   color: Colors.white,
                                   strokeWidth: 2,
                                 ),
                               ),
                             ),
+                        );
+                      },
                     )
                   : const Text('Publish',
                       style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -338,8 +364,8 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
                           color: Theme.of(context).colorScheme.onSurface),
                       decoration: InputDecoration(
                         hintText: 'What\'s happening on campus?',
-                        hintStyle: TextStyle(
-                            fontSize: 18, color: AppColors.textMuted),
+                        hintStyle:
+                            TextStyle(fontSize: 18, color: AppColors.textMuted),
                         border: InputBorder.none,
                         filled: false,
                         contentPadding: EdgeInsets.zero,
@@ -402,8 +428,7 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
                                 Image.memory(_mediaBytes!, fit: BoxFit.cover)
                               else
                                 const Center(
-                                    child:
-                                        const CircularProgressIndicator()),
+                                    child: const CircularProgressIndicator()),
 
                               // Play/Pause button for video
                               if (_isVideo &&

@@ -7,6 +7,7 @@ import '../../../../core/theme/theme_tokens.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../admin/data/models/timetable_model.dart';
 import '../../../../shared/timetable_pdf_export.dart';
+import '../../../../shared/widgets/weekly_timetable_grid.dart';
 import '../providers/homework_providers.dart';
 
 class TeacherTimetablePage extends ConsumerStatefulWidget {
@@ -394,8 +395,26 @@ class _TeacherTimetablePageState extends ConsumerState<TeacherTimetablePage> {
                       message:
                           'There are no timetable entries assigned to you for this day.',
                     )
+                  else if (_showWeekly)
+                    WeeklyTimetableGrid(
+                      entries: dayEntries
+                          .map((entry) => <String, dynamic>{
+                                'dayOfWeek': entry.dayOfWeek,
+                                'period': entry.period,
+                                'startTime': entry.startTime,
+                                'endTime': entry.endTime,
+                                'subject': entry.subject,
+                                // The shared parent grid displays this detail
+                                // beneath the subject; for teachers it is the
+                                // assigned class rather than the teacher name.
+                                'teacherName': entry.classLabel,
+                              })
+                          .toList(),
+                      theme: t,
+                      className: 'Assigned Classes',
+                    )
                   else
-                    _buildTimetableTable(dayEntries, showDay: _showWeekly),
+                    _buildTimetableTable(dayEntries, showDay: false),
                 ],
               ),
             );

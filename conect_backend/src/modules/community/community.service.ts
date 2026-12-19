@@ -141,6 +141,13 @@ export class CommunityService {
           author: { select: { id: true, name: true, role: true, avatarUrl: true } },
           school: { select: { name: true } },
           _count: { select: { reactions: true, comments: true } },
+          // Feed refresh must restore the current School user's persisted
+          // reaction. College identities live in a separate database and
+          // must never be matched against School user IDs.
+          reactions: {
+            where: { userId: actor.source === 'SCHOOL' ? actor.id : '' },
+            select: { type: true },
+          },
         },
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         take: queryTake,
@@ -207,7 +214,9 @@ export class CommunityService {
         clapCount: post._count.reactions,
         commentCount: post._count.comments,
         repostCount: 0,
-        clapped: false,
+        clapped: actor.source === 'SCHOOL' && post.reactions.length > 0,
+        myReaction:
+          actor.source === 'SCHOOL' ? post.reactions[0]?.type ?? null : null,
         reposted: false,
         createdAt: post.createdAt,
         school: post.school,

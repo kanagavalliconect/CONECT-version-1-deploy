@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../shared/widgets/app_drawer.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../providers/chat_provider.dart';
 
@@ -15,6 +16,7 @@ class ChatListPage extends ConsumerStatefulWidget {
 }
 
 class _ChatListPageState extends ConsumerState<ChatListPage> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final TextEditingController _searchController = TextEditingController();
 
   String _selectedRole = 'ALL';
@@ -132,18 +134,23 @@ class _ChatListPageState extends ConsumerState<ChatListPage> {
     final contactsAsync = ref.watch(contactsProvider);
     final threadsAsync = ref.watch(threadsProvider);
     final unreadAsync = ref.watch(unreadCountProvider);
+    final isAdmin = ref.watch(authProvider).user?.role.toUpperCase() == 'ADMIN';
 
     return Scaffold(
+      key: _scaffoldKey,
+      drawer: isAdmin ? const AppDrawer() : null,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.primary,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(
-            Icons.arrow_back,
+            Icons.menu,
             color: Colors.white,
           ),
-          onPressed: () => _goBack(context),
+          onPressed: isAdmin
+              ? () => _scaffoldKey.currentState?.openDrawer()
+              : () => _goBack(context),
         ),
         title: Row(
           children: [

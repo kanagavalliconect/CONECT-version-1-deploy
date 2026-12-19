@@ -264,9 +264,31 @@ export class FeedsController {
     @CurrentUser() user: JwtUser,
     @Body() dto: CreatePostDto,
   ) {
-    const mediaUrl = dto.mediaUrl
-      ? await feedR2Storage.uploadDataUri(dto.mediaUrl, user.id, 'feeds', 'post-image')
-      : undefined;
+    let mediaUrl: string | undefined;
+    if (dto.mediaUrl) {
+      const submittedMediaUrl = dto.mediaUrl.trim();
+      if (submittedMediaUrl.startsWith('data:')) {
+        mediaUrl = await feedR2Storage.uploadDataUri(
+          submittedMediaUrl,
+          user.id,
+          'feeds',
+          'post-image',
+        );
+      } else {
+        // Videos are uploaded by /feeds/upload-video before post creation.
+        // That endpoint returns a public URL, which should be saved directly
+        // instead of being parsed as an image data URI.
+        try {
+          const parsedMediaUrl = new URL(submittedMediaUrl);
+          if (!['http:', 'https:'].includes(parsedMediaUrl.protocol)) {
+            throw new Error('Unsupported media URL protocol');
+          }
+          mediaUrl = parsedMediaUrl.toString();
+        } catch {
+          throw new BadRequestException('Post media URL is invalid');
+        }
+      }
+    }
     return this.feeds.createPost(
       user,
       dto.content,
@@ -284,7 +306,35 @@ export class FeedsController {
 
   @Post('upload-video')
   @UseInterceptors(
-    FileInterceptor('file', { storage: feedMediaStorage }),
+    FileInterceptor('file', {
+      storage: feedMediaStorage,
+      fileFilter: (request, file, callback) => {
+        const role = String(request.user?.role ?? '').toUpperCase();
+        // Keep College and platform-admin upload behavior unchanged. School
+        // roles can upload only formats supported by the School feed player.
+        if (role.startsWith('COLLEGE_') || role === 'SUPER_ADMIN') {
+          return callback(null, true);
+        }
+
+        const extension = file.originalname.toLowerCase().split('.').pop();
+        const allowedMimeTypes: Record<string, string[]> = {
+          mp4: ['video/mp4'],
+          mov: ['video/quicktime', 'video/x-quicktime'],
+          webm: ['video/webm'],
+          avi: ['video/x-msvideo', 'video/avi'],
+        };
+        const acceptedTypes = extension ? allowedMimeTypes[extension] : null;
+        if (!acceptedTypes || !acceptedTypes.includes(file.mimetype.toLowerCase())) {
+          return callback(
+            new BadRequestException(
+              'School feed videos must be MP4, MOV, WEBM, or AVI files.',
+            ),
+            false,
+          );
+        }
+        callback(null, true);
+      },
+    }),
   )
   async uploadVideo(
     @UploadedFile() file: Express.Multer.File,

@@ -1,8 +1,7 @@
 name: conect_mobile
 description: Conect - Digital Campus ERP
 publish_to: 'none'
-version: 1.0.0+1
-
+version: 1.0.1+6
 environment:
   sdk: '>=3.3.0 <4.0.0'
 
@@ -15,6 +14,7 @@ dependencies:
   flutter_chess_board: ^1.0.1
   file_picker: ^11.0.3
   file_saver: ^0.3.1
+  flutter_local_notifications: ^19.5.0
   image_picker: ^1.1.2
   image_cropper: 12.2.1
   video_player: ^2.9.1

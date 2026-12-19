@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:dio/dio.dart';
 
 import '../../../../core/network/dio_client.dart';
 import '../../data/models/post_model.dart';
@@ -311,8 +312,10 @@ class FeedsNotifier extends StateNotifier<AsyncValue<FeedState>> {
       }
 
       return true;
-    } catch (_) {
-      return false;
+    } on DioException catch (error) {
+      throw DioClient.handleError(error);
+    } catch (error, stackTrace) {
+      Error.throwWithStackTrace(error, stackTrace);
     }
   }
 

@@ -230,6 +230,9 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
           children: [
             Expanded(
               child: ListView(
+                key: role == 'ADMIN'
+                    ? const PageStorageKey<String>('school-admin-drawer-scroll')
+                    : null,
                 padding: EdgeInsets.zero,
                 physics: role == 'ADMIN'
                     ? const ClampingScrollPhysics()
@@ -458,12 +461,6 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
                           Icons.menu_book_rounded,
                           'Subject Management',
                           '/admin/subjects',
-                        ),
-                        _entry(
-                          Icons.assignment_rounded,
-                          'Homework',
-                          '/admin/homework',
-                          moduleKey: 'homework',
                         ),
                         _entry(
                           Icons.assignment_rounded,

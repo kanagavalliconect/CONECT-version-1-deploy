@@ -70,6 +70,9 @@ class _SuperAdminShellState extends ConsumerState<SuperAdminShell> {
       location: location,
       child: Scaffold(
         key: SuperAdminShell.shellScaffoldKey,
+        onDrawerChanged: SchoolNavigationHistory.isSchoolRole(user?.role)
+            ? SchoolBackNavigationScope.setDrawerOpen
+            : null,
         backgroundColor: tokens.background,
         drawer: showDrawer
             ? _buildDrawer(context, location, width: _drawerWidth(screenWidth))

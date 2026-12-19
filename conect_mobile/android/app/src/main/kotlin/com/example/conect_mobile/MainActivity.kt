@@ -1,5 +1,5 @@
-package com.example.conect_mobile
-
+package com.globconect.conect
+import com.globconect.conect.R
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager

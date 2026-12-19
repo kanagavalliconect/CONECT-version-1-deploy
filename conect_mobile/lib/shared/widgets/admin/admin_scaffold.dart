@@ -26,15 +26,22 @@ class AdminScaffold extends ConsumerWidget {
     final location = GoRouterState.of(context).uri.path;
     final info = _infoFor(location);
     final isSchoolStore = location == '/admin/store';
+    final user = ref.watch(authProvider).user;
 
     final width = MediaQuery.sizeOf(context).width;
     final isMobile = width < 600;
+    final useSchoolDesktopNavigation = width >= 1024 &&
+        user?.role.toUpperCase() == 'ADMIN' &&
+        (user?.institutionType ?? 'SCHOOL').toUpperCase() != 'COLLEGE';
 
     return SchoolBackNavigationScope(
-      role: ref.watch(authProvider).user?.role,
+      role: user?.role,
       location: location,
       child: Scaffold(
         key: scaffoldKey,
+        onDrawerChanged: SchoolNavigationHistory.isSchoolRole(user?.role)
+            ? SchoolBackNavigationScope.setDrawerOpen
+            : null,
         backgroundColor: t.background,
         drawer: const AppDrawer(),
         appBar: isSchoolStore
@@ -103,7 +110,85 @@ class AdminScaffold extends ConsumerWidget {
               ),
         body: ColoredBox(
           color: t.background,
-          child: child,
+          child: useSchoolDesktopNavigation
+              ? Row(
+                  children: [
+                    SizedBox(
+                      width: 264,
+                      child: ColoredBox(
+                        color: t.surface,
+                        child: SafeArea(
+                          top: false,
+                          child: ListView(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 12,
+                            ),
+                            children: [
+                              Padding(
+                                padding:
+                                    const EdgeInsets.fromLTRB(14, 8, 14, 12),
+                                child: Text(
+                                  user?.schoolName ?? 'School',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: t.textMuted,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              for (final item in adminNavItems)
+                                ListTile(
+                                  leading: Icon(
+                                    item.icon,
+                                    color: adminIsActive(location, item.path)
+                                        ? t.primary
+                                        : t.textMuted,
+                                  ),
+                                  title: Text(
+                                    item.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: adminIsActive(location, item.path)
+                                          ? t.primary
+                                          : t.textPrimary,
+                                      fontWeight:
+                                          adminIsActive(location, item.path)
+                                              ? FontWeight.w800
+                                              : FontWeight.w600,
+                                    ),
+                                  ),
+                                  selected: adminIsActive(location, item.path),
+                                  selectedTileColor:
+                                      t.primary.withValues(alpha: 0.08),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  onTap: () => context.push(
+                                      item.path == '/admin/settings'
+                                          ? '/admin/account'
+                                          : item.path),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 1600),
+                          child: child,
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              : child,
         ),
       ),
     );
