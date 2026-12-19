@@ -121,21 +121,23 @@ class _SubjectListPageState extends ConsumerState<SubjectListPage> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withOpacity(0.08),
+                    color: Colors.white.withOpacity(0.14),
                     borderRadius: BorderRadius.circular(30),
+                    border: Border.all(
+                        color: Colors.white.withOpacity(0.22)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.cloud_upload_rounded,
-                          size: 17, color: AppColors.primary),
+                          size: 17, color: Colors.white),
                       const SizedBox(width: 6),
                       Text(
                         'Import',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.primary,
+                          color: Colors.white,
                         ),
                       ),
                     ],
@@ -264,37 +266,48 @@ class _SubjectListPageState extends ConsumerState<SubjectListPage> {
           ),
         ],
       ),
-      child: TextField(
-        controller: _searchController,
-        onChanged: (_) => setState(() {}),
-        cursorColor: AppColors.primary,
-        style: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: AppColors.textPrimary,
-        ),
-        decoration: InputDecoration(
-          hintText: 'Search subject name or code...',
-          hintStyle: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-            color: AppColors.textMuted,
+      child: Row(
+        children: [
+          Icon(Icons.search_rounded,
+              color: AppColors.primary, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: TextField(
+              controller: _searchController,
+              onChanged: (_) => setState(() {}),
+              cursorColor: AppColors.primary,
+              maxLines: 1,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+              decoration: InputDecoration(
+                hintText: 'Search subject name or code...',
+                hintStyle: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textMuted,
+                ),
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                isDense: true,
+              ),
+            ),
           ),
-          prefixIcon: Icon(Icons.search_rounded,
-              color: AppColors.primary, size: 22),
-          suffixIcon: _searchController.text.isNotEmpty
-              ? IconButton(
-                  onPressed: () {
-                    _searchController.clear();
-                    setState(() {});
-                  },
-                  icon: const Icon(Icons.close_rounded,
-                      size: 18, color: AppColors.textMuted),
-                )
-              : null,
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(vertical: 16),
-        ),
+          if (_searchController.text.isNotEmpty)
+            GestureDetector(
+              onTap: () {
+                _searchController.clear();
+                setState(() {});
+              },
+              child: Container(
+                padding: const EdgeInsets.all(6),
+                child: Icon(Icons.close_rounded,
+                    size: 18, color: AppColors.textMuted),
+              ),
+            ),
+        ],
       ),
     );
   }

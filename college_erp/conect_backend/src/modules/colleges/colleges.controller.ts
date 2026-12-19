@@ -28,8 +28,8 @@ export class CollegesController {
   // LIST + STATS + CODE UTILITIES
   // ═══════════════════════════════════════════════════
   @Get()
-  list() {
-    return this.colleges.list();
+  list(@CurrentUser() user: JwtUser) {
+    return this.colleges.list(user);
   }
 
   @Get('stats')
@@ -79,6 +79,15 @@ export class CollegesController {
     return this.colleges.updateStatus(user, id, body.status);
   }
 
+  @Delete(':id')
+  deleteCollege(
+    @CurrentUser() user: JwtUser,
+    @Param('id') id: string,
+    @Query('force') force?: string,
+  ) {
+    return this.colleges.deleteCollege(user, id, { force: force === 'true' });
+  }
+
   @Patch(':id/profile')
   updateProfile(
     @CurrentUser() user: JwtUser,
@@ -97,9 +106,37 @@ export class CollegesController {
     return this.colleges.updateModules(user, id, body.modules);
   }
 
-  // ═══════════════════════════════════════════════════
+  // ═══════════════════════════════════════════════════════
+  // ANALYTICS
+  // ══════════════════════════════════════════════════════
+  @Get('analytics/revenue')
+  analyticsRevenue(@CurrentUser() user: JwtUser) {
+    return this.colleges.analyticsRevenue(user);
+  }
+
+  @Get('analytics/modules')
+  analyticsModules(@CurrentUser() user: JwtUser) {
+    return this.colleges.analyticsModules(user);
+  }
+
+  @Get('analytics/trends')
+  analyticsTrends(@CurrentUser() user: JwtUser) {
+    return this.colleges.analyticsTrends(user);
+  }
+
+  @Get('analytics/growth')
+  analyticsGrowth(@CurrentUser() user: JwtUser) {
+    return this.colleges.analyticsGrowth(user);
+  }
+
+  @Get('analytics/weekly-insights')
+  analyticsWeeklyInsights(@CurrentUser() user: JwtUser) {
+    return this.colleges.analyticsWeeklyInsights(user);
+  }
+
+  // ══════════════════════════════════════════════════════
   // MODULE MANAGEMENT
-  // ═══════════════════════════════════════════════════
+  // ══════════════════════════════════════════════════════
   @Get('modules/catalog')
   getModuleCatalog() {
     return this.colleges.getModuleCatalog();
@@ -774,12 +811,12 @@ export class CollegesController {
     return this.colleges.recentRegistrations(user);
   }
 
-  // ═══════════════════════════════════════════════════
+  // ══════════════════════════════════════════════════════
   // DETAIL  (must be LAST so static routes above win)
-  // ════════════════════════════════════════════════════
+  // ═══════════════════════════════════════════════════════
   @Get(':id')
   @Roles('SUPER_ADMIN', 'COLLEGE_ADMIN', 'COLLEGE_FACULTY', 'COLLEGE_STUDENT', 'STUDENT', 'PARENT')
-  getById(@Param('id') id: string) {
-    return this.colleges.getById(id);
+  getById(@CurrentUser() user: JwtUser, @Param('id') id: string) {
+    return this.colleges.getById(user, id);
   }
 }

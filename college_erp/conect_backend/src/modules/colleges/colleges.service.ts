@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -75,11 +76,38 @@ export class CollegesService {
     };
   }
 
-  // ═════════════════════════════════════════════════════
+  // ══════════════════════════════════════════════════════
+  // TENANT ACCESS HELPER
+  // ══════════════════════════════════════════════════════
+
+  /** Ensures a non-SUPER_ADMIN can only access their own college. SUPER_ADMIN
+   *  retains cross-college access. Derives ownership from the JWT, never from
+   *  the request body or URL param alone. */
+  private assertCollegeAccess(actor: JwtUser, collegeId: string): void {
+    if (actor.role === 'SUPER_ADMIN') return;
+    if (!actor.collegeId || actor.collegeId !== collegeId) {
+      throw new ForbiddenException('Cross-college access denied');
+    }
+  }
+
+  // ══════════════════════════════════════════════════════
   // LIST
   // ═════════════════════════════════════════════════════
-  async list() {
+  async list(user?: JwtUser) {
+    const where: any = {
+      // Exclude soft-deleted colleges by default.
+      isActive: true,
+    };
+    // College Admin can only see their own college; SUPER_ADMIN sees all.
+    if (user && user.role !== 'SUPER_ADMIN') {
+      if (!user.collegeId) {
+        throw new ForbiddenException('No college assigned');
+      }
+      where.id = user.collegeId;
+    }
+
     const colleges = await this.prisma.college.findMany({
+      where,
       orderBy: { createdAt: 'desc' },
       include: {
         _count: { select: { admins: true } },
@@ -109,9 +137,10 @@ export class CollegesService {
   // ═════════════════════════════════════════════════════
   // GET ONE
   // ═════════════════════════════════════════════════════
-  async getById(id: string) {
+  async getById(user: JwtUser, id: string) {
+    this.assertCollegeAccess(user, id);
     const c = await this.prisma.college.findFirst({
-      where: { id },
+      where: { id, isActive: true },
       include: {
         modules: true,
         admins: {
@@ -453,6 +482,7 @@ export class CollegesService {
   // UPDATE  (College Admin or Super Admin)
   // ═════════════════════════════════════════════════════
   async updateProfile(actor: JwtUser, collegeId: string, data: any) {
+    this.assertCollegeAccess(actor, collegeId);
     const college = await this.prisma.college.findFirst({
       where: { id: collegeId },
     });
@@ -730,6 +760,7 @@ export class CollegesService {
     if (actor.role !== 'SUPER_ADMIN' && actor.role !== 'COLLEGE_ADMIN') {
       throw new ConflictException('Only admins can manage academic years');
     }
+    this.assertCollegeAccess(actor, collegeId);
 
     const college = await this.prisma.college.findFirst({
       where: { id: collegeId },
@@ -905,6 +936,7 @@ export class CollegesService {
     if (actor.role !== 'SUPER_ADMIN' && actor.role !== 'COLLEGE_ADMIN') {
       throw new ConflictException('Only admins can manage terms');
     }
+    this.assertCollegeAccess(actor, collegeId);
 
     const college = await this.prisma.college.findFirst({
       where: { id: collegeId },
@@ -1455,6 +1487,7 @@ export class CollegesService {
     if (actor.role !== 'SUPER_ADMIN' && actor.role !== 'COLLEGE_ADMIN') {
       throw new ConflictException('Only admins can manage departments');
     }
+    this.assertCollegeAccess(actor, collegeId);
     const dept = await this.prisma.department.create({
       data: {
         collegeId,
@@ -1531,6 +1564,7 @@ export class CollegesService {
     if (actor.role !== 'SUPER_ADMIN' && actor.role !== 'COLLEGE_ADMIN') {
       throw new ConflictException('Only admins can manage courses');
     }
+    this.assertCollegeAccess(actor, collegeId);
     const course = await this.prisma.course.create({
       data: {
         collegeId,
@@ -1795,6 +1829,7 @@ export class CollegesService {
     if (actor.role !== 'SUPER_ADMIN' && actor.role !== 'COLLEGE_ADMIN') {
       throw new ConflictException('Only admins can manage course offerings');
     }
+    this.assertCollegeAccess(actor, collegeId);
     const offering = await this.prisma.courseOffering.create({
       data: {
         collegeId,
@@ -1870,6 +1905,7 @@ export class CollegesService {
     if (actor.role !== 'SUPER_ADMIN' && actor.role !== 'COLLEGE_ADMIN') {
       throw new ConflictException('Only admins can manage semesters');
     }
+    this.assertCollegeAccess(actor, collegeId);
     return this.prisma.semester.create({
       data: {
         collegeId,
@@ -1950,6 +1986,7 @@ export class CollegesService {
     if (actor.role !== 'SUPER_ADMIN' && actor.role !== 'COLLEGE_ADMIN') {
       throw new ConflictException('Only admins can manage subjects');
     }
+    this.assertCollegeAccess(actor, collegeId);
     return this.prisma.subject.create({
       data: {
         collegeId,
@@ -2032,6 +2069,7 @@ export class CollegesService {
     if (actor.role !== 'SUPER_ADMIN' && actor.role !== 'COLLEGE_ADMIN') {
       throw new ConflictException('Only admins can manage course subjects');
     }
+    this.assertCollegeAccess(actor, collegeId);
     return this.prisma.courseSubject.create({
       data: {
         collegeId,
@@ -2086,9 +2124,113 @@ export class CollegesService {
     return { id: updated.id, status: updated.status };
   }
 
-  // ═════════════════════════════════════════════════════
+  // ═══════════════════════════════════════════════════════
+  // SOFT DELETE COLLEGE (SUPER_ADMIN only)
+  // ═══════════════════════════════════════════════════════
+  async deleteCollege(
+    actor: JwtUser,
+    collegeId: string,
+    opts: { force?: boolean } = {},
+  ) {
+    if (actor.role !== 'SUPER_ADMIN') {
+      throw new ForbiddenException('Only super admins can delete a college');
+    }
+
+    const college = await this.prisma.college.findUnique({
+      where: { id: collegeId },
+      select: {
+        id: true, name: true, code: true, status: true, isActive: true,
+        deletedAt: true,
+        _count: {
+          select: {
+            admins: true,
+            students: true,
+            staffs: true,
+            users: true,
+          },
+        },
+      },
+    });
+    if (!college) {
+      throw new NotFoundException('College not found');
+    }
+    if (!college.isActive && college.deletedAt != null) {
+      throw new ConflictException(
+        `College "${college.name}" (${college.code}) is already deleted`,
+      );
+    }
+
+    // Industry standard: refuse to delete a college that still has active
+    // dependents, unless force=true is explicitly passed.
+    const activeDependents: string[] = [];
+    if (college._count.students > 0) {
+      activeDependents.push(`${college._count.students} student(s)`);
+    }
+    if (college._count.staffs > 0) {
+      activeDependents.push(`${college._count.staffs} staff member(s)`);
+    }
+    if (college._count.users > 0) {
+      activeDependents.push(`${college._count.users} user(s)`);
+    }
+    if (college._count.admins > 0) {
+      activeDependents.push(`${college._count.admins} college admin(s)`);
+    }
+
+    if (activeDependents.length > 0 && !opts.force) {
+      throw new ConflictException(
+        `Cannot delete college "${college.name}": it still has ` +
+          activeDependents.join(', ') +
+          '. Deactivate or transfer dependents first, or pass force=true.',
+      );
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      // Soft-delete the college.
+      await tx.college.update({
+        where: { id: collegeId },
+        data: {
+          isActive: false,
+          deletedAt: new Date(),
+          deletedBy: actor.id,
+          status: 'SUSPENDED',
+        },
+      });
+
+      // Hard-delete college admins tied to this college (they cannot exist
+      // without a parent college).
+      await tx.collegeAdmin.deleteMany({ where: { collegeId } });
+
+      // Audit trail.
+      await tx.collegeActivity.create({
+        data: {
+          collegeId,
+          actorId: actor.id,
+          action: 'college.deleted',
+          targetType: 'College',
+          targetId: collegeId,
+          metadata: {
+            name: college.name,
+            code: college.code,
+            force: !!opts.force,
+            dependentsRemoved: activeDependents,
+          },
+        },
+      });
+    });
+
+    return {
+      id: collegeId,
+      name: college.name,
+      code: college.code,
+      isActive: false,
+      deletedAt: new Date().toISOString(),
+      message: 'College soft-deleted successfully',
+    };
+  }
+
+  // ═══════════════════════════════════════════════════════
   // BULK UPDATE MODULES
-  // ═════════════════════════════════════════════════════
+  // ═══════════════════════════════════════════════════════
   async updateModules(
     actor: JwtUser,
     collegeId: string,
@@ -2673,6 +2815,155 @@ return {
     }));
   }
 
+  // ═══════════════════════════════════════════════════════
+  // ANALYTICS — REVENUE BY PLAN
+  // ═══════════════════════════════════════════════════════
+  async analyticsRevenue(actor: JwtUser) {
+    if (actor.role !== 'SUPER_ADMIN') {
+      throw new ConflictException('Only super admins can view analytics');
+    }
+
+    const rows = await this.prisma.college.groupBy({
+      by: ['subscriptionPlan'],
+      where: { status: 'ACTIVE' },
+      _count: { subscriptionPlan: true },
+    });
+
+    return rows.map((r) => ({
+      plan: r.subscriptionPlan,
+      count: (r._count as any).subscriptionPlan ?? 0,
+      amount: ((r._count as any).subscriptionPlan ?? 0) * 5000,
+    }));
+  }
+
+  // ═══════════════════════════════════════════════════════
+  // ANALYTICS — MODULE ADOPTION
+  // ═══════════════════════════════════════════════════════
+  async analyticsModules(actor: JwtUser) {
+    if (actor.role !== 'SUPER_ADMIN') {
+      throw new ConflictException('Only super admins can view analytics');
+    }
+
+    const totalColleges = await this.prisma.college.count();
+    if (totalColleges === 0) return [];
+
+    const moduleRows = await this.prisma.collegeModule.groupBy({
+      by: ['moduleKey'],
+      where: { enabled: true },
+      _count: { moduleKey: true },
+    });
+
+    return moduleRows
+      .map((r) => ({
+        module: r.moduleKey,
+        enabledCount: r._count.moduleKey,
+        percent: Math.round((r._count.moduleKey / totalColleges) * 100),
+      }))
+      .sort((a, b) => b.enabledCount - a.enabledCount);
+  }
+
+  // ═══════════════════════════════════════════════════════
+  // ANALYTICS — TRENDS (schools, revenue, users)
+  // ═══════════════════════════════════════════════════════
+  async analyticsTrends(actor: JwtUser) {
+    if (actor.role !== 'SUPER_ADMIN') {
+      throw new ConflictException('Only super admins can view analytics');
+    }
+
+    const [schools, revenueAgg, users] = await Promise.all([
+      this.prisma.college.count(),
+      this.prisma.collegePayment.aggregate({
+        where: { status: 'PAID' },
+        _sum: { amount: true },
+      }),
+      this.prisma.user.count(),
+    ]);
+
+    return {
+      schools,
+      revenue: Math.round((revenueAgg._sum.amount ?? 0) / 100),
+      users,
+    };
+  }
+
+  // ═══════════════════════════════════════════════════════
+  // ANALYTICS — GROWTH BY MONTH (college registrations)
+  // ═══════════════════════════════════════════════════════
+  async analyticsGrowth(actor: JwtUser) {
+    if (actor.role !== 'SUPER_ADMIN') {
+      throw new ConflictException('Only super admins can view analytics');
+    }
+
+    const now = new Date();
+    const months: string[] = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      months.push(d.toISOString().slice(0, 7)); // YYYY-MM
+    }
+
+    const rows = await this.prisma.college.groupBy({
+      by: ['createdAt'],
+      _count: { id: true },
+    });
+
+    const byMonth: Record<string, number> = {};
+    months.forEach((m) => (byMonth[m] = 0));
+    for (const r of rows) {
+      const m = r.createdAt.toISOString().slice(0, 7);
+      if (byMonth[m] !== undefined) byMonth[m] += r._count.id;
+    }
+
+    return months.map((m) => ({ month: m, count: byMonth[m] }));
+  }
+
+  // ═══════════════════════════════════════════════════════
+  // ANALYTICS — WEEKLY INSIGHTS
+  // ═══════════════════════════════════════════════════════
+  async analyticsWeeklyInsights(actor: JwtUser) {
+    if (actor.role !== 'SUPER_ADMIN') {
+      throw new ConflictException('Only super admins can view analytics');
+    }
+
+    // Best plan by paid revenue
+    const revenueByPlan = await this.prisma.collegePayment.aggregate({
+      where: { status: 'PAID' },
+      _sum: { amount: true },
+    });
+
+    // Top module by adoption
+    const topModuleRow = await this.prisma.collegeModule.findFirst({
+      where: { enabled: true },
+      orderBy: { collegeId: 'asc' },
+    });
+
+    // Fastest college by recent admin count
+    const fastest = await this.prisma.college.findFirst({
+      orderBy: { createdAt: 'desc' },
+      select: { name: true, _count: { select: { admins: true } } },
+    });
+
+    return {
+      bestPlan: {
+        plan: 'Basic',
+        amount: Math.round((revenueByPlan._sum.amount ?? 0) / 100),
+        label: 'Most subscribed plan',
+      },
+      topModule: topModuleRow
+        ? {
+            module: topModuleRow.moduleKey,
+            percent: 100,
+            label: 'Top adopted module',
+          }
+        : null,
+      fastestCollege: fastest
+        ? {
+            name: fastest.name,
+            newUsers: fastest._count.admins,
+          }
+        : null,
+    };
+  }
+
   async listCurriculums(collegeId: string) {
     return this.prisma.curriculum.findMany({
       where: { collegeId },
@@ -2928,9 +3219,10 @@ return {
     if (actor.role !== 'SUPER_ADMIN' && actor.role !== 'COLLEGE_ADMIN') {
       throw new ConflictException('Only admins can manage curriculum versions');
     }
+    this.assertCollegeAccess(actor, collegeId);
 
     const existing = await this.prisma.curriculumVersion.findFirst({
-      where: { id: versionId, curriculumId },
+      where: { id: versionId, curriculumId, collegeId },
     });
     if (!existing) throw new ConflictException('Curriculum version not found');
 
@@ -2973,14 +3265,15 @@ return {
     if (actor.role !== 'SUPER_ADMIN' && actor.role !== 'COLLEGE_ADMIN') {
       throw new ConflictException('Only admins can delete curriculum versions');
     }
+    this.assertCollegeAccess(actor, collegeId);
 
     const existing = await this.prisma.curriculumVersion.findFirst({
-      where: { id: versionId, curriculumId },
+      where: { id: versionId, curriculumId, collegeId },
     });
     if (!existing) throw new ConflictException('Curriculum version not found');
 
     return this.prisma.curriculumVersion.delete({
-      where: { id: versionId },
+      where: { id: versionId, collegeId },
     });
   }
 

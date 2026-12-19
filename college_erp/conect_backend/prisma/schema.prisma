@@ -135,6 +135,9 @@ model College {
   subscriptionStart    DateTime?
   subscriptionEnd      DateTime?
   status               String          @default("PENDING")
+  isActive             Boolean         @default(true)
+  deletedAt            DateTime?
+  deletedBy            String?
   createdAt            DateTime        @default(now())
   updatedAt            DateTime        @updatedAt
 
@@ -532,7 +535,7 @@ model Subject {
   collegeId String
   college   College  @relation(fields: [collegeId], references: [id], onDelete: Cascade)
   name      String
-  code      String   @unique
+  code      String
   type      String
   credits   Int      @default(3)
   isActive  Boolean  @default(true)

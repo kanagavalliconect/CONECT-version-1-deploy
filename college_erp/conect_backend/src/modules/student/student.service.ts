@@ -1547,6 +1547,7 @@ export class StudentService {
       try {
         const existing = await this.prisma.student.findFirst({
           where: {
+            collegeId,
             OR: [{ studentId }, { admissionNo }, ...(email ? [{ email }] : [])],
           },
           select: { id: true, studentId: true },

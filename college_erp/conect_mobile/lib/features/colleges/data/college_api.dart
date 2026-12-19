@@ -89,6 +89,10 @@ class CollegeApi {
     await _dio.post('/colleges/$id/status', data: {'status': status});
   }
 
+  Future<void> deleteCollege(String id, {bool force = false}) async {
+    await _dio.delete('/colleges/$id', queryParameters: {'force': force ? 'true' : 'false'});
+  }
+
   // ─────────────────────────────────────────────────────────────
   // MODULES
   // ─────────────────────────────────────────────────────────────

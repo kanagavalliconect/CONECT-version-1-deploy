@@ -56,25 +56,34 @@ export class SubjectService {
     });
   }
 
-  async getById(id: string) {
+  async getById(user: JwtUser, id: string) {
     const s = await this.prisma.subject.findUnique({ where: { id } });
     if (!s) throw new NotFoundException('Subject not found');
+    if (user.role !== 'SUPER_ADMIN' && s.collegeId !== user.collegeId) {
+      throw new ForbiddenException('Cross-college access denied');
+    }
     return s;
   }
 
-  async update(id: string, body: any) {
+  async update(user: JwtUser, id: string, body: any) {
     const existing = await this.prisma.subject.findUnique({
       where: { id },
     });
     if (!existing) throw new NotFoundException('Subject not found');
+    if (user.role !== 'SUPER_ADMIN' && existing.collegeId !== user.collegeId) {
+      throw new ForbiddenException('Cross-college access denied');
+    }
     return this.prisma.subject.update({ where: { id }, data: body });
   }
 
-  async delete(id: string) {
+  async delete(user: JwtUser, id: string) {
     const existing = await this.prisma.subject.findUnique({
       where: { id },
     });
     if (!existing) throw new NotFoundException('Subject not found');
+    if (user.role !== 'SUPER_ADMIN' && existing.collegeId !== user.collegeId) {
+      throw new ForbiddenException('Cross-college access denied');
+    }
     return this.prisma.subject.delete({ where: { id } });
   }
 
@@ -214,11 +223,10 @@ export class SubjectService {
         isActiveRaw !== 'false' && isActiveRaw !== '0' && isActiveRaw !== 'no';
 
       try {
-        // `code` is globally unique; also unique per (collegeId, code) and
-        // (collegeId, name). A code owned by another college must not be
-        // silently reassigned, so it is reported as an error.
+        // `code` and `name` are unique per college only (tenant isolation).
+        // Another college owning the same code must not block this college.
         const existing = await this.prisma.subject.findFirst({
-          where: { OR: [{ code }, { collegeId, name }] },
+          where: { OR: [{ collegeId, code }, { collegeId, name }] },
           select: { id: true, code: true, collegeId: true },
         });
 

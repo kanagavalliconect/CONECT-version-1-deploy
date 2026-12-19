@@ -43,18 +43,18 @@ export class SubjectController {
   }
 
   @Get(':id')
-  getById(@Param('id') id: string) {
-    return this.subjectService.getById(id);
+  getById(@CurrentUser() user: JwtUser, @Param('id') id: string) {
+    return this.subjectService.getById(user, id);
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() body: any) {
-    return this.subjectService.update(id, body);
+  update(@CurrentUser() user: JwtUser, @Param('id') id: string, @Body() body: any) {
+    return this.subjectService.update(user, id, body);
   }
 
   @Delete(':id')
-  delete(@Param('id') id: string) {
-    return this.subjectService.delete(id);
+  delete(@CurrentUser() user: JwtUser, @Param('id') id: string) {
+    return this.subjectService.delete(user, id);
   }
 
   // ═════════════════════════════════════════════════════════════
