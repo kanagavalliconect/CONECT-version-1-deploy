@@ -245,9 +245,11 @@ export class AuthService {
     isCollegeAdmin: boolean = false,
   ) {
     const payload = { sub: userId, email, role, collegeId };
-    const accessToken = await this.jwt.signAsync(payload, { expiresIn: '15m' });
+    const accessToken = await this.jwt.signAsync(payload, {
+      expiresIn: process.env.JWT_EXPIRES_IN || '365d',
+    });
     const refreshToken = await this.jwt.signAsync(payload, {
-      expiresIn: '30d',
+      expiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '365d',
     });
 
     if (isCollegeAdmin) {

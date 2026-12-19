@@ -71,6 +71,15 @@ export class AttendanceController {
     );
   }
 
+  @Get('overall-stats')
+  getOverallStats(
+    @CurrentUser() user: JwtUser,
+    @Param('collegeId') collegeId: string,
+    @Query('date') date: string,
+  ) {
+    return this.attendance.getOverallStats(user, date, collegeId);
+  }
+
   // ── Period ───────────────────────────────────────────────
   @Get('period')
   getPeriod(

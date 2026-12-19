@@ -362,6 +362,52 @@ export class AttendanceService {
     };
   }
 
+  async getOverallStats(
+    user: JwtUser,
+    dateStr: string,
+    overrideCollegeId?: string,
+  ) {
+    const collegeId = this.resolveCollege(user, overrideCollegeId);
+    const date = this.normalizeDate(dateStr);
+
+    const enrollments = await this.prisma.studentEnrollment.findMany({
+      where: { collegeId, isActive: true },
+      include: {
+        student: {
+          select: { id: true, name: true, rollNumber: true, studentId: true },
+        },
+      },
+    });
+
+    const studentIds = [...new Set(enrollments.map((e) => e.student.id))];
+    const records = await this.prisma.studentAttendance.findMany({
+      where: {
+        collegeId,
+        date,
+        studentId: { in: studentIds },
+      },
+      select: { studentId: true, status: true },
+    });
+
+    const count = (s: string) => records.filter((r) => r.status === s).length;
+    const present = count('PRESENT');
+    const late = count('LATE');
+    const total = studentIds.length;
+    const percent =
+      total > 0 ? Math.round(((present + late) / total) * 1000) / 10 : 0;
+
+    return {
+      date: this.dateOnly(date),
+      total,
+      present,
+      absent: count('ABSENT'),
+      late,
+      leave: count('LEAVE'),
+      unmarked: Math.max(total - records.length, 0),
+      percent,
+    };
+  }
+
   // ── Period attendance ────────────────────────────────────
 
   async getPeriod(

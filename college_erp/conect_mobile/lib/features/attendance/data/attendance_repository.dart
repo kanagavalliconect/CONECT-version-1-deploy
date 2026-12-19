@@ -69,6 +69,20 @@ class AttendanceRepository {
     }
   }
 
+  Future<AttendanceStatsModel> getOverallStats({
+    required String collegeId,
+    required String date,
+  }) async {
+    try {
+      final res = await _dio.get('${_base(collegeId)}/overall-stats', queryParameters: {
+        'date': date,
+      });
+      return AttendanceStatsModel.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw DioClient.handleError(e);
+    }
+  }
+
   // ── Period ───────────────────────────────────────────────
   Future<List<AttendanceRosterEntry>> getPeriod({
     required String collegeId,

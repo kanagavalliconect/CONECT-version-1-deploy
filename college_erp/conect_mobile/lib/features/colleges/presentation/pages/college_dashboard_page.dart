@@ -172,18 +172,7 @@ class _CollegeDashboardPageState extends ConsumerState<CollegeDashboardPage> {
         _loading = false;
 
         // Fetch college stats (student count, staff count, attendance, fees)
-        final cid = _college!['id']?.toString() ?? '';
-        if (cid.isNotEmpty) {
-          CollegeApi.instance.collegeStats(cid).then((stats) {
-            if (mounted) {
-              setState(() => _collegeStats = stats);
-            }
-          }).catchError((_) {
-            if (mounted) {
-              setState(() => _collegeStats = {});
-            }
-          });
-        }
+        _loadCollegeStats();
       });
       _loadAcademicYears();
       _loadUnread();
@@ -218,6 +207,22 @@ class _CollegeDashboardPageState extends ConsumerState<CollegeDashboardPage> {
       if (!mounted) return;
       setState(() => _ayLoading = false);
     }
+  }
+
+  /// (Re)loads college stats so the Current Academic Year Analytics section
+  /// reflects the currently selected academic year.
+  Future<void> _loadCollegeStats() async {
+    final cid = _college?['id']?.toString() ?? '';
+    if (cid.isEmpty) return;
+    CollegeApi.instance.collegeStats(cid).then((stats) {
+      if (mounted) {
+        setState(() => _collegeStats = stats);
+      }
+    }).catchError((_) {
+      if (mounted) {
+        setState(() => _collegeStats = {});
+      }
+    });
   }
 
   String get _name => _college?['name']?.toString() ?? 'College';
@@ -921,7 +926,7 @@ class _CollegeDashboardPageState extends ConsumerState<CollegeDashboardPage> {
     final twoColumn = w >= 1000;
 
     final quick = _quickAccessSection(quickCols);
-    final activity = _recentActivitySection();
+    final analytics = _enrollmentChartSection();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -946,12 +951,12 @@ class _CollegeDashboardPageState extends ConsumerState<CollegeDashboardPage> {
                   children: [
                     Expanded(flex: 3, child: quick),
                     const SizedBox(width: 24),
-                    Expanded(flex: 2, child: activity),
+                    Expanded(flex: 2, child: analytics),
                   ],
                 )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [quick, const SizedBox(height: 24), activity],
+                  children: [quick, const SizedBox(height: 24), analytics],
                 ),
         ),
         SizedBox(height: pad + 8),
@@ -1427,116 +1432,199 @@ class _CollegeDashboardPageState extends ConsumerState<CollegeDashboardPage> {
     );
   }
 
-  // ── Recent activity ──
-  Widget _recentActivitySection() {
-    final raw = (_college?['activity'] as List?) ?? [];
-    final List<_ActivityItem> items = raw.isEmpty
-        ? const [
-            _ActivityItem('New student admission',
-                'Riya Sharma (B.Sc) • Today, 09:15 AM', 'Admission',
-                Icons.person_add_alt_1_rounded),
-            _ActivityItem('Fee payment received',
-                '₹15,000 • Today, 08:45 AM', 'Payment', Icons.credit_card_rounded),
-            _ActivityItem('Exam schedule published',
-                'End Sem Exam • Today, 08:30 AM', 'Exam',
-                Icons.calendar_month_rounded),
-          ]
-        : raw.take(5).map<_ActivityItem>((a) {
-            final created = a['createdAt']?.toString() ?? '';
-            return _ActivityItem(
-              a['action']?.toString() ?? '',
-              created.length >= 10 ? created.substring(0, 10) : created,
-              a['type']?.toString(),
-              Icons.history_rounded,
-            );
-          }).toList();
+  // ── Current Academic Year Analytics: Enrollment Pie Chart ──
+  Widget _enrollmentChartSection() {
+    final studentCount =
+        (_collegeStats?['studentCount'] as num?)?.toInt() ?? 0;
+    final staffCount = (_collegeStats?['staffCount'] as num?)?.toInt() ?? 0;
+    final admissionCount =
+        (_collegeStats?['admissionCount'] as num?)?.toInt() ?? 0;
+    final total = studentCount + staffCount + admissionCount;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _sectionHeader('Recent Activity', onSeeAll: () {
-          final collegeId = _college?['id']?.toString() ?? '';
-          context.push('/college/$collegeId/academic');
-        }),
-        const SizedBox(height: 14),
-        ...items.map(_activityRow),
-      ],
+    return _card(
+      title: 'Current Academic Year Analytics',
+      icon: Icons.pie_chart_rounded,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _sectionHeader('Current Academic Year Analytics', onSeeAll: null),
+          const SizedBox(height: 14),
+          LayoutBuilder(
+            builder: (context, c) {
+              final pieSize = (c.maxWidth - 96).clamp(200.0, 320.0);
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: pieSize,
+                      child: _enrollmentPie(
+                        studentCount: studentCount,
+                        staffCount: staffCount,
+                        admissionCount: admissionCount,
+                        size: pieSize,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 24),
+                  Expanded(
+                    flex: 1,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _enrollmentLegend(
+                          label: 'Student Enrollment',
+                          value: studentCount.toString(),
+                          color: AppColors.primary,
+                        ),
+                        const SizedBox(height: 16),
+                        _enrollmentLegend(
+                          label: 'Total Staff',
+                          value: staffCount.toString(),
+                          color: const Color(0xFF2E9E5B),
+                        ),
+                        const SizedBox(height: 16),
+                        _enrollmentLegend(
+                          label: 'Admissions',
+                          value: admissionCount.toString(),
+                          color: const Color(0xFFF59E0B),
+                        ),
+                        const SizedBox(height: 24),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceAlt,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.info_outline,
+                                  size: 14, color: AppColors.textMuted),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Total: $total',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF6B7280),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 
-  Color _badgeColor(String b) {
-    switch (b.toLowerCase()) {
-      case 'admission':
-        return Colors.pink;
-      case 'payment':
-        return AppColors.success;
-      case 'exam':
-        return Colors.blue;
-      default:
-        return AppColors.primary;
+  Widget _enrollmentPie({
+    required int studentCount,
+    required int staffCount,
+    required int admissionCount,
+    required double size,
+  }) {
+    final total = studentCount + staffCount + admissionCount;
+    if (total == 0) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.pie_chart_outline,
+                size: 48, color: AppColors.textMuted),
+            const SizedBox(height: 8),
+            Text('No data', style: TextStyle(color: AppColors.textMuted)),
+          ],
+        ),
+      );
     }
+    final studentSweep = (studentCount / total * 360).clamp(0.0, 360.0);
+    final staffSweep = (staffCount / total * 360).clamp(0.0, 360.0);
+    return Center(
+      child: CustomPaint(
+        size: Size(size, size),
+        painter: _EnrollmentPiePainter(
+          studentSweep: studentSweep,
+          staffSweep: staffSweep,
+          studentColor: AppColors.primary,
+          staffColor: const Color(0xFF2E9E5B),
+          admissionColor: const Color(0xFFF59E0B),
+        ),
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                total.toString(),
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                  color: Color(0xFF1F2937),
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Total',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF6B7280),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
-  Widget _activityRow(_ActivityItem a) {
-    final tint = _badgeColor(a.badge ?? '');
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _surfaceLine),
-        boxShadow: const [
-          BoxShadow(
-              color: Color(0x0D0F172A), blurRadius: 14, offset: Offset(0, 6)),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: tint.withOpacity(0.12),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(a.icon, color: tint, size: 24),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(a.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w700, color: _ink)),
-                const SizedBox(height: 3),
-                Text(a.subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11.5, color: AppColors.textMuted)),
-              ],
-            ),
-          ),
-          if (a.badge != null && a.badge!.isNotEmpty) ...[
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-              decoration: BoxDecoration(
-                color: _badgeColor(a.badge!).withOpacity(0.12),
-                borderRadius: BorderRadius.circular(20),
+  Widget _enrollmentLegend({
+    required String label,
+    required String value,
+    required Color color,
+  }) {
+    return Row(
+      children: [
+        Container(
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF1F2937),
+                ),
               ),
-              child: Text(a.badge!,
-                  style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: _badgeColor(a.badge!))),
-            ),
-          ],
-        ],
-      ),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF6B7280),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -2059,6 +2147,7 @@ class _CollegeDashboardPageState extends ConsumerState<CollegeDashboardPage> {
         isCurrent: true,
       );
       _loadAcademicYears();
+      _loadCollegeStats();
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -2436,14 +2525,6 @@ class _StatData {
   const _StatData(this.icon, this.value, this.label, this.color);
 }
 
-class _ActivityItem {
-  final String title;
-  final String subtitle;
-  final String? badge;
-  final IconData icon;
-  const _ActivityItem(this.title, this.subtitle, this.badge, this.icon);
-}
-
 /// Curved bottom edge for the welcome banner
 class _BannerClipper extends CustomClipper<Path> {
   @override
@@ -2482,4 +2563,65 @@ class _WavePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _WavePainter old) => old.color != color;
+}
+
+class _EnrollmentPiePainter extends CustomPainter {
+  final double studentSweep;
+  final double staffSweep;
+  final Color studentColor;
+  final Color staffColor;
+  final Color admissionColor;
+
+  _EnrollmentPiePainter({
+    required this.studentSweep,
+    required this.staffSweep,
+    required this.studentColor,
+    required this.staffColor,
+    required this.admissionColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width / 2 - 4;
+    final studentRect = Rect.fromCircle(center: center, radius: radius);
+    const degToRad = 3.141592653589793 / 180;
+
+    // Student slice (primary color)
+    final studentPaint = Paint()
+      ..color = studentColor
+      ..style = PaintingStyle.fill;
+    canvas.drawArc(studentRect, -90 * degToRad,
+        studentSweep * degToRad, true, studentPaint);
+
+    // Staff slice (green color)
+    final staffPaint = Paint()
+      ..color = staffColor
+      ..style = PaintingStyle.fill;
+    canvas.drawArc(studentRect,
+        (studentSweep - 90) * degToRad, staffSweep * degToRad, true, staffPaint);
+
+    // Admission slice (amber color) — remaining sweep
+    final admissionSweep = 360.0 - studentSweep - staffSweep;
+    final admissionPaint = Paint()
+      ..color = admissionColor
+      ..style = PaintingStyle.fill;
+    canvas.drawArc(studentRect,
+        (studentSweep + staffSweep - 90) * degToRad,
+        admissionSweep * degToRad, true, admissionPaint);
+
+    // Center white circle for donut effect
+    final centerPaint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(center, radius * 0.55, centerPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _EnrollmentPiePainter old) =>
+      old.studentSweep != studentSweep ||
+      old.staffSweep != staffSweep ||
+      old.studentColor != studentColor ||
+      old.staffColor != staffColor ||
+      old.admissionColor != admissionColor;
 }

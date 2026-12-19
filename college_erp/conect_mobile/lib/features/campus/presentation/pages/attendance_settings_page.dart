@@ -28,6 +28,7 @@ class _AttendanceSettingsPageState extends ConsumerState<AttendanceSettingsPage>
   String _lateRule = '3 Lates = 1 Period Absent';
   bool _odAsPresent = true;
   bool _autoSmsAbsence = true;
+  String _smsTiming = 'immediate'; // immediate | endOfDay | nextMorning
 
   static const List<String> _modes = ['Daily', 'Period-wise', 'Hybrid'];
   static const List<String> _lateRules = [
@@ -36,6 +37,24 @@ class _AttendanceSettingsPageState extends ConsumerState<AttendanceSettingsPage>
     '3 Lates = 1 Period Absent',
     'No conversion',
   ];
+  static const List<String> _smsTimings = [
+    'Immediate',
+    'End of Day',
+    'Next Morning',
+  ];
+
+  String get _smsTimingLabel {
+    switch (_smsTiming) {
+      case 'immediate':
+        return 'Immediate';
+      case 'endofday':
+        return 'End of Day';
+      case 'nextmorning':
+        return 'Next Morning';
+      default:
+        return _smsTiming;
+    }
+  }
 
   String get _college =>
       widget.collegeId ?? ref.read(authProvider).user?.collegeId ?? '';
@@ -66,6 +85,7 @@ class _AttendanceSettingsPageState extends ConsumerState<AttendanceSettingsPage>
         _lateRule = s.lateRule;
         _odAsPresent = s.odAsPresent;
         _autoSmsAbsence = s.autoSmsAbsence;
+        _smsTiming = s.smsTiming ?? 'immediate';
         _loading = false;
       });
     } catch (e) {
@@ -115,6 +135,7 @@ class _AttendanceSettingsPageState extends ConsumerState<AttendanceSettingsPage>
         lateRule: _lateRule,
         odAsPresent: _odAsPresent,
         autoSmsAbsence: _autoSmsAbsence,
+        smsTiming: _smsTiming,
       );
       await repo.saveSettings(collegeId: cid, settings: settings);
       _toast('Attendance settings saved successfully!', const Color(0xFF2E9E5B));
@@ -328,8 +349,48 @@ class _AttendanceSettingsPageState extends ConsumerState<AttendanceSettingsPage>
           _toggleRow(label: 'Count On-Duty (OD) as Present', value: _odAsPresent, onChanged: (v) => setState(() => _odAsPresent = v)),
           const Divider(height: 16, color: Color(0xFFF3F4F6)),
           _toggleRow(label: 'Auto-SMS Parent on Daily Student Absence', value: _autoSmsAbsence, onChanged: (v) => setState(() => _autoSmsAbsence = v)),
+          const Divider(height: 16, color: Color(0xFFF3F4F6)),
+          _settingRow(
+            label: 'Parent SMS Timing',
+            pillText: _smsTimingLabel,
+            pillBg: const Color(0xFFF3F4F6),
+            pillFg: const Color(0xFF24151B),
+            onTap: _editSmsTiming,
+          ),
         ],
       ),
+    );
+  }
+
+  void _editSmsTiming() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('Parent SMS Timing', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Color(0xFF1F2937))),
+              ),
+              ..._smsTimings.map(
+                (opt) => ListTile(
+                  title: Text(opt, style: const TextStyle(fontSize: 14, color: Color(0xFF1F2937))),
+                  trailing: _smsTiming == opt.toLowerCase().replaceAll(' ', '') ? const Icon(Icons.check_circle_rounded, color: _maroon) : null,
+                  onTap: () {
+                    setState(() => _smsTiming = opt.toLowerCase().replaceAll(' ', ''));
+                    Navigator.pop(ctx);
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
     );
   }
 

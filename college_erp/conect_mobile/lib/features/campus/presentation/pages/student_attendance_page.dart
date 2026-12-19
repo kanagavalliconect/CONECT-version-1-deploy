@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../student/data/models/student_model.dart';
-import '../../../student/data/repositories/student_repository.dart';
 import '../../../student/presentation/providers/student_provider.dart';
 import '../../../attendance/data/attendance_models.dart';
 import '../../../attendance/presentation/attendance_providers.dart';
@@ -174,10 +173,19 @@ class _StudentAttendancePageState extends ConsumerState<StudentAttendancePage> {
             child: TextField(
               controller: _searchCtrl,
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 hintText: 'Search student by name or roll no',
                 border: InputBorder.none,
-                icon: Icon(Icons.search_rounded, color: Color(0xFF9C8A90)),
+                icon: const Icon(Icons.search_rounded, color: Color(0xFF9C8A90)),
+                suffixIcon: _searchCtrl.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear_rounded, color: Color(0xFF9C8A90)),
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          setState(() {});
+                        },
+                      )
+                    : null,
               ),
             ),
           ),

@@ -14,7 +14,7 @@ import { RedisService } from '../../redis/redis.service';
     PassportModule,
     JwtModule.register({
       secret: process.env.JWT_SECRET || 'super-secret-change-me',
-      signOptions: { expiresIn: '15m' },
+      signOptions: { expiresIn: process.env.JWT_EXPIRES_IN || '365d' },
     }),
   ],
   controllers: [AuthController],

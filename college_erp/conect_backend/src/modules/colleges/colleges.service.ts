@@ -608,13 +608,20 @@ export class CollegesService {
       ? new Date(currentYear.endDate.getTime() + 24 * 60 * 60 * 1000)
       : endOfToday;
 
-    const [studentCount, staffCount, todayAttendanceStats, monthAttendanceStats, feeStats] =
+    const [studentCount, staffCount, admissionCount, todayAttendanceStats, monthAttendanceStats, feeStats] =
       await Promise.all([
         // Student count (permanent)
         this.prisma.student.count({ where: { collegeId } }),
 
         // Staff count (permanent)
         this.prisma.staff.count({ where: { collegeId } }),
+
+        // Admissions in current academic year
+        this.prisma.admission.count({
+          where: currentYear
+            ? { collegeId, academicYearId: currentYear.id }
+            : { collegeId },
+        }),
 
         // Today's attendance stats (unique students present/late today)
         this.prisma.studentAttendance.groupBy({
@@ -687,6 +694,7 @@ export class CollegesService {
       academicYear: currentYear?.name ?? null,
       studentCount,
       staffCount,
+      admissionCount,
       attendancePercent: `${attendancePercent}%`,
       feesCollected: feeStats._sum.paidAmount ?? 0,
       charts: {

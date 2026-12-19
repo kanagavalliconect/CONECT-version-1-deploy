@@ -126,6 +126,7 @@ class AttendanceSettingsModel {
   final String lateRule;
   final bool odAsPresent;
   final bool autoSmsAbsence;
+  final String smsTiming; // immediate | endOfDay | nextMorning
 
   AttendanceSettingsModel({
     required this.mode,
@@ -136,6 +137,7 @@ class AttendanceSettingsModel {
     required this.lateRule,
     required this.odAsPresent,
     required this.autoSmsAbsence,
+    this.smsTiming = 'immediate',
   });
 
   factory AttendanceSettingsModel.fromJson(Map<String, dynamic> json) =>
@@ -148,6 +150,7 @@ class AttendanceSettingsModel {
         lateRule: json['lateRule']?.toString() ?? '3 Lates = 1 Period Absent',
         odAsPresent: json['odAsPresent'] != false,
         autoSmsAbsence: json['autoSmsAbsence'] != false,
+        smsTiming: json['smsTiming']?.toString() ?? 'immediate',
       );
 
   Map<String, dynamic> toJson() => {
@@ -159,6 +162,7 @@ class AttendanceSettingsModel {
         'lateRule': lateRule,
         'odAsPresent': odAsPresent,
         'autoSmsAbsence': autoSmsAbsence,
+        'smsTiming': smsTiming,
       };
 }
 
