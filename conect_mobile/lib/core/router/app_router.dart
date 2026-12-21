@@ -279,6 +279,7 @@ import '../../features/teacher/presentation/pages/teacher_settings_page.dart';
 import '../../features/teacher/presentation/pages/teacher_profile_page.dart'
     as teacher_profile;
 import '../../features/teacher_attendance/presentation/pages/teacher_substitute_attendance_page.dart';
+import '../../features/lesson_plans/presentation/lesson_plans_page.dart';
 
 String? _requiredSchoolModuleForPath(String path) {
   if (path == '/events' || path.startsWith('/events/')) return 'events';
@@ -377,6 +378,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
 
       final role = user.role.toUpperCase();
+
+      // Lesson planning is implemented for School roles only. Keep all
+      // College accounts out of these new School screens.
+      if (path.startsWith('/admin/lesson-plans') && !['ADMIN', 'SUPER_ADMIN'].contains(role)) return '/admin/home';
+      if (path.startsWith('/teacher/lesson-plans') && role != 'TEACHER') return '/teacher/dashboard';
+      if (path.startsWith('/student/lesson-plans') && role != 'STUDENT') return '/student/dashboard';
+      if (path.startsWith('/parent/lesson-plans') && role != 'PARENT') return '/parent/dashboard';
 
       // ABOUT SCHOOL — ADMIN, TEACHER AND STUDENT ONLY
       if (path == '/about-school' &&
@@ -683,6 +691,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/admin/homework',
             builder: (_, __) => const HomeworkPage(),
+          ),
+
+          GoRoute(
+            path: '/admin/lesson-plans',
+            builder: (_, __) => const LessonPlansPage(),
           ),
 
           // ====================================
@@ -1237,6 +1250,11 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
 
               GoRoute(
+                path: '/student/lesson-plans',
+                builder: (_, __) => const LessonPlansPage(),
+              ),
+
+              GoRoute(
                 path: '/student/store',
                 builder: (_, __) => const StorePage(role: 'STUDENT'),
               ),
@@ -1292,6 +1310,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: '/parent/dashboard',
                 name: 'parent-dashboard',
                 builder: (_, __) => const ParentDashboardPage(),
+              ),
+
+              GoRoute(
+                path: '/parent/lesson-plans',
+                builder: (_, __) => const LessonPlansPage(),
               ),
 
               GoRoute(
@@ -1372,6 +1395,11 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/teacher/dashboard',
                 builder: (_, __) => const TeacherDashboardPage(),
+              ),
+
+              GoRoute(
+                path: '/teacher/lesson-plans',
+                builder: (_, __) => const LessonPlansPage(),
               ),
 
               // ----------------------------------

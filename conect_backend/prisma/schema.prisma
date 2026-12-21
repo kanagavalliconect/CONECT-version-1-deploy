@@ -83,6 +83,9 @@ model School {
   feePayments                FeePayment[]
   institutionType            InstitutionType                  @default(SCHOOL)
   classRooms                 ClassRoom[]
+  lessonPlans                LessonPlan[]
+  lessonPlanTerms            LessonPlanTerm[]
+  lessonPlanTemplates         LessonPlanTemplate[]
   studentProfiles            StudentProfile[]
   teacherProfiles            TeacherProfile[]
   exams                      Exam[]
@@ -255,6 +258,12 @@ model User {
   studentProfile         StudentProfile?
   teacherProfile         TeacherProfile?
   classTeacherOf         ClassRoom[]             @relation("ClassTeacher")
+  lessonPlansAuthored    LessonPlan[]            @relation("LessonPlanTeacher")
+  lessonPlanHistory      LessonPlanHistory[]     @relation("LessonPlanHistoryActor")
+  lessonPlanApprovals    LessonPlanApproval[]    @relation("LessonPlanApprover")
+  lessonPlanProgress     LessonPlanProgress[]    @relation("LessonPlanProgressTeacher")
+  lessonPlanAttachments  LessonPlanAttachment[]  @relation("LessonPlanAttachmentUploader")
+  lessonPlanTemplatesCreated LessonPlanTemplate[] @relation("LessonPlanTemplateCreator")
   teacherAttendance      TeacherAttendance[]     @relation("TeacherAttendance")
   managerAssignments     ManagerAssignment[]
   managerPermissions     ManagerPermission[]
@@ -808,6 +817,9 @@ model HomeworkAssignment {
   classRoomId String
   classRoom   ClassRoom @relation(fields: [classRoomId], references: [id], onDelete: Cascade)
 
+  lessonPlanId String?
+  lessonPlan   LessonPlan? @relation(fields: [lessonPlanId], references: [id], onDelete: SetNull)
+
   teacherId String
   teacher   User   @relation("HomeworkCreatedBy", fields: [teacherId], references: [id])
 
@@ -831,6 +843,7 @@ model HomeworkAssignment {
   @@index([teacherId])
   @@index([assignedTeacherId])
   @@index([dueDate])
+  @@index([lessonPlanId])
 }
 
 model HomeworkSubmissionAttachment {
@@ -1207,6 +1220,7 @@ model ClassRoom {
   capacity            Int?
   createdAt           DateTime             @default(now())
   homeworkAssignments HomeworkAssignment[]
+  lessonPlans         LessonPlan[]
   classSubjects       ClassSubject[]
   examClasses         ExamClass[]
   examSubjects        ExamSubject[]
@@ -1526,6 +1540,7 @@ model Subject {
   isActive    Boolean @default(true)
 
   classSubjects ClassSubject[]
+  lessonPlans   LessonPlan[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1555,6 +1570,191 @@ model ClassSubject {
   @@index([classRoomId, isActive])
   @@index([subjectId])
   @@index([teacherProfileId])
+}
+
+// School-only lesson planning. Structured lesson content stays in JSON so the
+// module can evolve without duplicating existing academic entities.
+model LessonPlan {
+  id               String   @id @default(cuid())
+  schoolId         String
+  school           School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  classRoomId      String
+  classRoom        ClassRoom @relation(fields: [classRoomId], references: [id], onDelete: Cascade)
+  subjectId        String
+  subject          Subject  @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  teacherId        String
+  teacher          User     @relation("LessonPlanTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
+  academicYear     String
+  term             String?
+  unitName         String?
+  chapterName      String?
+  topic            String
+  title            String
+  content          Json
+  attachmentUrls   String[] @default([])
+  plannedStartDate DateTime
+  plannedEndDate   DateTime
+  periods          Int      @default(1)
+  approvalStatus   String   @default("DRAFT")
+  executionStatus  String   @default("NOT_STARTED")
+  submittedAt      DateTime?
+  reviewedAt       DateTime?
+  reviewedById     String?
+  reviewRemarks    String?
+  actualCompletedAt DateTime?
+  teachingNotes    String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  history          LessonPlanHistory[]
+  objectives       LessonPlanObjective[]
+  resources        LessonPlanResource[]
+  activities       LessonPlanActivity[]
+  assessments      LessonPlanAssessment[]
+  approvals        LessonPlanApproval[]
+  progressRecords  LessonPlanProgress[]
+  attachments      LessonPlanAttachment[]
+  homeworkAssignments HomeworkAssignment[]
+
+  @@index([schoolId, academicYear, approvalStatus])
+  @@index([schoolId, classRoomId, plannedStartDate])
+  @@index([schoolId, subjectId, plannedStartDate])
+  @@index([teacherId, approvalStatus])
+}
+
+model LessonPlanHistory {
+  id           String    @id @default(cuid())
+  lessonPlanId String
+  lessonPlan   LessonPlan @relation(fields: [lessonPlanId], references: [id], onDelete: Cascade)
+  actorId      String
+  actor        User      @relation("LessonPlanHistoryActor", fields: [actorId], references: [id], onDelete: Cascade)
+  action       String
+  remarks      String?
+  snapshot     Json?
+  createdAt    DateTime  @default(now())
+
+  @@index([lessonPlanId, createdAt])
+  @@index([actorId, createdAt])
+}
+
+model LessonPlanTerm {
+  id                 String   @id @default(cuid())
+  schoolId           String
+  school             School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  academicYear       String
+  name               String
+  startDate          DateTime
+  endDate            DateTime
+  submissionDeadline DateTime?
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@unique([schoolId, academicYear, name])
+  @@index([schoolId, academicYear, isActive])
+}
+
+model LessonPlanTemplate {
+  id          String   @id @default(cuid())
+  schoolId    String
+  school      School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  content     Json
+  createdById String
+  createdBy   User     @relation("LessonPlanTemplateCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([schoolId, name])
+  @@index([schoolId, createdAt])
+}
+
+model LessonPlanObjective {
+  id           String     @id @default(cuid())
+  lessonPlanId String
+  lessonPlan   LessonPlan @relation(fields: [lessonPlanId], references: [id], onDelete: Cascade)
+  description  String
+  sortOrder    Int        @default(0)
+
+  @@index([lessonPlanId, sortOrder])
+}
+
+model LessonPlanResource {
+  id           String     @id @default(cuid())
+  lessonPlanId String
+  lessonPlan   LessonPlan @relation(fields: [lessonPlanId], references: [id], onDelete: Cascade)
+  kind         String
+  title        String
+  url          String?
+  sortOrder    Int        @default(0)
+
+  @@index([lessonPlanId, kind, sortOrder])
+}
+
+model LessonPlanActivity {
+  id           String     @id @default(cuid())
+  lessonPlanId String
+  lessonPlan   LessonPlan @relation(fields: [lessonPlanId], references: [id], onDelete: Cascade)
+  category     String
+  description  String
+  sortOrder    Int        @default(0)
+
+  @@index([lessonPlanId, category, sortOrder])
+}
+
+model LessonPlanAssessment {
+  id           String     @id @default(cuid())
+  lessonPlanId String
+  lessonPlan   LessonPlan @relation(fields: [lessonPlanId], references: [id], onDelete: Cascade)
+  method       String
+  description  String?
+  sortOrder    Int        @default(0)
+
+  @@index([lessonPlanId, sortOrder])
+}
+
+model LessonPlanApproval {
+  id           String     @id @default(cuid())
+  lessonPlanId String
+  lessonPlan   LessonPlan @relation(fields: [lessonPlanId], references: [id], onDelete: Cascade)
+  reviewerId   String
+  reviewer     User       @relation("LessonPlanApprover", fields: [reviewerId], references: [id], onDelete: Cascade)
+  decision     String
+  remarks      String?
+  decidedAt    DateTime   @default(now())
+
+  @@index([lessonPlanId, decidedAt])
+}
+
+model LessonPlanProgress {
+  id                   String     @id @default(cuid())
+  lessonPlanId         String
+  lessonPlan           LessonPlan @relation(fields: [lessonPlanId], references: [id], onDelete: Cascade)
+  teacherId            String
+  teacher              User       @relation("LessonPlanProgressTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
+  status               String
+  actualCompletedAt    DateTime?
+  teachingNotes        String?
+  studentUnderstanding String?
+  learningDifficulties String?
+  createdAt            DateTime   @default(now())
+
+  @@index([lessonPlanId, createdAt])
+}
+
+model LessonPlanAttachment {
+  id           String     @id @default(cuid())
+  lessonPlanId String
+  lessonPlan   LessonPlan @relation(fields: [lessonPlanId], references: [id], onDelete: Cascade)
+  uploaderId   String
+  uploader     User       @relation("LessonPlanAttachmentUploader", fields: [uploaderId], references: [id], onDelete: Cascade)
+  fileName     String
+  fileUrl      String
+  mimeType     String?
+  fileSize     Int?
+  createdAt    DateTime   @default(now())
+
+  @@index([lessonPlanId, createdAt])
 }
 
 model Exam {

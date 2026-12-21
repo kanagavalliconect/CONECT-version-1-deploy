@@ -447,6 +447,12 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
                       title: 'Academic Management',
                       icon: Icons.school_rounded,
                       children: [
+                        if (role == 'ADMIN')
+                          _entry(
+                            Icons.auto_stories_rounded,
+                            'Lesson Plan Management',
+                            '/admin/lesson-plans',
+                          ),
                         _entry(
                           Icons.class_rounded,
                           'Classes & Sections',
@@ -712,6 +718,11 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
                       icon: Icons.school_rounded,
                       children: [
                         _entry(
+                          Icons.auto_stories_rounded,
+                          'My Lesson Plans',
+                          '/teacher/lesson-plans',
+                        ),
+                        _entry(
                           Icons.groups_rounded,
                           'My Classes',
                           '/teacher/classes',
@@ -844,6 +855,12 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
                       title: 'Academics',
                       icon: Icons.menu_book_rounded,
                       children: [
+                        if (role == 'STUDENT')
+                          _entry(
+                            Icons.auto_stories_rounded,
+                            'My Learning Plan',
+                            '/student/lesson-plans',
+                          ),
                         _entry(
                           Icons.calendar_month_rounded,
                           'My Timetable',
@@ -951,6 +968,11 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
                       title: 'Child Academics',
                       icon: Icons.school_rounded,
                       children: [
+                        _entry(
+                          Icons.auto_stories_rounded,
+                          "Child's Learning Plan",
+                          '/parent/lesson-plans',
+                        ),
                         _entry(
                           Icons.assignment_rounded,
                           'Child Homework',
