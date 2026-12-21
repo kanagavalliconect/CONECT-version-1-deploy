@@ -2,4 +2,4 @@
 -- so different colleges can reuse the same subject code (tenant isolation).
 -- The tenant-scoped compound constraint @@unique([collegeId, code]) remains.
 
-ALTER TABLE "Subject" DROP CONSTRAINT "Subject_code_key";
+DROP INDEX "Subject_code_key";
