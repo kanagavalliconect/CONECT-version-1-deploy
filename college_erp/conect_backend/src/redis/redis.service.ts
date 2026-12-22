@@ -1,3 +1,4 @@
+
 import {
   Injectable,
   OnModuleDestroy,
@@ -14,30 +15,49 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
 
   async onModuleInit() {
     try {
-      this.client = createClient({
-        socket: {
-          host: process.env.REDIS_HOST ?? 'localhost',
-          port: Number(process.env.REDIS_PORT ?? 6379),
-        },
-        password: process.env.REDIS_PASSWORD || undefined,
+      const redisUrl = process.env.REDIS_URL?.trim();
+
+      // Railway: use the complete Redis connection URL.
+      // Local development: use individual Redis settings.
+      this.client = redisUrl
+        ? createClient({ url: redisUrl })
+        : createClient({
+            socket: {
+              host: process.env.REDIS_HOST ?? 'localhost',
+              port: Number(process.env.REDIS_PORT ?? 6379),
+            },
+            password: process.env.REDIS_PASSWORD || undefined,
+          });
+
+      this.client.on('error', (error) => {
+        this.logger.warn(`Redis connection error: ${error.message}`);
       });
-      this.client.on('error', (e) => this.logger.warn(`Redis: ${e.message}`));
-      this.client.on('connect', () => {
+
+      this.client.on('ready', () => {
         this.isConnected = true;
-        this.logger.log('Redis connected');
+        this.logger.log('Redis connected and ready');
       });
-      this.client.connect().catch(() => {
+
+      this.client.on('end', () => {
         this.isConnected = false;
-        this.logger.warn('Redis not available — running without cache');
+        this.logger.warn('Redis connection closed');
       });
-    } catch {
+
+      await this.client.connect();
+    } catch (error) {
       this.isConnected = false;
-      this.logger.warn('Redis not available — running without cache');
+      this.logger.warn(
+        `Redis unavailable – running without cache: ${
+          error instanceof Error ? error.message : 'Unknown error'
+        }`,
+      );
     }
   }
 
   async onModuleDestroy() {
-    if (this.isConnected) await this.client?.quit();
+    if (this.client?.isOpen) {
+      await this.client.quit();
+    }
   }
 
   async get(key: string): Promise<string | null> {
@@ -47,6 +67,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
 
   async set(key: string, value: string, ttlSeconds?: number): Promise<void> {
     if (!this.isConnected) return;
+
     if (ttlSeconds) {
       await this.client.set(key, value, { EX: ttlSeconds });
     } else {
@@ -60,8 +81,13 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     ttlSeconds: number,
   ): Promise<boolean> {
     if (!this.isConnected) return false;
-    const res = await this.client.set(key, value, { EX: ttlSeconds, NX: true });
-    return res === 'OK';
+
+    const result = await this.client.set(key, value, {
+      EX: ttlSeconds,
+      NX: true,
+    });
+
+    return result === 'OK';
   }
 
   async del(key: string): Promise<void> {
