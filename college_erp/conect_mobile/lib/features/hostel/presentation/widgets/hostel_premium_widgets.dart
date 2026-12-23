@@ -300,6 +300,8 @@ class HTextField extends StatelessWidget {
   final String hint;
   final TextInputType? keyboardType;
   final int? maxLines;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
   const HTextField({
     super.key,
     required this.controller,
@@ -307,6 +309,8 @@ class HTextField extends StatelessWidget {
     required this.hint,
     this.keyboardType,
     this.maxLines,
+    this.onChanged,
+    this.onSubmitted,
   });
 
   @override
@@ -315,6 +319,8 @@ class HTextField extends StatelessWidget {
       controller: controller,
       keyboardType: keyboardType,
       maxLines: maxLines ?? 1,
+      onChanged: onChanged,
+      onSubmitted: onSubmitted,
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
@@ -396,5 +402,217 @@ String hStatusLabel(String status) {
       return 'Vacated';
     default:
       return status;
+  }
+}
+
+/// ═══════════════════════════════════════════════════════════════════════════════
+/// Occupancy Gauge — circular progress with rate-aware color
+/// ═══════════════════════════════════════════════════════════════════════════════
+
+class HCircularGauge extends StatelessWidget {
+  final double rate; // 0 - 100
+  final double size;
+  final double strokeWidth;
+  final IconData icon;
+  final String? label;
+  const HCircularGauge({
+    super.key,
+    required this.rate,
+    this.size = 130,
+    this.strokeWidth = 10,
+    this.icon = Icons.bed_rounded,
+    this.label,
+  });
+
+  Color _gaugeColor(double r) {
+    if (r >= 75) return AppColors.danger;
+    if (r >= 40) return AppColors.warning;
+    return AppColors.success;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          CircularProgressIndicator(
+            value: rate.clamp(0, 100) / 100,
+            strokeWidth: strokeWidth,
+            strokeCap: StrokeCap.round,
+            backgroundColor: AppColors.border,
+            valueColor: AlwaysStoppedAnimation<Color>(_gaugeColor(rate)),
+          ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: AppColors.primary, size: 26),
+              const SizedBox(height: 6),
+              Text(label ?? 'Beds',
+                  style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textMuted,
+                      fontWeight: FontWeight.w700)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// ═══════════════════════════════════════════════════════════════════════════════
+/// Occupancy Bar — horizontal occupancy visualization
+/// ═══════════════════════════════════════════════════════════════════════════════
+
+class HOccupancyBar extends StatelessWidget {
+  final double rate; // 0 - 100
+  final int occupied;
+  final int available;
+  const HOccupancyBar({
+    super.key,
+    required this.rate,
+    required this.occupied,
+    required this.available,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '$occupied occupied beds',
+                    style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.danger),
+                  ),
+                  const TextSpan(text: '  ·  '),
+                  TextSpan(
+                    text: '$available available beds',
+                    style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.success),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: LinearProgressIndicator(
+            value: rate.clamp(0, 100) / 100,
+            minHeight: 10,
+            backgroundColor: AppColors.border,
+            valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('${rate.toStringAsFixed(1)}% of total bed capacity',
+                style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textMuted)),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// ═══════════════════════════════════════════════════════════════════════════════
+/// Quick Access Card — premium interactive navigation tile
+/// ═══════════════════════════════════════════════════════════════════════════════
+
+class HQuickAccessCard extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+  const HQuickAccessCard({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        hoverColor: color.withOpacity(0.05),
+        highlightColor: color.withOpacity(0.10),
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.border),
+            boxShadow: [
+              BoxShadow(
+                  color: color.withOpacity(0.08),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6)),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: color.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, color: color, size: 24),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(title,
+                        style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary)),
+                    const SizedBox(height: 3),
+                    Text(subtitle,
+                        style: const TextStyle(
+                            fontSize: 12, color: AppColors.textMuted),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded,
+                  color: AppColors.textMuted, size: 18),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

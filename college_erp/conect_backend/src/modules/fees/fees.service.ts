@@ -1073,6 +1073,7 @@ export class FeesService {
       where: { id, collegeId },
       include: {
         student: { select: { name: true, admissionNo: true, course: true } },
+        studentFee: { select: { semester: true, academicYear: true } },
       },
     });
     if (!p) throw new NotFoundException('Receipt not found');
@@ -1082,12 +1083,15 @@ export class FeesService {
       name: p.student.name,
       admissionNo: p.student.admissionNo,
       course: p.student.course,
+      semester: p.studentFee?.semester ?? null,
+      academicYear: p.studentFee?.academicYear ?? null,
       amount: p.amount,
       mode: p.mode,
       reference: p.reference,
       note: p.note,
       status: p.status,
       paidAt: p.paidAt.toISOString(),
+      collectedBy: p.collectedBy ?? null,
     };
   }
 

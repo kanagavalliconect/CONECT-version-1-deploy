@@ -68,8 +68,8 @@ class CommunityClient {
   static String get _baseUrl {
     const configured = String.fromEnvironment('COMMUNITY_API_BASE_URL');
     if (configured.isNotEmpty) return configured;
-    if (kIsWeb) return 'http://localhost:3000/api';
-    if (Platform.isAndroid) return 'http://10.0.2.2:3000/api';
-    return 'http://localhost:3000/api';
+    if (kIsWeb) return 'http://localhost:3001/api';
+    if (Platform.isAndroid) return 'http://10.0.2.2:3001/api';
+    return 'http://localhost:3001/api';
   }
 }

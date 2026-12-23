@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../../core/navigation/auto_refresh.dart';
 import '../../data/fees_export.dart';
-import '../../data/fees_models.dart';
+import '../../utils/receipt_pdf.dart';
 import '../fees_providers.dart';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -643,9 +643,16 @@ String _formatDate(String iso) {
   return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
 }
 
-class _ReceiptSheet extends StatelessWidget {
+class _ReceiptSheet extends ConsumerStatefulWidget {
   final ReceiptRow receipt;
   const _ReceiptSheet({required this.receipt});
+
+  @override
+  ConsumerState<_ReceiptSheet> createState() => _ReceiptSheetState();
+}
+
+class _ReceiptSheetState extends ConsumerState<_ReceiptSheet> {
+  late final ReceiptRow receipt = widget.receipt;
 
   String _money(double v) {
     final digits = v.round().toString();
@@ -743,7 +750,7 @@ class _ReceiptSheet extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: FilledButton.icon(
-                      onPressed: () => _downloadReceipt(context, r),
+                      onPressed: () => _showDownloadOptions(r),
                       style: FilledButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         backgroundColor: _C.primary,
@@ -792,7 +799,170 @@ class _ReceiptSheet extends StatelessWidget {
     );
   }
 
-  Future<void> _downloadReceipt(BuildContext ctx, ReceiptRow r) async {
+  void _showDownloadOptions(ReceiptRow r) {
+    final collegeId = ref.read(authProvider).user?.collegeId ?? '';
+    final collegeName = ref.read(authProvider).user?.schoolName ?? 'College';
+    final collectedBy = ref.read(authProvider).user?.name ?? 'Staff';
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => Container(
+        decoration: const BoxDecoration(
+          color: _C.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: _C.border,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            const Text('Download Receipt',
+                style: TextStyle(
+                    fontSize: 18, fontWeight: FontWeight.w900, color: _C.textPrimary)),
+            const SizedBox(height: 4),
+            Text(
+              '${r.receiptNo} · ${r.name} · $_money(r.amount)',
+              style: const TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w600, color: _C.textMuted),
+            ),
+            const SizedBox(height: 18),
+            _downloadOption(
+              icon: Icons.picture_as_pdf_rounded,
+              title: 'PDF',
+              subtitle: 'Printable receipt',
+              color: const Color(0xFFE53935),
+              onTap: () => _downloadPdf(ctx, r, collegeId, collegeName, collectedBy),
+            ),
+            const SizedBox(height: 10),
+            _downloadOption(
+              icon: Icons.table_chart_rounded,
+              title: 'Excel',
+              subtitle: 'CSV data export',
+              color: const Color(0xFF2E7D32),
+              onTap: () => _downloadExcel(ctx, r),
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  side: const BorderSide(color: _C.border),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
+                ),
+                child: const Text('Cancel',
+                    style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: _C.textPrimary)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _downloadOption({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        decoration: BoxDecoration(
+          color: _C.background,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: _C.border),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: color, size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: _C.textPrimary)),
+                  const SizedBox(height: 2),
+                  Text(subtitle,
+                      style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: _C.textMuted)),
+                ],
+              ),
+            ),
+            const Icon(Icons.arrow_forward_rounded,
+                size: 18, color: _C.textMuted),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _downloadPdf(
+      BuildContext ctx, ReceiptRow r, String collegeId, String collegeName,
+      String collectedBy) async {
+    final messenger = ScaffoldMessenger.of(ctx);
+    try {
+      final repo = ref.read(feesRepositoryProvider);
+      final detail = await repo.getReceipt(collegeId: collegeId, id: r.id);
+      await sharePdf(
+        filename: 'receipt_${r.receiptNo}',
+        title: 'Receipt ${r.receiptNo}',
+        build: (pdf) async {
+          return generateReceiptPdfBytes(
+            receipt: detail,
+            collegeName: collegeName,
+            collegeAddress: '',
+            collectedBy: collectedBy,
+            pdf: pdf,
+          );
+        },
+      );
+      messenger.showSnackBar(
+        SnackBar(content: Text('Receipt ${r.receiptNo} PDF exported')),
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('PDF export failed: $e')),
+      );
+    }
+  }
+
+  Future<void> _downloadExcel(BuildContext ctx, ReceiptRow r) async {
     final messenger = ScaffoldMessenger.of(ctx);
     try {
       await shareCsv(
@@ -811,7 +981,7 @@ class _ReceiptSheet extends StatelessWidget {
         ],
       );
       messenger.showSnackBar(
-        SnackBar(content: Text('Receipt ${r.receiptNo} exported')),
+        SnackBar(content: Text('Receipt ${r.receiptNo} Excel exported')),
       );
     } catch (e) {
       messenger.showSnackBar(

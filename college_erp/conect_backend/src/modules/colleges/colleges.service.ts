@@ -725,7 +725,7 @@ export class CollegesService {
       studentCount,
       staffCount,
       admissionCount,
-      attendancePercent: `${attendancePercent}%`,
+      todayPresentStudents,
       feesCollected: feeStats._sum.paidAmount ?? 0,
       charts: {
         admissions: admissionByMonth,

@@ -1,5 +1,6 @@
 import 'package:conect_college_erp/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -8,6 +9,20 @@ import '../../data/discipline_repository.dart';
 import 'create_case_page.dart';
 import 'discipline_analytics_page.dart';
 import 'discipline_case_detail_page.dart';
+
+const _background = Color(0xFFFAF9FC);
+const _textPrimary = Color(0xFF1F1420);
+const _muted = Color(0xFF6B6472);
+const _border = Color(0xFFECE7EE);
+const _gradient = LinearGradient(
+  colors: [AppColors.primary, AppColors.secondary],
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+);
+
+TextStyle _ts(double size,
+        [Color color = _textPrimary, FontWeight weight = FontWeight.w600]) =>
+    TextStyle(fontSize: size, color: color, fontWeight: weight);
 
 class DisciplineCasesPage extends ConsumerStatefulWidget {
   final String? collegeId;
@@ -41,16 +56,10 @@ class _DisciplineCasesPageState extends ConsumerState<DisciplineCasesPage> {
     ('CLOSED', 'Closed'),
   ];
 
-  // Premium tokens
-  static const _ink = AppColors.primary;
-  static const _muted = Color(0xFF6B5D57);
-  static const _line = AppColors.border;
-
-  LinearGradient get _heroGradient => LinearGradient(
-        colors: [AppColors.primary, AppColors.primaryLight],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      );
+  bool get _isAdmin {
+    final role = ref.read(authProvider).user?.role ?? '';
+    return role == 'COLLEGE_ADMIN' || role == 'SUPER_ADMIN';
+  }
 
   @override
   void initState() {
@@ -68,8 +77,8 @@ class _DisciplineCasesPageState extends ConsumerState<DisciplineCasesPage> {
       );
       DisciplineStats? stats;
       try {
-        stats = await disciplineRepositoryProvider
-            .stats(overrideCollegeId: widget.collegeId);
+        stats = await disciplineRepositoryProvider.stats(
+            overrideCollegeId: widget.collegeId);
       } catch (_) {}
       if (mounted) {
         setState(() {
@@ -81,7 +90,8 @@ class _DisciplineCasesPageState extends ConsumerState<DisciplineCasesPage> {
     } catch (e) {
       if (mounted) {
         setState(() => _loading = false);
-        _snack('Error: $e');
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     }
   }
@@ -95,98 +105,140 @@ class _DisciplineCasesPageState extends ConsumerState<DisciplineCasesPage> {
     if (created == true) _load(showSpinner: false);
   }
 
-  void _snack(String m) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+  Future<void> _openCase(DisciplineCase c) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DisciplineCaseDetailPage(
+          caseId: c.id,
+          collegeId: widget.collegeId,
+          canApprove: widget.canApprove,
+          canAppeal: widget.canAppeal,
+          canDelete: _isAdmin,
+        ),
+      ),
+    );
+    if (mounted) _load(showSpinner: false);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final role = ref.read(authProvider).user?.role ?? '';
-    final isAdmin = role == 'COLLEGE_ADMIN' || role == 'SUPER_ADMIN';
-    return Scaffold(
-      backgroundColor: AppColors.surfaceAlt,
-      floatingActionButton: widget.canManage
-          ? FloatingActionButton.extended(
-              onPressed: _openCreate,
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.textOnPrimary,
-              elevation: 4,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16)),
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('New Case',
-                  style: TextStyle(fontWeight: FontWeight.w800)),
-            )
-          : null,
-      body: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          SliverAppBar(
-        foregroundColor: AppColors.textOnPrimary,
-        backgroundColor: AppColors.primary,
-            pinned: true,
-            elevation: 0,
-            scrolledUnderElevation: 0,
-            automaticallyImplyLeading: false,
-            flexibleSpace:
-                Container(decoration: BoxDecoration(gradient: _heroGradient)),
-            leading: IconButton(
-              icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                  color: Colors.white, size: 18),
-              onPressed: () => Navigator.of(context).maybePop(),
-            ),
-            title: const Text('Discipline',
-                style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 19,
-                    letterSpacing: 0.2)),
-            actions: [
-              if (isAdmin)
-                FilledButton.icon(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => DisciplineAnalyticsPage(collegeId: widget.collegeId),
-                    ),
-                  ),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  ),
-                  icon: const Icon(Icons.analytics_rounded, size: 18),
-                  label: const Text('Analytics', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                ),
-            ],
-          ),
-          if (_stats != null) SliverToBoxAdapter(child: _statsCard(_stats!)),
-          SliverToBoxAdapter(child: _filterBar()),
-          _loading
-              ? const SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(
-                      child: CircularProgressIndicator(
-                          color: AppColors.primary)))
-              : _cases.isEmpty
-                  ? SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: _empty(),
-                    )
-                  : SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-                      sliver: SliverList(
-                        delegate: SliverChildBuilderDelegate(
-                          (ctx, i) => _caseCard(_cases[i]),
-                          childCount: _cases.length,
-                        ),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.15,
+        child: Scaffold(
+          backgroundColor: _background,
+          floatingActionButton: widget.canManage
+              ? FloatingActionButton.extended(
+                  onPressed: _openCreate,
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: AppColors.textOnPrimary,
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('New Case'),
+                )
+              : null,
+          body: Column(children: [
+            _header(),
+            Expanded(
+              child: RefreshIndicator(
+                color: AppColors.primary,
+                onRefresh: () => _load(showSpinner: false),
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.fromLTRB(
+                      12, 10, 12, 96 + MediaQuery.of(context).padding.bottom),
+                  children: [
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 600),
+                        child: Column(children: [
+                          if (_stats != null) ...[
+                            _statsPanel(_stats!),
+                            const SizedBox(height: 14),
+                          ],
+                          _filterBar(),
+                          const SizedBox(height: 12),
+                          if (_loading)
+                            const Padding(
+                              padding: EdgeInsets.all(40),
+                              child: CircularProgressIndicator(
+                                  color: AppColors.primary),
+                            )
+                          else if (_cases.isEmpty)
+                            _empty()
+                          else
+                            for (final c in _cases) _caseCard(c),
+                        ]),
                       ),
                     ),
-        ],
+                  ],
+                ),
+              ),
+            ),
+          ]),
+        ),
       ),
     );
   }
 
-  Widget _statsCard(DisciplineStats s) {
+  Widget _header() {
+    return ClipPath(
+      clipper: _WaveClipper(),
+      child: Container(
+        decoration: const BoxDecoration(gradient: _gradient),
+        padding: EdgeInsets.fromLTRB(
+            4, MediaQuery.of(context).padding.top + 8, 8, 24),
+        child: Row(children: [
+          IconButton(
+            icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+          const Icon(Icons.gavel_rounded, size: 30, color: Colors.white),
+          const SizedBox(width: 10),
+          Container(width: 1, height: 34, color: Colors.white38),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Discipline',
+                    style: _ts(18, Colors.white, FontWeight.w800)),
+                Text('Manage student cases',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _ts(12, Colors.white)),
+              ],
+            ),
+          ),
+          if (_isAdmin)
+            IconButton(
+              tooltip: 'Analytics',
+              icon: const Icon(Icons.analytics_rounded, color: Colors.white),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => DisciplineAnalyticsPage(
+                        collegeId: widget.collegeId)),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+
+  BoxDecoration get _cardDecoration => BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+              color: AppColors.primary.withOpacity(0.10),
+              blurRadius: 12,
+              offset: const Offset(0, 4)),
+        ],
+      );
+
+  Widget _statsPanel(DisciplineStats s) {
     final items = [
       ('Total', s.total, AppColors.primary, Icons.folder_copy_rounded),
       ('Pending', s.pending, AppColors.warning, Icons.pending_actions_rounded),
@@ -194,358 +246,199 @@ class _DisciplineCasesPageState extends ConsumerState<DisciplineCasesPage> {
       ('Appeals', s.appeals, AppColors.accent, Icons.gpp_maybe_rounded),
     ];
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _line),
-        boxShadow: [
-          BoxShadow(
-              color: AppColors.primary.withOpacity(0.08),
-              blurRadius: 22,
-              offset: const Offset(0, 10)),
-        ],
-      ),
-      child: Row(
-        children: items.map((e) {
-          final color = e.$3;
-          return Expanded(
-            child: Column(
-              children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: color.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(11),
+      clipBehavior: Clip.antiAlias,
+      decoration: _cardDecoration,
+      child: Column(children: [
+        Container(
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: const BoxDecoration(gradient: _gradient),
+          child: Row(children: [
+            const Icon(Icons.bar_chart_rounded, color: Colors.white, size: 20),
+            const SizedBox(width: 10),
+            Text('Case Overview',
+                style: _ts(14, Colors.white, FontWeight.w800)),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+          child: Row(children: [
+            for (final (label, value, color, icon) in items)
+              Expanded(
+                child: Column(children: [
+                  CircleAvatar(
+                    radius: 18,
+                    backgroundColor: color.withOpacity(0.12),
+                    child: Icon(icon, color: color, size: 19),
                   ),
-                  child: Icon(e.$4, color: color, size: 18),
-                ),
-                const SizedBox(height: 8),
-                Text(e.$2.toString(),
-                    style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                        color: color,
-                        letterSpacing: -0.5)),
-                const SizedBox(height: 2),
-                Text(e.$1,
-                    style: const TextStyle(fontSize: 10.5, color: _muted)),
-              ],
-            ),
-          );
-        }).toList(),
-      ),
+                  const SizedBox(height: 6),
+                  Text('$value', style: _ts(20, color, FontWeight.w900)),
+                  Text(label, style: _ts(11, _muted)),
+                ]),
+              ),
+          ]),
+        ),
+      ]),
     );
   }
 
   Widget _filterBar() {
-    return SizedBox(
-      height: 52,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        itemCount: _filters.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (ctx, i) {
-          final f = _filters[i];
-          final active = _statusFilter == f.$1;
-          return GestureDetector(
-            onTap: () {
-              setState(() => _statusFilter = f.$1);
-              _load();
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              decoration: BoxDecoration(
-                gradient: active ? _heroGradient : null,
-                color: active ? null : AppColors.surface,
-                borderRadius: BorderRadius.circular(20),
-                border:
-                    Border.all(color: active ? AppColors.primary : _line),
-                boxShadow: active
-                    ? [
-                        BoxShadow(
-                            color: AppColors.primary.withOpacity(0.28),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4)),
-                      ]
-                    : null,
-              ),
-              child: Text(f.$2,
-                  style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: active ? Colors.white : _ink)),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(children: [
+        for (final (value, label) in _filters)
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              label: Text(label),
+              selected: _statusFilter == value,
+              showCheckmark: false,
+              selectedColor: AppColors.primary,
+              backgroundColor: AppColors.surface,
+              side: const BorderSide(color: _border),
+              shape: const StadiumBorder(),
+              labelStyle: _ts(
+                  13,
+                  _statusFilter == value ? Colors.white : AppColors.primary,
+                  FontWeight.w700),
+              onSelected: (_) {
+                setState(() => _statusFilter = value);
+                _load();
+              },
             ),
-          );
-        },
-      ),
+          ),
+      ]),
     );
   }
 
   Widget _empty() {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 84,
-            height: 84,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  AppColors.primary.withOpacity(0.12),
-                  AppColors.primary.withOpacity(0.04),
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.gavel_rounded,
-                color: AppColors.primary, size: 40),
-          ),
-          const SizedBox(height: 16),
-          const Text('No cases yet',
-              style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: _ink)),
-          const SizedBox(height: 6),
-          const Text('Discipline cases will appear here.',
-              style: TextStyle(fontSize: 13, color: _muted)),
-        ],
-      ),
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
+      decoration: _cardDecoration,
+      child: Column(children: [
+        CircleAvatar(
+          radius: 34,
+          backgroundColor: AppColors.primary.withOpacity(0.10),
+          child: const Icon(Icons.gavel_rounded,
+              color: AppColors.primary, size: 34),
+        ),
+        const SizedBox(height: 14),
+        Text('No cases yet', style: _ts(16, _textPrimary, FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text('Discipline cases will appear here.', style: _ts(13, _muted)),
+      ]),
     );
   }
 
   Widget _caseCard(DisciplineCase c) {
     final sevColor = _sevColor(c.severity);
-    final stColor = _statusColor(c.status);
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _line),
-        boxShadow: [
-          BoxShadow(
-              color: const Color(0xFF2B1A20).withOpacity(0.05),
-              blurRadius: 18,
-              offset: const Offset(0, 8)),
-        ],
-      ),
+      decoration: _cardDecoration,
       child: Material(
         color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: () async {
-            final role = ref.read(authProvider).user?.role ?? '';
-            final isAdmin = role == 'COLLEGE_ADMIN' || role == 'SUPER_ADMIN';
-            await Navigator.push(
-              context,
-              MaterialPageRoute(
-                  builder: (_) => DisciplineCaseDetailPage(
-                      caseId: c.id,
-                      collegeId: widget.collegeId,
-                      canApprove: widget.canApprove,
-                      canAppeal: widget.canAppeal,
-                      canDelete: isAdmin)),
-            );
-            _load(showSpinner: false);
-          },
+          onTap: () => _openCase(c),
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              border: Border(
-                left: BorderSide(color: sevColor, width: 4),
-              ),
+              border: Border(left: BorderSide(color: sevColor, width: 4)),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    _statusPill(_statusLabel(c.status), stColor),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceAlt,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(c.caseNo,
-                          style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: _muted)),
-                    ),
-                  ],
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                _pill(_statusLabel(c.status), _statusColor(c.status)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(c.caseNo,
+                      textAlign: TextAlign.right,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _ts(11, _muted, FontWeight.w700)),
                 ),
-                const SizedBox(height: 12),
-                Text(c.title,
-                    style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: _ink,
-                        letterSpacing: -0.2)),
-                const SizedBox(height: 5),
-                Text(
-                  c.description,
+              ]),
+              const SizedBox(height: 10),
+              Text(c.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 13,
-                      height: 1.4,
-                      color: _muted),
+                  style: _ts(15, _textPrimary, FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text(c.description,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: _ts(13, _muted, FontWeight.w400)),
+              const Divider(height: 20, color: _border),
+              Row(children: [
+                const Icon(Icons.person_rounded,
+                    size: 16, color: AppColors.primary),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(c.studentName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _ts(12.5, _textPrimary, FontWeight.w700)),
                 ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 9, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: sevColor.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                                color: sevColor, shape: BoxShape.circle),
-                          ),
-                          const SizedBox(width: 5),
-                          Text(c.severity[0] +
-                              c.severity.substring(1).toLowerCase(),
-                              style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: sevColor)),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    const Icon(Icons.person_rounded,
-                        size: 14, color: _muted),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(c.studentName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: _ink)),
-                    ),
-                    if (c.appealsCount > 0) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppColors.warning.withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.gpp_maybe_rounded,
-                                size: 13, color: AppColors.warning),
-                            const SizedBox(width: 3),
-                            Text('${c.appealsCount}',
-                                style: const TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.warning)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
+                if (c.appealsCount > 0) ...[
+                  _pill('${c.appealsCount} appeal', AppColors.warning),
+                  const SizedBox(width: 6),
+                ],
+                _pill(_title(c.severity), sevColor),
+              ]),
+            ]),
           ),
         ),
       ),
     );
   }
 
-  Widget _statusPill(String label, Color color) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+  Widget _pill(String label, Color color) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
         decoration: BoxDecoration(
           color: color.withOpacity(0.12),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: color.withOpacity(0.25)),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 6,
-              height: 6,
-              decoration:
-                  BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 5),
-            Text(label,
-                style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: color)),
-          ],
-        ),
+        child: Text(label, style: _ts(11, color, FontWeight.w800)),
       );
 
-  Color _sevColor(String s) {
-    switch (s) {
-      case 'CRITICAL':
-        return AppColors.danger;
-      case 'HIGH':
-        return const Color(0xFFC0392B);
-      case 'MEDIUM':
-        return AppColors.warning;
-      default:
-        return AppColors.success;
-    }
-  }
+  String _title(String s) =>
+      s.isEmpty ? s : s[0] + s.substring(1).toLowerCase();
 
-  Color _statusColor(String s) {
-    switch (s) {
-      case 'SUBMITTED':
-        return AppColors.accent;
-      case 'UNDER_REVIEW':
-        return AppColors.warning;
-      case 'ACTIONED':
-        return AppColors.danger;
-      case 'CLOSED':
-        return AppColors.success;
-      default:
-        return AppColors.textMuted;
-    }
-  }
+  Color _sevColor(String s) => switch (s) {
+        'CRITICAL' => AppColors.danger,
+        'HIGH' => const Color(0xFFC0392B),
+        'MEDIUM' => AppColors.warning,
+        _ => AppColors.success,
+      };
 
-  String _statusLabel(String s) {
-    switch (s) {
-      case 'SUBMITTED':
-        return 'Submitted';
-      case 'UNDER_REVIEW':
-        return 'In Review';
-      case 'ACTIONED':
-        return 'Actioned';
-      case 'CLOSED':
-        return 'Closed';
-      default:
-        return s;
-    }
-  }
+  Color _statusColor(String s) => switch (s) {
+        'SUBMITTED' => AppColors.accent,
+        'UNDER_REVIEW' => AppColors.warning,
+        'ACTIONED' => AppColors.danger,
+        'CLOSED' => AppColors.success,
+        _ => AppColors.textMuted,
+      };
+
+  String _statusLabel(String s) => switch (s) {
+        'SUBMITTED' => 'Submitted',
+        'UNDER_REVIEW' => 'In Review',
+        'ACTIONED' => 'Actioned',
+        'CLOSED' => 'Closed',
+        _ => s,
+      };
+}
+
+class _WaveClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size s) => Path()
+    ..lineTo(0, s.height - 8)
+    ..quadraticBezierTo(s.width * .45, s.height + 4, s.width * .75, s.height - 3)
+    ..quadraticBezierTo(s.width * .9, s.height - 7, s.width, s.height - 18)
+    ..lineTo(s.width, 0)
+    ..close();
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }

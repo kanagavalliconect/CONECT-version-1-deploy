@@ -322,24 +322,30 @@ class ReceiptDetail {
   final String name;
   final String admissionNo;
   final String? course;
+  final String? semester;
+  final String? academicYear;
   final double amount;
   final String mode;
   final String? reference;
   final String? note;
   final String status;
   final String paidAt;
+  final String? collectedBy;
   const ReceiptDetail({
     required this.id,
     required this.receiptNo,
     required this.name,
     required this.admissionNo,
     this.course,
+    this.semester,
+    this.academicYear,
     required this.amount,
     required this.mode,
     this.reference,
     this.note,
     required this.status,
     required this.paidAt,
+    this.collectedBy,
   });
   factory ReceiptDetail.fromJson(Map<String, dynamic> j) => ReceiptDetail(
         id: _s(j['id']),
@@ -347,12 +353,15 @@ class ReceiptDetail {
         name: _s(j['name']),
         admissionNo: _s(j['admissionNo']),
         course: j['course']?.toString(),
+        semester: j['semester']?.toString(),
+        academicYear: j['academicYear']?.toString(),
         amount: _d(j['amount']),
         mode: _s(j['mode']),
         reference: j['reference']?.toString(),
         note: j['note']?.toString(),
         status: _s(j['status']),
         paidAt: _s(j['paidAt']),
+        collectedBy: j['collectedBy']?.toString(),
       );
 }
 

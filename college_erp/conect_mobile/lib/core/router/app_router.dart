@@ -109,7 +109,8 @@ import '../../features/hostel/presentation/pages/hostel_buildings_page.dart';
 import '../../features/hostel/presentation/pages/hostel_rooms_beds_page.dart';
 import '../../features/hostel/presentation/pages/hostel_room_beds_page.dart';
 import '../../features/hostel/presentation/pages/hostel_allotment_page.dart';
-import '../../features/hostel/presentation/pages/hostel_applications_page.dart';
+import '../../features/hostel/presentation/pages/hostel_attendance_page.dart';
+import '../../features/hostel/presentation/pages/hostel_mark_attendance_page.dart';
 
 final routerProvider = Provider.family<GoRouter, VoidCallback?>(
     (ref, onChangeInstitution) {
@@ -583,9 +584,16 @@ final routerProvider = Provider.family<GoRouter, VoidCallback?>(
         ),
       ),
       GoRoute(
-        path: '/college/:collegeId/hostel/applications',
-        builder: (_, s) => HostelApplicationsPage(
+        path: '/college/:collegeId/hostel/attendance',
+        builder: (_, s) => HostelAttendancePage(
           collegeId: s.pathParameters['collegeId']!,
+        ),
+      ),
+      GoRoute(
+        path: '/college/:collegeId/hostel/attendance/mark',
+        builder: (_, s) => HostelMarkAttendancePage(
+          collegeId: s.pathParameters['collegeId']!,
+          selectedDate: (s.extra as Map?)?['date'] ?? DateTime.now(),
         ),
       ),
       GoRoute(
