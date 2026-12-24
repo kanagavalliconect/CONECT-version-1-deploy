@@ -31,4 +31,6 @@ COPY --from=builder /app/package*.json ./
 
 EXPOSE 3000
 
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/main.js"]
+# One-time: clear the failed record of a migration that is not in this repo (P3009).
+# Safe to re-run; it is a no-op once the record is resolved. Remove after the next successful deploy.
+CMD ["sh", "-c", "npx prisma migrate resolve --rolled-back 20261202040000_add_parentchild_chat_follow || true; npx prisma migrate deploy && node dist/main.js"]
