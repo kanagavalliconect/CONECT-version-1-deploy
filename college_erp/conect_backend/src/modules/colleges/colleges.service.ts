@@ -2474,7 +2474,6 @@ return {
     if (!college) throw new NotFoundException('College not found');
 
     const catalog = await this.prisma.module.findMany({
-      where: { category: 'College' },
       orderBy: [{ category: 'asc' }, { displayOrder: 'asc' }],
     });
     const collegeModules = await this.prisma.collegeModule.findMany({
