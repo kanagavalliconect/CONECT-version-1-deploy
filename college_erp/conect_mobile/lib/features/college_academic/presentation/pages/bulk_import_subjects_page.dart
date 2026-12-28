@@ -74,9 +74,15 @@ class _BulkImportSubjectsPageState extends ConsumerState<BulkImportSubjectsPage>
     }
   }
 
-  void _downloadTemplate() {
-    downloadCsv('subjects_bulk_template.csv', kSubjectImportTemplateCsv);
-    _snack('Template downloaded — fill it in Excel, then upload');
+  Future<void> _downloadTemplate() async {
+    try {
+      await downloadCsv('subjects_bulk_template.csv', kSubjectImportTemplateCsv);
+      if (!mounted) return;
+      _snack('Template ready — save it with Share, then fill it in Excel');
+    } catch (e) {
+      if (!mounted) return;
+      _snack('Could not download template: $e');
+    }
   }
 
   void _snack(String m) =>

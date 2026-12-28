@@ -110,7 +110,7 @@ class _BulkImportStaffPageState extends ConsumerState<BulkImportStaffPage> {
     }
   }
 
-  void _downloadTemplate() {
+  Future<void> _downloadTemplate() async {
     String? deptName;
     if (_deptId != null) {
       for (final d in _departments) {
@@ -120,8 +120,15 @@ class _BulkImportStaffPageState extends ConsumerState<BulkImportStaffPage> {
         }
       }
     }
-    downloadCsv('staff_bulk_template.csv', buildStaffTemplateCsv(deptName));
-    _snack('Template downloaded — fill it in Excel, then upload');
+    try {
+      await downloadCsv(
+          'staff_bulk_template.csv', buildStaffTemplateCsv(deptName));
+      if (!mounted) return;
+      _snack('Template ready — save it with Share, then fill it in Excel');
+    } catch (e) {
+      if (!mounted) return;
+      _snack('Could not download template: $e');
+    }
   }
 
   void _snack(String m) =>

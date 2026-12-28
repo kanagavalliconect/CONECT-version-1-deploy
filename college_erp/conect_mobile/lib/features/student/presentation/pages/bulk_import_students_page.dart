@@ -167,9 +167,16 @@ class _BulkImportStudentsPageState
     }
   }
 
-  void _downloadTemplate() {
-    downloadCsv('students_bulk_template.csv', kStudentImportTemplateCsv);
-    _snack('Template downloaded — fill it in Excel, then upload');
+  Future<void> _downloadTemplate() async {
+    try {
+      await downloadCsv(
+          'students_bulk_template.csv', kStudentImportTemplateCsv);
+      if (!mounted) return;
+      _snack('Template ready — save it with Share, then fill it in Excel');
+    } catch (e) {
+      if (!mounted) return;
+      _snack('Could not download template: $e');
+    }
   }
 
   void _snack(String m) =>
