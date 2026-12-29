@@ -6,7 +6,16 @@ import {
 import { PrismaService } from '../../database/prisma.service';
 import { SchoolScopeService } from '../../common/guards/school-scope.service';
 import { JwtUser } from '../../common/interfaces/jwt-user.interface';
-import { Role } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
+
+type ChatMessageAttachment = {
+  url: string;
+  name: string;
+  mimeType: string;
+  resourceType: string;
+  publicId: string;
+  sizeBytes: number;
+};
 
 @Injectable()
 export class ChatService {
@@ -154,13 +163,51 @@ export class ChatService {
 
       const studentIds = students.map((item) => item.userId);
 
-      const parents = studentIds.length
+      if (!studentIds.length) return [];
+
+      // Parent accounts may be linked through ParentChild, the legacy
+      // parentOf field, or the guardian email entered on the student profile.
+      const [parentLinks, legacyParents, studentGuardians] = await Promise.all([
+        this.prisma.parentChild.findMany({
+          where: {
+            childId: { in: studentIds },
+            parent: { schoolId, role: Role.PARENT, status: 'ACTIVE' },
+          },
+          select: { parentId: true },
+        }),
+        this.prisma.user.findMany({
+          where: {
+            schoolId,
+            role: Role.PARENT,
+            status: 'ACTIVE',
+            parentOf: { in: studentIds },
+          },
+          select: { id: true },
+        }),
+        this.prisma.studentProfile.findMany({
+          where: {
+            schoolId,
+            userId: { in: studentIds },
+            guardianEmail: { not: null },
+          },
+          select: { guardianEmail: true },
+        }),
+      ]);
+
+      const guardianEmails = [
+        ...new Set(
+          studentGuardians
+            .map((profile) => profile.guardianEmail?.trim().toLowerCase())
+            .filter((email): email is string => Boolean(email)),
+        ),
+      ];
+      const emailParents = guardianEmails.length
         ? await this.prisma.user.findMany({
             where: {
               schoolId,
               role: Role.PARENT,
               status: 'ACTIVE',
-              parentOf: { in: studentIds },
+              email: { in: guardianEmails, mode: 'insensitive' },
             },
             select: { id: true },
           })
@@ -168,7 +215,9 @@ export class ChatService {
 
       return [...new Set([
         ...studentIds,
-        ...parents.map((item) => item.id),
+        ...parentLinks.map((item) => item.parentId),
+        ...legacyParents.map((item) => item.id),
+        ...emailParents.map((item) => item.id),
       ])];
     }
 
@@ -333,11 +382,123 @@ if (
         name: true,
         role: true,
         avatarUrl: true,
+        email: true,
+        parentOf: true,
       },
       orderBy: { name: 'asc' },
     });
 
-    return contacts;
+    const studentIds = contacts
+      .filter((contact) => contact.role === Role.STUDENT)
+      .map((contact) => contact.id);
+    const parentContacts = contacts.filter((contact) => contact.role === Role.PARENT);
+    const parentIds = parentContacts.map((contact) => contact.id);
+    const studentProfiles = studentIds.length
+      ? await this.prisma.studentProfile.findMany({
+            where: {
+              schoolId,
+              userId: { in: studentIds },
+              user: { role: Role.STUDENT, status: 'ACTIVE' },
+            },
+            select: {
+              userId: true,
+              classRoomId: true,
+              guardianEmail: true,
+              classRoom: { select: { name: true, section: true } },
+              user: { select: { name: true } },
+            },
+          })
+      : [];
+    const parentLinks = parentIds.length
+      ? await this.prisma.parentChild.findMany({
+            where: { parentId: { in: parentIds }, childId: { in: studentIds } },
+            select: { parentId: true, childId: true },
+          })
+      : [];
+
+    const profileByStudent = new Map(studentProfiles.map((profile) => [profile.userId, profile]));
+    const childrenByParent = new Map<string, Set<string>>();
+    const addChild = (parentId: string, childId: string) => {
+      const children = childrenByParent.get(parentId) ?? new Set<string>();
+      children.add(childId);
+      childrenByParent.set(parentId, children);
+    };
+    for (const link of parentLinks) addChild(link.parentId, link.childId);
+    for (const parent of parentContacts) {
+      if (parent.parentOf && profileByStudent.has(parent.parentOf)) {
+        addChild(parent.id, parent.parentOf);
+      }
+      const email = parent.email?.trim().toLowerCase();
+      if (!email) continue;
+      for (const profile of studentProfiles) {
+        if (profile.guardianEmail?.trim().toLowerCase() === email) {
+          addChild(parent.id, profile.userId);
+        }
+      }
+    }
+
+    return contacts.map((contact) => {
+      const studentProfile = profileByStudent.get(contact.id);
+      const children = [...(childrenByParent.get(contact.id) ?? [])]
+        .map((childId) => profileByStudent.get(childId))
+        .filter((profile): profile is (typeof studentProfiles)[number] => Boolean(profile))
+        .map((profile) => ({
+          id: profile.userId,
+          name: profile.user.name,
+          classId: profile.classRoomId,
+          className: profile.classRoom?.name ?? '',
+          section: profile.classRoom?.section ?? '',
+          classLabel: profile.classRoom
+            ? `${profile.classRoom.name} - ${profile.classRoom.section}`
+            : 'Class not assigned',
+        }));
+      const ownClass = studentProfile?.classRoom
+        ? [{
+            id: studentProfile.classRoomId!,
+            name: studentProfile.classRoom.name,
+            section: studentProfile.classRoom.section,
+            label: `${studentProfile.classRoom.name} - ${studentProfile.classRoom.section}`,
+          }]
+        : [];
+      const childClasses = children
+        .filter((child) => child.classId && child.className)
+        .map((child) => ({
+          id: child.classId!,
+          name: child.className,
+          section: child.section,
+          label: child.classLabel,
+        }));
+      const classes = [...new Map([...ownClass, ...childClasses].map((item) => [item.id, item])).values()];
+
+      return {
+        id: contact.id,
+        name: contact.name,
+        role: contact.role,
+        avatarUrl: contact.avatarUrl,
+        classes,
+        children,
+      };
+    });
+  }
+
+  async getClasses(user: JwtUser) {
+    const { schoolId } = this.schoolScope.scope(user);
+    if (user.role !== Role.ADMIN && user.role !== Role.TEACHER) return [];
+
+    const where = user.role === Role.TEACHER
+      ? { schoolId, id: { in: await this.getTeacherClassIds(user.id) } }
+      : { schoolId };
+    const classes = await this.prisma.classRoom.findMany({
+      where,
+      select: { id: true, name: true, section: true },
+      orderBy: [{ name: 'asc' }, { section: 'asc' }],
+    });
+    return classes.map((item) => ({
+      id: item.id,
+      name: item.name,
+      section: item.section,
+      label: `${item.name} - ${item.section}`,
+    }));
   }
 
   async getThreads(user: JwtUser) {
@@ -376,7 +537,7 @@ if (
           partnerId: partner.id,
           name: partner.name,
           role: partner.role,
-          lastMessage: message.content,
+          lastMessage: message.content || 'Attachment',
           lastMessageAt: message.createdAt.toISOString(),
           unread: 0,
         });
@@ -392,9 +553,16 @@ if (
 
     const allowedIds = new Set(await this.getAllowedContactIds(user));
 
+    const contactDetails = new Map(
+      (await this.getContacts(user)).map((contact) => [contact.id, contact]),
+    );
     return [...threads.entries()]
       .filter(([partnerId]) => allowedIds.has(partnerId))
-      .map(([, thread]) => thread);
+      .map(([partnerId, thread]) => ({
+        ...thread,
+        classes: contactDetails.get(partnerId)?.classes ?? [],
+        children: contactDetails.get(partnerId)?.children ?? [],
+      }));
   }
 
   async getMessages(user: JwtUser, partnerId: string) {
@@ -427,6 +595,7 @@ if (
       senderId: message.senderId,
       receiverId: message.receiverId,
       content: message.content,
+      attachments: Array.isArray(message.attachments) ? message.attachments : [],
       createdAt: message.createdAt.toISOString(),
       readAt:
         message.senderId === partnerId && message.receiverId === user.id
@@ -476,13 +645,21 @@ if (
     user: JwtUser,
     partnerId: string,
     content: string,
+    attachments: ChatMessageAttachment[] = [],
   ) {
     await this.assertCanCommunicate(user, partnerId);
 
     const trimmed = content.trim();
 
-    if (!trimmed || trimmed.length > 2000) {
+    if ((!trimmed && !attachments.length) || trimmed.length > 2000) {
       throw new ForbiddenException('Invalid message content');
+    }
+
+    const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+    for (const attachment of attachments) {
+      if (!cloudName || !attachment.url.startsWith(`https://res.cloudinary.com/${cloudName}/`)) {
+        throw new ForbiddenException('Only uploaded Cloudinary attachments can be sent.');
+      }
     }
 
     const message = await this.prisma.message.create({
@@ -490,6 +667,7 @@ if (
         senderId: user.id,
         receiverId: partnerId,
         content: trimmed,
+        attachments: attachments as Prisma.InputJsonValue,
       },
     });
 
@@ -498,6 +676,7 @@ if (
       senderId: message.senderId,
       receiverId: message.receiverId,
       content: message.content,
+      attachments,
       createdAt: message.createdAt.toISOString(),
       readAt: null,
     };

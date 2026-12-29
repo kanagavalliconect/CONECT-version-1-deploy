@@ -1,5 +1,4 @@
-import 'dart:io' show Platform;
-import 'package:flutter/foundation.dart' show debugPrint, kDebugMode, kIsWeb;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -15,9 +14,7 @@ class DioClient {
   static String get _baseUrl {
     const configured = String.fromEnvironment('COLLEGE_API_BASE_URL');
     if (configured.isNotEmpty) return configured;
-    if (kIsWeb) return 'http://localhost:3001/api';
-    if (Platform.isAndroid) return 'http://10.0.2.2:3001/api';
-    return 'http://localhost:3001/api';
+    return 'https://pleasant-elegance-production-61b48141.up.railway.app/api';
   }
 
   /// Origin (scheme + host + port) without the `/api` suffix.

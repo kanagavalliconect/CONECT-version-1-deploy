@@ -31,4 +31,4 @@ COPY --from=builder /app/package*.json ./
 
 EXPOSE 3000
 
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/main.js"]
+CMD ["sh", "-c", "export DATABASE_URL=\"${SCHOOL_DATABASE_URL:-$DATABASE_URL}\" && npx prisma migrate deploy && node dist/main.js"]

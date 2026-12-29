@@ -36,6 +36,14 @@ import { CommunityModule } from './modules/community/community.module';
 import { StoreModule } from './modules/store/store.module';
 import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module';
 import { LessonPlansModule } from './modules/lesson-plans/lesson-plans.module';
+import { SchoolTransportModule } from './modules/school-transport/school-transport.module';
+import { FeedbackModule } from './modules/feedback/feedback.module';
+import { SchoolHostelModule } from './modules/school-hostel/school-hostel.module';
+import { GalleryModule } from './modules/gallery/gallery.module';
+import { SchoolLeavesModule } from './modules/school-leaves/school-leaves.module';
+import { SchoolLostFoundModule } from './modules/school-lost-found/school-lost-found.module';
+import { VirtualClassroomModule } from './modules/virtual-classroom/virtual-classroom.module';
+import { ScholarshipsModule } from './modules/scholarships/scholarships.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -74,6 +82,14 @@ import { LessonPlansModule } from './modules/lesson-plans/lesson-plans.module';
     StoreModule,
     SubscriptionsModule,
     LessonPlansModule,
+    SchoolTransportModule,
+    FeedbackModule,
+    SchoolHostelModule,
+    GalleryModule,
+    SchoolLeavesModule,
+    SchoolLostFoundModule,
+    VirtualClassroomModule,
+    ScholarshipsModule,
     
   ],
   controllers: [

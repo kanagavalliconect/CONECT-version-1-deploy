@@ -20,6 +20,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage> {
   final TextEditingController _searchController = TextEditingController();
 
   String _selectedRole = 'ALL';
+  String _selectedClassId = 'ALL';
   String _searchQuery = '';
 
   @override
@@ -73,14 +74,28 @@ class _ChatListPageState extends ConsumerState<ChatListPage> {
   List<ChatContact> _filterContacts(List<ChatContact> contacts) {
     return contacts.where((contact) {
       return _matchesRole(contact.role) &&
-          _matchesSearch(contact.name, contact.role);
+          _matchesSearch(
+            '${contact.name} ${contact.children.map((child) => '${child.name} ${child.classLabel}').join(' ')}',
+            contact.role,
+          ) &&
+          (_selectedClassId == 'ALL' ||
+              contact.classes.any((item) => item.id == _selectedClassId));
     }).toList();
   }
 
-  List<ChatThread> _filterThreads(List<ChatThread> threads) {
+  List<ChatThread> _filterThreads(
+    List<ChatThread> threads,
+    List<ChatContact> contacts,
+  ) {
+    final contactById = {for (final contact in contacts) contact.id: contact};
     return threads.where((thread) {
       return _matchesRole(thread.role) &&
-          _matchesSearch(thread.name, thread.role);
+          _matchesSearch(thread.name, thread.role) &&
+          (_selectedClassId == 'ALL' ||
+              (contactById[thread.partnerId]?.classes.any(
+                        (item) => item.id == _selectedClassId,
+                      ) ??
+                  false));
     }).toList();
   }
 
@@ -245,6 +260,20 @@ class _ChatListPageState extends ConsumerState<ChatListPage> {
               error: (_, __) => const SizedBox.shrink(),
             ),
 
+            const SizedBox(height: 12),
+            ref.watch(chatClassesProvider).when(
+                  data: (classes) {
+                    if (classes.isEmpty) return const SizedBox.shrink();
+                    if (_selectedClassId != 'ALL' &&
+                        !classes.any((item) => item.id == _selectedClassId)) {
+                      _selectedClassId = 'ALL';
+                    }
+                    return _buildClassFilters(classes);
+                  },
+                  loading: () => const SizedBox.shrink(),
+                  error: (_, __) => const SizedBox.shrink(),
+                ),
+
             const SizedBox(height: 18),
 
             // Contacts section
@@ -313,7 +342,10 @@ class _ChatListPageState extends ConsumerState<ChatListPage> {
                 onRetry: () => ref.invalidate(threadsProvider),
               ),
               data: (threads) {
-                final filteredThreads = _filterThreads(threads);
+                final filteredThreads = _filterThreads(
+                  threads,
+                  contactsAsync.valueOrNull ?? const [],
+                );
 
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -426,6 +458,34 @@ class _ChatListPageState extends ConsumerState<ChatListPage> {
       ),
     );
   }
+
+  Widget _buildClassFilters(List<ChatClassOption> classes) {
+    final options = [
+      const ChatClassOption(id: 'ALL', label: 'All classes'),
+      ...classes,
+    ];
+    return DropdownButtonFormField<String>(
+      value: _selectedClassId,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: 'Filter by class and section',
+        prefixIcon: const Icon(Icons.school_outlined),
+        filled: true,
+        fillColor: Colors.white,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide:
+              BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+        ),
+      ),
+      items: options
+          .map((item) =>
+              DropdownMenuItem(value: item.id, child: Text(item.label)))
+          .toList(),
+      onChanged: (value) => setState(() => _selectedClassId = value ?? 'ALL'),
+    );
+  }
 }
 
 class _SectionCount extends StatelessWidget {
@@ -518,54 +578,61 @@ class _ContactTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         clipBehavior: Clip.antiAlias,
         child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 4,
-        ),
-        leading: CircleAvatar(
-          radius: 23,
-          backgroundColor:
-              Theme.of(context).colorScheme.primary.withOpacity(0.12),
-          backgroundImage:
-              contact.avatarUrl != null && contact.avatarUrl!.isNotEmpty
-                  ? NetworkImage(contact.avatarUrl!)
-                  : null,
-          child: contact.avatarUrl == null || contact.avatarUrl!.isEmpty
-              ? Text(
-                  contact.name.isNotEmpty ? contact.name[0].toUpperCase() : '?',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.w800,
-                  ),
-                )
-              : null,
-        ),
-        title: Text(
-          contact.name,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            color: Theme.of(context).colorScheme.onSurface,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 4,
           ),
-        ),
-        subtitle: Text(
-          _roleLabel(contact.role),
-          style: TextStyle(
-            fontSize: 12,
+          leading: CircleAvatar(
+            radius: 23,
+            backgroundColor:
+                Theme.of(context).colorScheme.primary.withOpacity(0.12),
+            backgroundImage:
+                contact.avatarUrl != null && contact.avatarUrl!.isNotEmpty
+                    ? NetworkImage(contact.avatarUrl!)
+                    : null,
+            child: contact.avatarUrl == null || contact.avatarUrl!.isEmpty
+                ? Text(
+                    contact.name.isNotEmpty
+                        ? contact.name[0].toUpperCase()
+                        : '?',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.primary,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  )
+                : null,
+          ),
+          title: Text(
+            contact.name,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
+          subtitle: Text(
+            contact.role.toUpperCase() == 'PARENT' &&
+                    contact.children.isNotEmpty
+                ? '${_roleLabel(contact.role)} · ${contact.children.map((child) => '${child.name} (${child.classLabel})').join(', ')}'
+                : '${_roleLabel(contact.role)}${contact.classes.isNotEmpty ? ' · ${contact.classes.map((item) => item.label).join(', ')}' : ''}',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              color: Theme.of(context).colorScheme.primary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          trailing: Icon(
+            Icons.chat_bubble_outline,
             color: Theme.of(context).colorScheme.primary,
-            fontWeight: FontWeight.w600,
+            size: 20,
           ),
-        ),
-        trailing: Icon(
-          Icons.chat_bubble_outline,
-          color: Theme.of(context).colorScheme.primary,
-          size: 20,
-        ),
-        onTap: () {
-          context.push(
-            '/chat/${contact.id}?name=${Uri.encodeComponent(contact.name)}',
-          );
-        },
+          onTap: () {
+            context.push(
+              '/chat/${contact.id}?name=${Uri.encodeComponent(contact.name)}&details=${Uri.encodeComponent(contact.role.toUpperCase() == 'PARENT' ? contact.children.map((child) => '${child.name} (${child.classLabel})').join(', ') : contact.classes.map((item) => item.label).join(', '))}',
+            );
+          },
         ),
       ),
     );
@@ -596,73 +663,79 @@ class _ThreadTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         clipBehavior: Clip.antiAlias,
         child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 4,
-        ),
-        leading: CircleAvatar(
-          radius: 23,
-          backgroundColor:
-              Theme.of(context).colorScheme.primary.withOpacity(0.12),
-          child: Text(
-            thread.name.isNotEmpty ? thread.name[0].toUpperCase() : '?',
-            style: TextStyle(
-              color: Theme.of(context).colorScheme.primary,
-              fontWeight: FontWeight.w800,
-            ),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 4,
           ),
-        ),
-        title: Text(
-          thread.name,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            color: Theme.of(context).colorScheme.onSurface,
-          ),
-        ),
-        subtitle: Text(
-          thread.lastMessage.isEmpty
-              ? _roleLabel(thread.role)
-              : thread.lastMessage,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 12,
-            color: AppColors.textMuted,
-          ),
-        ),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              _timeAgo(thread.lastMessageAt),
+          leading: CircleAvatar(
+            radius: 23,
+            backgroundColor:
+                Theme.of(context).colorScheme.primary.withOpacity(0.12),
+            child: Text(
+              thread.name.isNotEmpty ? thread.name[0].toUpperCase() : '?',
               style: TextStyle(
-                fontSize: 10,
-                color: AppColors.textMuted,
+                color: Theme.of(context).colorScheme.primary,
+                fontWeight: FontWeight.w800,
               ),
             ),
-            if (thread.unread > 0) ...[
-              const SizedBox(height: 5),
-              CircleAvatar(
-                radius: 9,
-                backgroundColor: Theme.of(context).colorScheme.primary,
-                child: Text(
-                  '${thread.unread}',
-                  style: const TextStyle(
-                    fontSize: 10,
-                    color: Colors.white,
-                  ),
+          ),
+          title: Text(
+            thread.name,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
+          subtitle: Text(
+            [
+              thread.role.toUpperCase() == 'PARENT' &&
+                      thread.children.isNotEmpty
+                  ? thread.children
+                      .map((child) => '${child.name} (${child.classLabel})')
+                      .join(', ')
+                  : _roleLabel(thread.role),
+              if (thread.lastMessage.isNotEmpty) thread.lastMessage,
+            ].join(' · '),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.textMuted,
+            ),
+          ),
+          trailing: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                _timeAgo(thread.lastMessageAt),
+                style: TextStyle(
+                  fontSize: 10,
+                  color: AppColors.textMuted,
                 ),
               ),
+              if (thread.unread > 0) ...[
+                const SizedBox(height: 5),
+                CircleAvatar(
+                  radius: 9,
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  child: Text(
+                    '${thread.unread}',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
             ],
-          ],
-        ),
-        onTap: () {
-          context.push(
-            '/chat/${thread.partnerId}?name=${Uri.encodeComponent(thread.name)}',
-          );
-        },
+          ),
+          onTap: () {
+            context.push(
+              '/chat/${thread.partnerId}?name=${Uri.encodeComponent(thread.name)}&details=${Uri.encodeComponent(thread.role.toUpperCase() == 'PARENT' ? thread.children.map((child) => '${child.name} (${child.classLabel})').join(', ') : thread.classes.map((item) => item.label).join(', '))}',
+            );
+          },
         ),
       ),
     );

@@ -6,19 +6,19 @@ import '../../college_theme.dart';
 import '../../data/college_api.dart';
 import '../../data/college_models.dart';
 
-// ══════════════════════════════════════════════════════════════════════════
-// CATALOG — the /admin/colleges/modules route
-// ══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// CATALOG â€” the /admin/colleges/modules route
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 class CollegeModulesCatalogPage extends StatefulWidget {
   const CollegeModulesCatalogPage({super.key});
+
   @override
   State<CollegeModulesCatalogPage> createState() =>
       _CollegeModulesCatalogPageState();
 }
 
-class _CollegeModulesCatalogPageState
-    extends State<CollegeModulesCatalogPage> {
-  List<ModuleItem> _modules = [];
+class _CollegeModulesCatalogPageState extends State<CollegeModulesCatalogPage> {
+  List<CollegeListItem> _colleges = [];
   bool _loading = true;
   String? _error;
 
@@ -34,10 +34,10 @@ class _CollegeModulesCatalogPageState
       _error = null;
     });
     try {
-      final m = await CollegeApi.instance.moduleCatalog();
+      final colleges = await CollegeApi.instance.list();
       if (!mounted) return;
       setState(() {
-        _modules = m;
+        _colleges = colleges;
         _loading = false;
       });
     } catch (e) {
@@ -50,134 +50,72 @@ class _CollegeModulesCatalogPageState
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: CollegeColors.background,
-      appBar: AppBar(
-        foregroundColor: AppColors.textOnPrimary,
-        backgroundColor: AppColors.primary,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => context.pop(),
-        ),
-        title: const Text('College Module Catalog',
-            style: TextStyle(
-                color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh, color: Colors.white),
-            onPressed: _load,
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: CollegeColors.background,
+        appBar: AppBar(
+          foregroundColor: AppColors.textOnPrimary,
+          backgroundColor: AppColors.primary,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back, color: Colors.white),
+            onPressed: () => context.pop(),
           ),
-        ],
-      ),
-      body: _buildBody(),
-    );
-  }
+          title: const Text('Enable College Modules',
+              style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16)),
+          actions: [
+            IconButton(
+                icon: const Icon(Icons.refresh, color: Colors.white),
+                onPressed: _load),
+          ],
+        ),
+        body: _body(),
+      );
 
-  Widget _buildBody() {
+  Widget _body() {
     if (_loading) {
       return const Center(
           child: CircularProgressIndicator(color: CollegeColors.maroon));
     }
     if (_error != null) {
-      return Center(child: Text('Error: $_error'));
+      return Center(child: Text('Could not load colleges: $_error'));
     }
-    if (_modules.isEmpty) {
-      return const Center(
-          child: Text('No college modules in catalog',
-              style: TextStyle(color: CollegeColors.textMuted)));
-    }
-
-    final grouped = <String, List<ModuleItem>>{};
-    for (final m in _modules) {
-      grouped.putIfAbsent(m.category, () => []).add(m);
-    }
-
+    if (_colleges.isEmpty) return const Center(child: Text('No colleges found'));
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         const Padding(
           padding: EdgeInsets.only(bottom: 12),
           child: Text(
-            'Modules available to colleges. Enable per-college via All Colleges → Manage Modules.',
-            style: TextStyle(fontSize: 12, color: CollegeColors.textMuted),
-          ),
+              'Choose a college to view its modules and turn access on or off.',
+              style: TextStyle(fontSize: 12, color: CollegeColors.textMuted)),
         ),
-        ...grouped.entries.map((e) => Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(0, 12, 0, 8),
-                  child: Text(e.key.toUpperCase(),
-                      style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: CollegeColors.maroon,
-                          letterSpacing: 1.2)),
+        ..._colleges.map((college) => Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              color: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: const BorderSide(color: CollegeColors.border),
+              ),
+              child: ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: CollegeColors.maroonSoft,
+                  child: Icon(Icons.account_balance, color: CollegeColors.maroon),
                 ),
-                ...e.value.map((m) => Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: CollegeColors.border),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: CollegeColors.maroonSoft,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: const Icon(Icons.extension,
-                                size: 20, color: CollegeColors.maroon),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(m.name,
-                                    style: const TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w800)),
-                                Text(m.description,
-                                    style: const TextStyle(
-                                        fontSize: 11,
-                                        color: CollegeColors.textMuted)),
-                              ],
-                            ),
-                          ),
-                          if (m.isCore)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: CollegeColors.gold.withOpacity(0.15),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: const Text('CORE',
-                                  style: TextStyle(
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.w800,
-                                      color: CollegeColors.gold)),
-                            ),
-                        ],
-                      ),
-                    )),
-              ],
+                title: Text(college.name,
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text('${college.code.isEmpty ? college.type : college.code} · ${college.modulesEnabled} modules enabled'),
+                trailing: const Icon(Icons.tune, color: CollegeColors.maroon),
+                onTap: () => context.push('/admin/colleges/${college.id}/modules'),
+              ),
             )),
       ],
     );
   }
 }
 
-// ══════════════════════════════════════════════════════════════════════════
-// ADMINS LIST — the /admin/colleges/admins route
-// ══════════════════════════════════════════════════════════════════════════
 class CollegeAdminsListPage extends StatefulWidget {
   const CollegeAdminsListPage({super.key});
   @override
@@ -297,7 +235,7 @@ class _CollegeAdminsListPageState extends State<CollegeAdminsListPage> {
                                   fontSize: 14, fontWeight: FontWeight.w800),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis),
-                          Text('${c.code} · ${c.type}',
+                          Text('${c.code} Â· ${c.type}',
                               style: const TextStyle(
                                   fontSize: 11,
                                   color: CollegeColors.textMuted)),
@@ -317,9 +255,9 @@ class _CollegeAdminsListPageState extends State<CollegeAdminsListPage> {
   }
 }
 
-// ══════════════════════════════════════════════════════════════════════════
-// PER-COLLEGE ADMINS SCREEN (reached from card → /admin/colleges/:id/admins)
-// ══════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// PER-COLLEGE ADMINS SCREEN (reached from card â†’ /admin/colleges/:id/admins)
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 class CollegeAdminsPage extends StatefulWidget {
   final String collegeId;
   const CollegeAdminsPage({super.key, required this.collegeId});

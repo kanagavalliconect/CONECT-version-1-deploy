@@ -1,9 +1,12 @@
 import 'dart:async';
 
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -13,11 +16,13 @@ import '../providers/chat_provider.dart';
 class ChatDetailPage extends ConsumerStatefulWidget {
   final String partnerId;
   final String partnerName;
+  final String partnerDetails;
 
   const ChatDetailPage({
     super.key,
     required this.partnerId,
     required this.partnerName,
+    this.partnerDetails = '',
   });
 
   @override
@@ -29,6 +34,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
   final _scroll = ScrollController();
 
   bool _sending = false;
+  bool _uploadingAttachment = false;
   bool _isTyping = false;
 
   Timer? _typingTimer;
@@ -171,10 +177,10 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
     });
   }
 
-  Future<void> _send() async {
+  Future<void> _send({List<ChatAttachment> attachments = const []}) async {
     final text = _ctrl.text.trim();
 
-    if (text.isEmpty || _sending) return;
+    if ((text.isEmpty && attachments.isEmpty) || _sending) return;
 
     setState(() => _sending = true);
 
@@ -182,6 +188,7 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
       await ref.read(chatRepoProvider).sendMessage(
             widget.partnerId,
             text,
+            attachments: attachments,
           );
 
       if (!mounted) return;
@@ -211,6 +218,51 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
       if (mounted) {
         setState(() => _sending = false);
       }
+    }
+  }
+
+  Future<void> _pickAndSendAttachment() async {
+    if (_sending || _uploadingAttachment) return;
+    final result = await FilePicker.pickFiles(
+      allowMultiple: true,
+      withData: kIsWeb,
+      type: FileType.any,
+    );
+    if (result == null || result.files.isEmpty || !mounted) return;
+    final supportedFiles = result.files.where((file) {
+      final extension = file.extension?.toLowerCase();
+      return extension == 'pdf' ||
+          const {'jpg', 'jpeg', 'png', 'gif', 'webp', 'heic'}
+              .contains(extension) ||
+          const {'mp4', 'mov', 'webm', 'avi', 'm4v', 'mkv'}.contains(extension);
+    }).toList();
+    if (supportedFiles.length != result.files.length) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Choose a PDF, image, or video file.')),
+      );
+      return;
+    }
+    setState(() => _uploadingAttachment = true);
+    try {
+      final attachments = <ChatAttachment>[];
+      for (final file in supportedFiles) {
+        attachments.add(await ref
+            .read(chatRepoProvider)
+            .uploadAttachment(widget.partnerId, file));
+      }
+      if (!mounted) return;
+      await _send(attachments: attachments);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not upload attachment: $error'),
+            backgroundColor: AppColors.danger,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingAttachment = false);
     }
   }
 
@@ -295,7 +347,11 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
                     ),
                   ),
                   Text(
-                    isTyping ? 'typing…' : 'Messages',
+                    isTyping
+                        ? 'typing…'
+                        : (widget.partnerDetails.isEmpty
+                            ? 'Messages'
+                            : widget.partnerDetails),
                     style: TextStyle(
                       fontSize: 11,
                       color: Colors.white.withOpacity(0.8),
@@ -412,6 +468,22 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
                       ),
                     ),
                   ),
+                  const SizedBox(width: 4),
+                  if (!widget.partnerId.startsWith('SCHOOL:') &&
+                      !widget.partnerId.startsWith('COLLEGE:'))
+                    IconButton(
+                      tooltip: 'Attach PDF, image, or video',
+                      onPressed: _sending || _uploadingAttachment
+                          ? null
+                          : _pickAndSendAttachment,
+                      icon: _uploadingAttachment
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.attach_file_rounded),
+                    ),
                   const SizedBox(width: 8),
                   GestureDetector(
                     onTap: _sending ? null : _send,
@@ -464,37 +536,40 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
           crossAxisAlignment:
               isMine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 10,
-              ),
-              decoration: BoxDecoration(
-                color: isMine
-                    ? Theme.of(context).colorScheme.primary
-                    : Colors.white,
-                borderRadius: BorderRadius.only(
-                  topLeft: const Radius.circular(16),
-                  topRight: const Radius.circular(16),
-                  bottomLeft: Radius.circular(isMine ? 16 : 4),
-                  bottomRight: Radius.circular(isMine ? 4 : 16),
+            if (message.content.isNotEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
                 ),
-                border: isMine
-                    ? null
-                    : Border.all(
-                        color: Theme.of(context).colorScheme.outlineVariant),
-              ),
-              child: Text(
-                message.content,
-                style: TextStyle(
+                decoration: BoxDecoration(
                   color: isMine
-                      ? Colors.white
-                      : Theme.of(context).colorScheme.onSurface,
-                  fontSize: 14,
-                  height: 1.4,
+                      ? Theme.of(context).colorScheme.primary
+                      : Colors.white,
+                  borderRadius: BorderRadius.only(
+                    topLeft: const Radius.circular(16),
+                    topRight: const Radius.circular(16),
+                    bottomLeft: Radius.circular(isMine ? 16 : 4),
+                    bottomRight: Radius.circular(isMine ? 4 : 16),
+                  ),
+                  border: isMine
+                      ? null
+                      : Border.all(
+                          color: Theme.of(context).colorScheme.outlineVariant),
+                ),
+                child: Text(
+                  message.content,
+                  style: TextStyle(
+                    color: isMine
+                        ? Colors.white
+                        : Theme.of(context).colorScheme.onSurface,
+                    fontSize: 14,
+                    height: 1.4,
+                  ),
                 ),
               ),
-            ),
+            for (final attachment in message.attachments)
+              _buildAttachment(attachment, isMine),
             Padding(
               padding: const EdgeInsets.only(
                 top: 4,
@@ -526,6 +601,84 @@ class _ChatDetailPageState extends ConsumerState<ChatDetailPage> {
                 ],
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAttachment(ChatAttachment attachment, bool isMine) {
+    final isImage = attachment.mimeType.startsWith('image/');
+    return InkWell(
+      onTap: () => launchUrl(Uri.parse(attachment.url),
+          mode: LaunchMode.externalApplication),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: MediaQuery.of(context).size.width * 0.62,
+        margin: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: isMine ? Colors.white.withOpacity(0.14) : Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: isMine
+              ? null
+              : Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (isImage)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.network(
+                  attachment.url,
+                  height: 160,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const SizedBox(
+                    height: 80,
+                    child: Center(child: Icon(Icons.broken_image_outlined)),
+                  ),
+                ),
+              )
+            else
+              Row(
+                children: [
+                  Icon(
+                    attachment.mimeType.startsWith('video/')
+                        ? Icons.play_circle_outline_rounded
+                        : Icons.picture_as_pdf_outlined,
+                    color: isMine
+                        ? Colors.white
+                        : Theme.of(context).colorScheme.primary,
+                    size: 28,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      attachment.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: isMine
+                              ? Colors.white
+                              : Theme.of(context).colorScheme.onSurface),
+                    ),
+                  ),
+                ],
+              ),
+            if (isImage) ...[
+              const SizedBox(height: 5),
+              Text(
+                attachment.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    color: isMine
+                        ? Colors.white
+                        : Theme.of(context).colorScheme.onSurface),
+              ),
+            ],
           ],
         ),
       ),

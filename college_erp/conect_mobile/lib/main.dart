@@ -8,8 +8,18 @@ import 'core/config/firebase_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  await FirebaseAnalytics.instance.logAppOpen();
+  // Firebase is configured for web only in this project. Do not let a missing
+  // platform configuration prevent the Flutter app (and its splash/login
+  // routes) from starting on Android or iOS.
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    await FirebaseAnalytics.instance.logAppOpen();
+  } catch (error, stackTrace) {
+    debugPrint('Firebase startup skipped: $error');
+    debugPrintStack(stackTrace: stackTrace);
+  }
   runApp(const ProviderScope(child: ConectApp()));
 }
 

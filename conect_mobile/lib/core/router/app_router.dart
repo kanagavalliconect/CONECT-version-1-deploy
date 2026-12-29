@@ -66,6 +66,9 @@ import '../../features/discipline/presentation/pages/admin_discipline_reports_pa
 import '../../features/discipline/presentation/pages/my_discipline_reports_page.dart';
 import '../../features/discipline/presentation/pages/teacher_discipline_report_page.dart';
 import '../../features/about_school/presentation/pages/about_school_page.dart';
+import '../../features/virtual_classroom/presentation/pages/virtual_classroom_page.dart';
+import '../../features/virtual_classroom/presentation/pages/virtual_classroom_live_page.dart';
+import '../../features/virtual_classroom/presentation/pages/virtual_classroom_waiting_page.dart';
 // ==========================================
 // TEACHER HOMEWORK AND CLASSES
 // ==========================================
@@ -140,6 +143,14 @@ import '../../features/admin/presentation/pages/teacher_performance/class_result
 
 import '../../features/admin/presentation/pages/super_admin/moderation_platform_page.dart';
 import '../../features/admin/presentation/pages/feed_admin/moderation_dashboard_page.dart';
+import '../../features/feedback/presentation/pages/school_feedback_page.dart';
+import '../../features/school_hostel/presentation/school_hostel_page.dart';
+import '../../features/school_leaves/presentation/school_leaves_page.dart';
+import '../../features/scholarships/presentation/scholarships_page.dart';
+import '../../features/gallery/presentation/school_gallery_page.dart';
+import '../../features/gallery/presentation/gallery_album_page.dart';
+import '../../features/gallery/presentation/gallery_upload_page.dart';
+import '../../features/lost_found/presentation/school_lost_found_page.dart';
 import '../../features/admin/presentation/pages/feed_admin/moderation_report_detail_page.dart';
 import '../../features/admin/presentation/pages/feed_admin/feed_admin_home_page.dart';
 import '../../features/admin/presentation/pages/feed_admin/feed_admin_posts_page.dart';
@@ -286,12 +297,16 @@ String? _requiredSchoolModuleForPath(String path) {
   if (path == '/games' || path.startsWith('/games/')) return 'games';
   if (path == '/feeds' || path.startsWith('/feeds/')) return 'feed';
   if (path == '/careers' || path.startsWith('/careers/')) return 'careers';
-  if (path == '/chat' || path.startsWith('/chat/') ||
-      path == '/social-chat' || path.startsWith('/social-chat/')) {
+  if (path == '/chat' ||
+      path.startsWith('/chat/') ||
+      path == '/social-chat' ||
+      path.startsWith('/social-chat/')) {
     return 'chat';
   }
-  if (path == '/admin/store' || path == '/parent/store' ||
-      path == '/student/store' || path == '/teacher/store') {
+  if (path == '/admin/store' ||
+      path == '/parent/store' ||
+      path == '/student/store' ||
+      path == '/teacher/store') {
     return 'school_store';
   }
   if (path == '/admin/admissions' || path.startsWith('/admin/admissions/')) {
@@ -299,39 +314,52 @@ String? _requiredSchoolModuleForPath(String path) {
   }
   if (path == '/bus' || path.startsWith('/bus/')) return 'transport';
   if (path == '/admin/fees/verification') return 'online_payment';
-  if (path == '/admin/fees' || path.startsWith('/admin/fees/') ||
+  if (path == '/admin/fees' ||
+      path.startsWith('/admin/fees/') ||
       path == '/fees') {
     return 'fees';
   }
-  if (path == '/admin/attendance' || path.startsWith('/admin/attendance/') ||
-      path == '/teacher/attendance' || path.startsWith('/teacher/attendance/') ||
-      path == '/teacher/my-attendance' || path == '/teacher/substitute-attendance' ||
+  if (path == '/admin/attendance' ||
+      path.startsWith('/admin/attendance/') ||
+      path == '/teacher/attendance' ||
+      path.startsWith('/teacher/attendance/') ||
+      path == '/teacher/my-attendance' ||
+      path == '/teacher/substitute-attendance' ||
       path == '/attendance') {
     return 'attendance';
   }
-  if (path == '/admin/homework' || path.startsWith('/admin/homework/') ||
-      path == '/teacher/homework' || path.startsWith('/teacher/homework/') ||
+  if (path == '/admin/homework' ||
+      path.startsWith('/admin/homework/') ||
+      path == '/teacher/homework' ||
+      path.startsWith('/teacher/homework/') ||
       path == '/homework') {
     return 'homework';
   }
-  if (path == '/admin/timetable' || path == '/teacher/timetable' ||
+  if (path == '/admin/timetable' ||
+      path == '/teacher/timetable' ||
       path == '/student/timetable') {
     return 'timetable';
   }
-  if (path == '/admin/exams' || path.startsWith('/admin/exams/') ||
-      path == '/admin/exam-review' || path.startsWith('/admin/exam-review/') ||
-      path == '/teacher/exams' || path.startsWith('/teacher/exams/') ||
+  if (path == '/admin/exams' ||
+      path.startsWith('/admin/exams/') ||
+      path == '/admin/exam-review' ||
+      path.startsWith('/admin/exam-review/') ||
+      path == '/teacher/exams' ||
+      path.startsWith('/teacher/exams/') ||
       path == '/student/exams') {
     return 'exam_results';
   }
   if (path == '/report-card' || path == '/parent/report-card') {
     return 'report_card';
   }
-  if (path == '/admin/discipline' || path == '/teacher/discipline' ||
-      path == '/student/discipline' || path == '/parent/discipline') {
+  if (path == '/admin/discipline' ||
+      path == '/teacher/discipline' ||
+      path == '/student/discipline' ||
+      path == '/parent/discipline') {
     return 'discipline';
   }
-  if (path == '/admin/teachers' || path.startsWith('/admin/teachers/') ||
+  if (path == '/admin/teachers' ||
+      path.startsWith('/admin/teachers/') ||
       path == '/admin/teacher-performance') {
     return 'employee_manager';
   }
@@ -379,12 +407,49 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       final role = user.role.toUpperCase();
 
+      if (path.startsWith('/feedback') &&
+          !['ADMIN', 'SUPER_ADMIN', 'TEACHER', 'STUDENT', 'PARENT']
+              .contains(role)) {
+        return '/campus';
+      }
+      if (path.startsWith('/hostel') &&
+          !['ADMIN', 'TEACHER', 'STUDENT', 'PARENT'].contains(role)) {
+        return '/campus';
+      }
+      if ((path == '/leaves' || path.startsWith('/leaves/')) &&
+          !['ADMIN', 'TEACHER', 'STUDENT', 'PARENT', 'STAFF'].contains(role)) {
+        return '/campus';
+      }
+      if (path == '/gallery' || path.startsWith('/gallery/')) {
+        if (!['ADMIN', 'TEACHER', 'STUDENT', 'PARENT'].contains(role)) {
+          return '/campus';
+        }
+      }
+      if ((path == '/lost-found' || path.startsWith('/lost-found/')) &&
+          !['ADMIN', 'SUPER_ADMIN', 'TEACHER', 'STUDENT', 'PARENT']
+              .contains(role)) {
+        return '/campus';
+      }
+      if (path.startsWith('/virtual-classroom') &&
+          !['ADMIN', 'SUPER_ADMIN', 'TEACHER', 'STUDENT', 'PARENT']
+              .contains(role)) {
+        return '/campus';
+      }
+      if (path.startsWith('/scholarships') &&
+          !['ADMIN', 'TEACHER', 'STUDENT', 'PARENT'].contains(role)) {
+        return '/campus';
+      }
+
       // Lesson planning is implemented for School roles only. Keep all
       // College accounts out of these new School screens.
-      if (path.startsWith('/admin/lesson-plans') && !['ADMIN', 'SUPER_ADMIN'].contains(role)) return '/admin/home';
-      if (path.startsWith('/teacher/lesson-plans') && role != 'TEACHER') return '/teacher/dashboard';
-      if (path.startsWith('/student/lesson-plans') && role != 'STUDENT') return '/student/dashboard';
-      if (path.startsWith('/parent/lesson-plans') && role != 'PARENT') return '/parent/dashboard';
+      if (path.startsWith('/admin/lesson-plans') &&
+          !['ADMIN', 'SUPER_ADMIN'].contains(role)) return '/admin/home';
+      if (path.startsWith('/teacher/lesson-plans') && role != 'TEACHER')
+        return '/teacher/dashboard';
+      if (path.startsWith('/student/lesson-plans') && role != 'STUDENT')
+        return '/student/dashboard';
+      if (path.startsWith('/parent/lesson-plans') && role != 'PARENT')
+        return '/parent/dashboard';
 
       // ABOUT SCHOOL — ADMIN, TEACHER AND STUDENT ONLY
       if (path == '/about-school' &&
@@ -447,6 +512,16 @@ final routerProvider = Provider<GoRouter>((ref) {
           );
 
       const sharedRoutes = [
+        // Feedback has its own role and school scoped backend guards above.
+        // Include it here as well so the final allowlist check does not send
+        // valid school users back to their dashboard.
+        '/feedback',
+        '/hostel',
+        '/leaves',
+        '/gallery',
+        '/lost-found',
+        '/virtual-classroom',
+        '/scholarships',
         '/feeds',
         '/careers',
         '/events',
@@ -470,6 +545,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             ...sharedRoutes,
             '/admin',
             '/campus',
+            '/bus',
             '/chat',
             '/announcements',
             '/about-school',
@@ -581,8 +657,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             .map((module) => module.toLowerCase())
             .contains(moduleKey);
         final isEnabled = user.modules
-            .map((module) => module.toLowerCase())
-            .contains(moduleKey) ||
+                .map((module) => module.toLowerCase())
+                .contains(moduleKey) ||
             user.modules.contains('*');
         final legacyDefaultEnabled =
             const {'fees', 'chat', 'feed', 'careers'}.contains(moduleKey);
@@ -1109,6 +1185,97 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
 
       GoRoute(
+        path: '/feedback',
+        builder: (_, state) => SchoolFeedbackPage(
+          role: state.uri.queryParameters['role'] ??
+              state.extra?.toString() ??
+              'STUDENT',
+        ),
+      ),
+
+      GoRoute(
+        path: '/leaves',
+        builder: (_, state) => SchoolLeavesPage(
+          role: state.uri.queryParameters['role'] ??
+              state.extra?.toString() ??
+              'STUDENT',
+        ),
+      ),
+      GoRoute(
+        path: '/leaves/calendar',
+        builder: (_, state) => SchoolLeavesPage(
+          role: state.uri.queryParameters['role'] ?? 'ADMIN',
+          calendarOnly: true,
+        ),
+      ),
+
+      GoRoute(
+        path: '/hostel',
+        builder: (_, state) => SchoolHostelPage(
+          role: state.uri.queryParameters['role'] ??
+              state.extra?.toString() ??
+              'STUDENT',
+        ),
+      ),
+
+      GoRoute(
+        path: '/gallery',
+        builder: (_, state) => SchoolGalleryPage(
+          role: state.uri.queryParameters['role'] ??
+              state.extra?.toString() ??
+              'STUDENT',
+        ),
+      ),
+      GoRoute(
+        path: '/lost-found',
+        builder: (_, state) => SchoolLostFoundPage(
+          role: state.uri.queryParameters['role'] ??
+              state.extra?.toString() ??
+              'STUDENT',
+        ),
+      ),
+      GoRoute(
+        path: '/virtual-classroom',
+        builder: (_, __) => const VirtualClassroomPage(),
+      ),
+      GoRoute(
+        path: '/scholarships',
+        builder: (_, state) => ScholarshipsPage(
+          role: state.uri.queryParameters['role'] ?? 'STUDENT',
+        ),
+      ),
+      GoRoute(
+        path: '/virtual-classroom/live',
+        builder: (_, state) => VirtualClassroomLivePage(
+          session: Map<String, dynamic>.from(state.extra as Map),
+        ),
+      ),
+      GoRoute(
+        path: '/virtual-classroom/waiting/:id',
+        builder: (_, state) => VirtualClassroomWaitingPage(
+          classroomId: state.pathParameters['id']!,
+          session: Map<String, dynamic>.from(state.extra as Map),
+        ),
+      ),
+      GoRoute(
+        path: '/gallery/upload',
+        builder: (_, state) => GalleryUploadPage(
+          role: state.uri.queryParameters['role'] ??
+              state.extra?.toString() ??
+              'TEACHER',
+        ),
+      ),
+      GoRoute(
+        path: '/gallery/:id',
+        builder: (_, state) => GalleryAlbumPage(
+          id: state.pathParameters['id']!,
+          role: state.uri.queryParameters['role'] ??
+              state.extra?.toString() ??
+              'STUDENT',
+        ),
+      ),
+
+      GoRoute(
         path: '/login',
         builder: (_, __) => const LoginPage(),
       ),
@@ -1575,6 +1742,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => ChatDetailPage(
           partnerId: state.pathParameters['id']!,
           partnerName: state.uri.queryParameters['name'] ?? 'Chat',
+          partnerDetails: state.uri.queryParameters['details'] ?? '',
         ),
       ),
 

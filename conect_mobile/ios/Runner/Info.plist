@@ -3,7 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>NSCameraUsageDescription</key>
-	<string>CONECT uses the camera when you choose to take a photo for a school report.</string>
+	<string>CONECT uses the camera when you choose to take a photo or join an online class.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>CONECT uses the microphone when you choose to speak in an online class.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>CONECT lets you choose photos to add to your profile, school posts, and reports.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

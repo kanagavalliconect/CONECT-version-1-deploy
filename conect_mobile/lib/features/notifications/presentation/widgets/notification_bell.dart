@@ -307,6 +307,8 @@ class NotificationBell extends ConsumerWidget {
     String? role,
   ) {
     switch (notification.entityType?.toUpperCase()) {
+      case 'SCHOLARSHIP':
+        return '/scholarships';
       case 'DISCIPLINE':
         return switch (role?.toUpperCase()) {
           'PARENT' => '/parent/discipline',
@@ -337,6 +339,8 @@ class NotificationBell extends ConsumerWidget {
         return '/admin/schools/${Uri.encodeComponent(institutionId)}';
       case 'FEED_ANNOUNCEMENT':
         return '/feeds';
+      case 'VIRTUALCLASSROOM':
+        return '/virtual-classroom';
       case 'HOMEWORK':
         return switch (role?.toUpperCase()) {
           'PARENT' || 'STUDENT' => '/homework',

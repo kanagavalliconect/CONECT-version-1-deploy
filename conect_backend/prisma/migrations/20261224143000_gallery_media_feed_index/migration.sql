@@ -1,0 +1,1 @@
+CREATE INDEX "GalleryMedia_schoolId_mediaType_createdAt_idx" ON "GalleryMedia"("schoolId", "mediaType", "createdAt");

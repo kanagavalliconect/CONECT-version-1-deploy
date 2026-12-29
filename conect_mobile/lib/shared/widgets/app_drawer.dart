@@ -172,6 +172,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
     final isRegularAdmin = role == 'ADMIN' || role == 'COLLEGE_ADMIN';
     final isPublic = role == 'PUBLIC';
     final isTeacher = role == 'TEACHER';
+    final isStaff = role == 'STAFF';
     final isStudent = role == 'STUDENT' || role == 'COLLEGE_STUDENT';
     final isParent = role == 'PARENT';
 
@@ -377,6 +378,49 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
 
                   if (isRegularAdmin) ...[
                     _sectionLabel(t, 'ADMINISTRATION'),
+                    if (role == 'ADMIN')
+                      _buildItem(
+                        t,
+                        Icons.forum_outlined,
+                        'Feedback',
+                        () => _navigate(context, '/feedback?role=ADMIN'),
+                        route: '/feedback',
+                        currentPath: currentPath,
+                      ),
+                    if (role == 'ADMIN')
+                      _buildItem(t, Icons.hotel_outlined, 'Hostel Management',
+                          () => _navigate(context, '/hostel?role=ADMIN'),
+                          route: '/hostel', currentPath: currentPath),
+                    if (role == 'ADMIN')
+                      _buildItem(
+                          t,
+                          Icons.event_busy_outlined,
+                          'Leave Management',
+                          () => _navigate(context, '/leaves?role=ADMIN'),
+                          route: '/leaves',
+                          currentPath: currentPath,
+                          moduleKey: 'leave_management'),
+                    if (role == 'ADMIN')
+                      _buildItem(
+                        t,
+                        Icons.video_camera_front_rounded,
+                        'Virtual Classroom',
+                        () => _navigate(context, '/virtual-classroom'),
+                        route: '/virtual-classroom',
+                        currentPath: currentPath,
+                      ),
+                    if (role == 'ADMIN')
+                      _buildItem(t, Icons.photo_library_outlined, 'Gallery',
+                          () => _navigate(context, '/gallery?role=ADMIN'),
+                          route: '/gallery',
+                          currentPath: currentPath,
+                          moduleKey: 'gallery'),
+                    if (role == 'ADMIN')
+                      _buildItem(t, Icons.find_in_page_outlined, 'Lost & Found',
+                          () => _navigate(context, '/lost-found?role=ADMIN'),
+                          route: '/lost-found',
+                          currentPath: currentPath,
+                          moduleKey: 'lost_found'),
                     _buildGroup(
                       t: t,
                       currentPath: currentPath,
@@ -628,6 +672,20 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
                           '/admin/feed',
                           moduleKey: 'feed',
                         ),
+                        if (role == 'ADMIN')
+                          _entry(
+                            Icons.directions_bus_rounded,
+                            'Transport',
+                            '/bus',
+                            moduleKey: 'transport',
+                          ),
+                        if (role == 'ADMIN')
+                          _entry(
+                            Icons.card_giftcard_rounded,
+                            'Scholarships',
+                            '/scholarships?role=ADMIN',
+                            moduleKey: 'scholarship',
+                          ),
                       ],
                     ),
                     _buildGroup(
@@ -696,6 +754,57 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
                     _sectionLabel(t, 'TEACHER PORTAL'),
                     _buildItem(
                       t,
+                      Icons.card_giftcard_rounded,
+                      'Scholarships',
+                      () => _navigate(context, '/scholarships?role=TEACHER'),
+                      route: '/scholarships', currentPath: currentPath,
+                      moduleKey: 'scholarship',
+                    ),
+                    _buildItem(
+                      t,
+                      Icons.chat_bubble_outline_rounded,
+                      'Messages',
+                      () => _navigate(context, '/chat'),
+                      route: '/chat',
+                      currentPath: currentPath,
+                      moduleKey: 'chat',
+                    ),
+                    _buildItem(t, Icons.hotel_outlined, 'Hostel Management',
+                        () => _navigate(context, '/hostel?role=TEACHER'),
+                        route: '/hostel', currentPath: currentPath),
+                    _buildItem(t, Icons.event_busy_outlined, 'My Leave',
+                        () => _navigate(context, '/leaves?role=TEACHER'),
+                        route: '/leaves',
+                        currentPath: currentPath,
+                        moduleKey: 'leave_management'),
+                    _buildItem(t, Icons.photo_library_outlined, 'Gallery',
+                        () => _navigate(context, '/gallery?role=TEACHER'),
+                        route: '/gallery',
+                        currentPath: currentPath,
+                        moduleKey: 'gallery'),
+                    _buildItem(t, Icons.find_in_page_outlined, 'Lost & Found',
+                        () => _navigate(context, '/lost-found?role=TEACHER'),
+                        route: '/lost-found',
+                        currentPath: currentPath,
+                        moduleKey: 'lost_found'),
+                    _buildItem(
+                      t,
+                      Icons.forum_outlined,
+                      'Feedback',
+                      () => _navigate(context, '/feedback?role=TEACHER'),
+                      route: '/feedback',
+                      currentPath: currentPath,
+                    ),
+                    _buildItem(
+                      t,
+                      Icons.video_camera_front_rounded,
+                      'Virtual Classroom',
+                      () => _navigate(context, '/virtual-classroom'),
+                      route: '/virtual-classroom',
+                      currentPath: currentPath,
+                    ),
+                    _buildItem(
+                      t,
                       Icons.space_dashboard_rounded,
                       'My Dashboard',
                       () => _navigate(context, '/teacher/dashboard'),
@@ -710,6 +819,20 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
                       route: '/teacher/store',
                       currentPath: currentPath,
                       moduleKey: 'school_store',
+                    ),
+                    _buildGroup(
+                      t: t,
+                      currentPath: currentPath,
+                      title: 'My Campus',
+                      icon: Icons.apartment_rounded,
+                      children: [
+                        _entry(
+                          Icons.directions_bus_rounded,
+                          'Transport',
+                          '/bus',
+                          moduleKey: 'transport',
+                        ),
+                      ],
                     ),
                     _buildGroup(
                       t: t,
@@ -826,12 +949,70 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
                     ),
                   ],
 
+                  if (isStaff) ...[
+                    _sectionLabel(t, 'STAFF PORTAL'),
+                    _buildItem(t, Icons.event_busy_outlined, 'My Leave',
+                        () => _navigate(context, '/leaves?role=STAFF'),
+                        route: '/leaves',
+                        currentPath: currentPath,
+                        moduleKey: 'leave_management'),
+                  ],
+
                   // ==================================================
                   // STUDENT MENU
                   // ==================================================
 
                   if (isStudent) ...[
                     _sectionLabel(t, 'STUDENT PORTAL'),
+                    if (role == 'STUDENT')
+                      _buildItem(
+                        t,
+                        Icons.card_giftcard_rounded,
+                        'Scholarships',
+                        () => _navigate(context, '/scholarships?role=STUDENT'),
+                        route: '/scholarships', currentPath: currentPath,
+                        moduleKey: 'scholarship',
+                      ),
+                    if (role == 'STUDENT')
+                      _buildItem(t, Icons.hotel_outlined, 'Hostel Services',
+                          () => _navigate(context, '/hostel?role=STUDENT'),
+                          route: '/hostel', currentPath: currentPath),
+                    if (role == 'STUDENT')
+                      _buildItem(t, Icons.event_busy_outlined, 'My Leave',
+                          () => _navigate(context, '/leaves?role=STUDENT'),
+                          route: '/leaves',
+                          currentPath: currentPath,
+                          moduleKey: 'leave_management'),
+                    if (role == 'STUDENT')
+                      _buildItem(t, Icons.photo_library_outlined, 'Gallery',
+                          () => _navigate(context, '/gallery?role=STUDENT'),
+                          route: '/gallery',
+                          currentPath: currentPath,
+                          moduleKey: 'gallery'),
+                    if (role == 'STUDENT')
+                      _buildItem(t, Icons.find_in_page_outlined, 'Lost & Found',
+                          () => _navigate(context, '/lost-found?role=STUDENT'),
+                          route: '/lost-found',
+                          currentPath: currentPath,
+                          moduleKey: 'lost_found'),
+                    if (role == 'STUDENT')
+                      _buildItem(
+                        t,
+                        Icons.forum_outlined,
+                        'Feedback',
+                        () => _navigate(context, '/feedback?role=STUDENT'),
+                        route: '/feedback',
+                        currentPath: currentPath,
+                      ),
+                    if (role == 'STUDENT')
+                      _buildItem(
+                        t,
+                        Icons.video_camera_front_rounded,
+                        'Virtual Classroom',
+                        () => _navigate(context, '/virtual-classroom'),
+                        route: '/virtual-classroom',
+                        currentPath: currentPath,
+                      ),
                     _buildItem(
                       t,
                       Icons.space_dashboard_rounded,
@@ -945,6 +1126,48 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
 
                   if (isParent) ...[
                     _sectionLabel(t, 'PARENT PORTAL'),
+                    _buildItem(
+                      t,
+                      Icons.card_giftcard_rounded,
+                      'Scholarships',
+                      () => _navigate(context, '/scholarships?role=PARENT'),
+                      route: '/scholarships', currentPath: currentPath,
+                      moduleKey: 'scholarship',
+                    ),
+                    _buildItem(t, Icons.hotel_outlined, 'Hostel Services',
+                        () => _navigate(context, '/hostel?role=PARENT'),
+                        route: '/hostel', currentPath: currentPath),
+                    _buildItem(t, Icons.event_busy_outlined, 'Child Leave',
+                        () => _navigate(context, '/leaves?role=PARENT'),
+                        route: '/leaves',
+                        currentPath: currentPath,
+                        moduleKey: 'leave_management'),
+                    _buildItem(t, Icons.photo_library_outlined, 'Gallery',
+                        () => _navigate(context, '/gallery?role=PARENT'),
+                        route: '/gallery',
+                        currentPath: currentPath,
+                        moduleKey: 'gallery'),
+                    _buildItem(t, Icons.find_in_page_outlined, 'Lost & Found',
+                        () => _navigate(context, '/lost-found?role=PARENT'),
+                        route: '/lost-found',
+                        currentPath: currentPath,
+                        moduleKey: 'lost_found'),
+                    _buildItem(
+                      t,
+                      Icons.forum_outlined,
+                      'Feedback',
+                      () => _navigate(context, '/feedback?role=PARENT'),
+                      route: '/feedback',
+                      currentPath: currentPath,
+                    ),
+                    _buildItem(
+                      t,
+                      Icons.video_camera_front_rounded,
+                      'Virtual Classroom',
+                      () => _navigate(context, '/virtual-classroom'),
+                      route: '/virtual-classroom',
+                      currentPath: currentPath,
+                    ),
                     _buildItem(
                       t,
                       Icons.space_dashboard_rounded,
@@ -1077,11 +1300,26 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
                       icon: Icons.apartment_rounded,
                       children: [
                         _entry(
+                          Icons.directions_bus_rounded,
+                          'School Transport',
+                          '/bus',
+                          moduleKey: 'transport',
+                        ),
+                        _entry(
                           Icons.school_outlined,
                           'Institutions',
                           '/admin/institutions',
                         ),
                       ],
+                    ),
+                    _buildItem(
+                      t,
+                      Icons.find_in_page_outlined,
+                      'Lost & Found',
+                      () => _navigate(context, '/lost-found?role=SUPER_ADMIN'),
+                      route: '/lost-found',
+                      currentPath: currentPath,
+                      moduleKey: 'lost_found',
                     ),
                     _buildGroup(
                       t: t,
@@ -1284,7 +1522,8 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
     final visibleChildren =
         children.where((entry) => _isModuleEnabled(entry.moduleKey)).toList();
     final query = _drawerSearchQuery.toLowerCase();
-    final groupMatches = query.isNotEmpty && title.toLowerCase().contains(query);
+    final groupMatches =
+        query.isNotEmpty && title.toLowerCase().contains(query);
     final matchingChildren = query.isEmpty || groupMatches
         ? visibleChildren
         : visibleChildren

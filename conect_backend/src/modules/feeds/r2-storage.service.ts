@@ -1,4 +1,5 @@
-import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { BadGatewayException, ServiceUnavailableException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -129,6 +130,7 @@ class R2Storage {
     body: Buffer | ReturnType<typeof createReadStream>,
     contentType: string,
     contentLength: number,
+    cacheControl = 'public, max-age=31536000, immutable',
   ) {
     try {
       await this.s3(configuration).send(
@@ -138,7 +140,7 @@ class R2Storage {
           Body: body,
           ContentType: contentType,
           ContentLength: contentLength,
-          CacheControl: 'public, max-age=31536000, immutable',
+          CacheControl: cacheControl,
         }),
       );
       return this.publicObjectUrl(configuration.publicUrl, key);
@@ -182,6 +184,33 @@ class R2Storage {
     if (!input.buffer.length) throw new BadGatewayException('The uploaded file is empty.');
     const key = this.objectKey(input.ownerId, input.originalName, input.folder);
     return this.putObject(configuration, key, input.buffer, input.contentType || 'application/octet-stream', input.buffer.length);
+  }
+
+  async uploadPrivateBuffer(input: {
+    buffer: Buffer;
+    ownerId: string;
+    originalName: string;
+    contentType: string;
+    folder: string;
+  }) {
+    const configuration = this.configuration();
+    if (!configuration) throw new ServiceUnavailableException('Cloudflare R2 is not configured.');
+    if (!input.buffer.length) throw new BadGatewayException('The uploaded file is empty.');
+    const key = this.objectKey(input.ownerId, input.originalName, input.folder);
+    await this.putObject(configuration, key, input.buffer, input.contentType || 'application/octet-stream', input.buffer.length, 'private, no-store');
+    return key;
+  }
+
+  async signedReadUrl(key: string, expiresIn = 900) {
+    const configuration = this.configuration();
+    if (!configuration) throw new ServiceUnavailableException('Cloudflare R2 is not configured.');
+    return getSignedUrl(this.s3(configuration), new GetObjectCommand({ Bucket: configuration.bucketName, Key: key }), { expiresIn });
+  }
+
+  async deleteObject(key: string) {
+    const configuration = this.configuration();
+    if (!configuration) throw new ServiceUnavailableException('Cloudflare R2 is not configured.');
+    await this.s3(configuration).send(new DeleteObjectCommand({ Bucket: configuration.bucketName, Key: key }));
   }
 
   async uploadDataUri(dataUri: string, ownerId: string, folder: string, originalName = 'upload') {

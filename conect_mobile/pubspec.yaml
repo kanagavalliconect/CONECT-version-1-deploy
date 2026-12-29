@@ -1,11 +1,12 @@
 name: conect_mobile
 description: Conect - Digital Campus ERP
 publish_to: 'none'
-version: 1.0.1+6
+version: 1.0.2+7
 environment:
   sdk: '>=3.3.0 <4.0.0'
 
 dependencies:
+  geolocator: ^14.0.2
   printing: ^5.13.1
   pdf: ^3.11.1
   share_plus: ^10.1.4
@@ -18,6 +19,8 @@ dependencies:
   image_picker: ^1.1.2
   image_cropper: 12.2.1
   video_player: ^2.9.1
+  livekit_client: 2.10.0
+  flutter_webrtc: 1.6.0
   cross_file: ^0.3.4+2
   flutter:
     sdk: flutter

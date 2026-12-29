@@ -1,0 +1,3 @@
+-- The school baseline already defines ParentChild and Follow with the school
+-- account model. ChatMessage belongs to the separate college schema, so these
+-- objects must not be recreated in the school migration chain.
