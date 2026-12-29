@@ -1,4 +1,4 @@
-﻿CREATE TABLE "SchoolFeedback" (
+CREATE TABLE "SchoolFeedback" (
     "id" TEXT NOT NULL,
     "schoolId" TEXT NOT NULL,
     "submittedById" TEXT NOT NULL,
