@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/repositories/student_repository.dart';
 import '../../data/models/student_model.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 
 final studentRepositoryProvider = Provider<StudentRepository>((ref) {
   return StudentRepository();
@@ -9,6 +10,7 @@ final studentRepositoryProvider = Provider<StudentRepository>((ref) {
 final studentPageProvider = StateProvider<int>((ref) => 1);
 
 final studentListProvider = FutureProvider<StudentPaginatedResult>((ref) async {
+  final auth = ref.watch(authProvider);
   final page = ref.watch(studentPageProvider);
   final repo = ref.watch(studentRepositoryProvider);
   return repo.listStudents(page: page, take: 20);
@@ -20,6 +22,7 @@ final studentSearchProvider = StateProvider<String>((ref) => '');
 
 final studentSearchResultsProvider =
     FutureProvider<StudentPaginatedResult>((ref) async {
+  final auth = ref.watch(authProvider);
   final query = ref.watch(studentSearchProvider).trim();
   final repo = ref.watch(studentRepositoryProvider);
   if (query.isEmpty) {
@@ -37,6 +40,7 @@ final studentSearchResultsProvider =
 });
 
 final studentStatsProvider = FutureProvider<StudentStatsModel>((ref) async {
+  final auth = ref.watch(authProvider);
   final repo = ref.watch(studentRepositoryProvider);
   return repo.getStats();
 });
@@ -50,6 +54,7 @@ typedef ClassFilter = ({String department, String course, int semester});
 final classStudentsProvider =
     FutureProvider.family<StudentPaginatedResult, ClassFilter>(
         (ref, filter) async {
+  final auth = ref.watch(authProvider);
   final repo = ref.watch(studentRepositoryProvider);
   return repo.listStudents(
     department: filter.department,
@@ -62,6 +67,7 @@ final classStudentsProvider =
 
 final studentEnrollmentsProvider =
     FutureProvider.family<List<EnrollmentModel>, String>((ref, id) async {
+  final auth = ref.watch(authProvider);
   final repo = ref.read(studentRepositoryProvider);
   return repo.listEnrollments(id);
 });

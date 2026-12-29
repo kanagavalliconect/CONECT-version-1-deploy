@@ -47,4 +47,10 @@ class AppColors {
     end: Alignment.centerRight,
     colors: [primary, accent],
   );
+
+  static const LinearGradient maroonGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [primary, secondary],
+  );
 }

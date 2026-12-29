@@ -55,9 +55,16 @@ class _DepartmentBulkUploadPageState
     });
   }
 
-  void _downloadTemplate() {
-    downloadCsv('departments_bulk_template.csv', kDepartmentImportTemplateCsv);
-    _snack('Template downloaded — fill it in Excel, then upload');
+  Future<void> _downloadTemplate() async {
+    try {
+      await downloadCsv(
+          'departments_bulk_template.csv', kDepartmentImportTemplateCsv);
+      if (!mounted) return;
+      _snack('Template ready — save it with Share, then fill it in Excel');
+    } catch (e) {
+      if (!mounted) return;
+      _snack('Could not download template: $e');
+    }
   }
 
   List<Map<String, dynamic>> _parseCsv(Uint8List bytes) {

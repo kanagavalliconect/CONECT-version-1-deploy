@@ -162,7 +162,7 @@ class _EventsPageState extends ConsumerState<EventsPage> {
             Expanded(
               child: eventsAsync.when(
                 loading: () => ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                   children: const [
                     _EventSkeleton(),
                     _EventSkeleton(),
@@ -212,7 +212,7 @@ class _EventsPageState extends ConsumerState<EventsPage> {
                         .read(eventsProvider(widget.collegeId).notifier)
                         .refresh(),
                     child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                       children: [
                         if (ongoing.isNotEmpty) ...[
                           _sectionLabel('${ongoing.length} Ongoing'),

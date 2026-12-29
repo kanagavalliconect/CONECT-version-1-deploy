@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   BadRequestException,
 } from '@nestjs/common';
+import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../database/prisma.service';
 import { JwtUser } from '../../common/interfaces/jwt-user.interface';
 import { ensurePublicCollege } from '../../common/public-host';
@@ -93,18 +94,39 @@ export class FeedService {
     return { isPublic: true, deletedAt: null };
   }
 
-  private async authorIdFor(user: JwtUser): Promise<string | null> {
-    const u = await this.prisma.user.findUnique({
-      where: { id: user.id },
-      select: { id: true },
-    });
-    return u?.id ?? null;
+  private async authorIdFor(user: JwtUser): Promise<string> {
+    const id = user.id ?? '';
+    if (user.role === 'COLLEGE_ADMIN') {
+      const profile = await this.prisma.userProfile.findFirst({
+        where: { collegeAdminId: id },
+      });
+      if (profile?.userId) return profile.userId;
+      let existingUser = await this.prisma.user.findUnique({
+        where: { id: id },
+      });
+      if (existingUser) return id;
+      const hashedPassword = await bcrypt.hash(id + '_temp_pass', 10);
+      const newUser = await this.prisma.user.create({
+        data: {
+          id,
+          email: user.email,
+          password: hashedPassword,
+          name: user.name,
+          role: user.role,
+          collegeId: user.collegeId,
+        },
+      });
+      return newUser.id;
+    }
+    return id;
   }
 
-  /** Ensure a profile row exists for a User (auto-provisioning). */
+  /** Ensure a profile row exists for a User or CollegeAdmin (auto-provisioning). */
   async ensureProfile(userId: string) {
-    const existing = await this.prisma.userProfile.findUnique({
-      where: { userId },
+    const existing = await this.prisma.userProfile.findFirst({
+      where: {
+        OR: [{ userId: userId }, { collegeAdminId: userId }],
+      },
     });
     if (existing) return existing;
     const user = await this.prisma.user.findUnique({
@@ -121,13 +143,17 @@ export class FeedService {
     try {
       return await this.prisma.userProfile.create({
         data: {
-          userId,
+          ...(user ? { userId } : { collegeAdminId: userId }),
           avatarUrl: user?.avatarUrl ?? admin?.avatarUrl ?? null,
         },
       });
     } catch {
       // A concurrent request may have created it; return the persisted row.
-      return this.prisma.userProfile.findUnique({ where: { userId } });
+      return this.prisma.userProfile.findFirst({
+        where: {
+          OR: [{ userId: userId }, { collegeAdminId: userId }],
+        },
+      });
     }
   }
 
@@ -229,11 +255,20 @@ export class FeedService {
     const [profiles, colleges] = await Promise.all([
       userIds.length
         ? this.prisma.userProfile.findMany({
-            where: { userId: { in: userIds } },
-            select: { userId: true, avatarUrl: true },
+            where: {
+              OR: [
+                { userId: { in: userIds } },
+                { collegeAdminId: { in: userIds } },
+              ],
+            },
+            select: { userId: true, collegeAdminId: true, avatarUrl: true },
           })
         : Promise.resolve(
-            [] as { userId: string | null; avatarUrl: string | null }[],
+            [] as {
+              userId: string | null;
+              collegeAdminId: string | null;
+              avatarUrl: string | null;
+            }[],
           ),
       collegeIds.length
         ? this.prisma.college.findMany({
@@ -244,7 +279,11 @@ export class FeedService {
             [] as { id: string; name: string; logoUrl: string | null }[],
           ),
     ]);
-    const profileMap = new Map(profiles.map((x) => [x.userId, x.avatarUrl]));
+    const profileMap = new Map<string, string | null>();
+    for (const p of profiles) {
+      if (p.userId) profileMap.set(p.userId, p.avatarUrl);
+      if (p.collegeAdminId) profileMap.set(p.collegeAdminId, p.avatarUrl);
+    }
     const collegeMap = new Map(colleges.map((x) => [x.id, x]));
 
     return posts.map((p) => {
@@ -352,13 +391,28 @@ export class FeedService {
     if (query.category) where.category = query.category;
     if (query.authorId) where.authorId = query.authorId;
     if (query.following === true || (query.following as any) === 'true') {
-      // Home "Following" feed: only posts from accounts the viewer follows.
+      // Home "Following" feed: only posts from accounts/colleges the viewer follows.
       const rows = await this.prisma.follow.findMany({
         where: { followerId: user.id },
         select: { followingId: true },
       });
-      const ids = rows.map((r) => r.followingId);
-      where.authorId = ids.length ? { in: ids } : { in: ['__none__'] };
+      const followingIds = rows.map((r) => r.followingId).filter(Boolean);
+
+      // Posts from followed users: authorId == followingId (user.id).
+      const authorIds = followingIds;
+
+      // Posts from followed colleges: collegeId == followingId (collegeId),
+      // since college-admin posts use the admin's userId as authorId.
+      const collegeIds = followingIds;
+
+      if (authorIds.length || collegeIds.length) {
+        const orFilters: any[] = [];
+        if (authorIds.length) orFilters.push({ authorId: { in: authorIds } });
+        if (collegeIds.length) orFilters.push({ collegeId: { in: collegeIds } });
+        where.OR = orFilters;
+      } else {
+        where.authorId = { in: ['__none__'] };
+      }
     }
     if (query.search) {
       where.OR = [
@@ -438,11 +492,20 @@ export class FeedService {
       throw new ForbiddenException('You can only delete your own feed posts');
     }
     // Soft delete: keep the row for audit/moderation, hide it from feeds.
-    return this.prisma.feedPost.update({
+    const result = await this.prisma.feedPost.update({
       where: { id },
       data: { deletedAt: new Date() },
       select: { id: true },
     });
+    // Invalidate the per-user feed cache so deleted posts don't reappear
+    // on the next list() (e.g. after logout/login).
+    const prefix = `feed:${user.id}:`;
+    for (const key of this.cache.keys()) {
+      if (key.startsWith(prefix)) {
+        this.cache.delete(key);
+      }
+    }
+    return result;
   }
 
   // ── claps ──────────────────────────────────────────────────────────────
@@ -735,8 +798,10 @@ export class FeedService {
       };
     }
     // Read-only: never provision a profile row on a GET (no side effects).
-    const profile = await this.prisma.userProfile.findUnique({
-      where: { userId: id },
+    const profile = await this.prisma.userProfile.findFirst({
+      where: {
+        OR: [{ userId: id }, { collegeAdminId: id }],
+      },
     });
     const [posts, claps, reposts, followers, following, isFollowing] =
       await Promise.all([
@@ -845,6 +910,14 @@ export class FeedService {
         where: { followerId: viewer.id, followingId: targetId },
       });
     }
+    // Invalidate the viewer's feed cache so the Following tab refreshes
+    // immediately after follow/unfollow instead of returning a stale cached result.
+    const prefix = `feed:${viewer.id}:`;
+    for (const key of this.cache.keys()) {
+      if (key.startsWith(prefix)) {
+        this.cache.delete(key);
+      }
+    }
     const followers = await this.prisma.follow.count({
       where: { followingId: targetId },
     });
@@ -911,8 +984,16 @@ export class FeedService {
     dto: { bio?: string; coverUrl?: string; avatarUrl?: string },
   ) {
     await this.ensureProfile(user.id);
+
+    const profile = await this.prisma.userProfile.findFirst({
+      where: {
+        OR: [{ userId: user.id }, { collegeAdminId: user.id }],
+      },
+    });
+    if (!profile) throw new NotFoundException('Profile not found');
+
     return this.prisma.userProfile.update({
-      where: { userId: user.id },
+      where: { id: profile.id },
       data: {
         ...(dto.bio !== undefined ? { bio: dto.bio } : {}),
         ...(dto.coverUrl !== undefined ? { coverUrl: dto.coverUrl } : {}),
@@ -921,7 +1002,13 @@ export class FeedService {
     });
   }
 
-  async profilePosts(user: JwtUser, id: string, tab: string, page = 1) {
+  async profilePosts(
+    user: JwtUser,
+    id: string,
+    tab: string,
+    page = 1,
+    authorSource?: string,
+  ) {
     const perPage = 20;
     const skip = (Math.max(page, 1) - 1) * perPage;
     if (tab === 'reposts') {
@@ -982,11 +1069,17 @@ export class FeedService {
       return this.decorate(posts.slice(0, perPage), user.id);
     }
     const where: any = { isPublic: true, deletedAt: null };
-    if (tab === 'media') {
+    // College profiles: match by collegeId (college-admin posts use the admin's
+    // userId as authorId, not the collegeId). User profiles: match by authorId.
+    if (authorSource === 'COLLEGE') {
+      where.collegeId = id;
+    } else if (authorSource === 'SCHOOL') {
       where.authorId = id;
-      where.OR = [{ imageUrl: { not: null } }, { videoUrl: { not: null } }];
     } else {
       where.authorId = id;
+    }
+    if (tab === 'media') {
+      where.OR = [{ imageUrl: { not: null } }, { videoUrl: { not: null } }];
     }
     const posts = await this.prisma.feedPost.findMany({
       where,
@@ -999,5 +1092,23 @@ export class FeedService {
       take: perPage,
     });
     return this.decorate(posts, user.id);
+  }
+
+  async searchProfiles(actor: JwtUser, query: string) {
+    if (!query || query.trim().length < 2) return [];
+    const users = await this.prisma.user.findMany({
+      where: {
+        name: { contains: query.trim(), mode: 'insensitive' },
+      },
+      select: { id: true, name: true, email: true, avatarUrl: true, role: true },
+      take: 20,
+    });
+    return users.map((u) => ({
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      avatarUrl: u.avatarUrl,
+      role: u.role,
+    }));
   }
 }

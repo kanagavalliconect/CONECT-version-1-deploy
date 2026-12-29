@@ -1,6 +1,6 @@
 import 'dart:html' as html;
 
-void downloadCsv(String filename, String content) {
+Future<void> downloadCsv(String filename, String content) async {
   final blob = html.Blob([content], 'text/csv;charset=utf-8');
   final url = html.Url.createObjectUrlFromBlob(blob);
   final anchor = html.AnchorElement(href: url)

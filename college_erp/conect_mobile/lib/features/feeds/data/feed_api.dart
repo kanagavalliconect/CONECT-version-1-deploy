@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart' show Dio, FormData, MultipartFile, Options;
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:http_parser/http_parser.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../core/network/community_client.dart';
 import 'feed_models.dart';
@@ -17,12 +18,13 @@ class FeedApi {
     if (parts.length > 1 && (parts.first == 'SCHOOL' || parts.first == 'COLLEGE')) {
       return (parts.first, parts.skip(1).join(':'));
     }
-    return ('COLLEGE', value);
+    return ('', value);
   }
 
   String _profilePath(String value, [String suffix = '']) {
     final (source, id) = _profileParts(value);
-    return '/community/profiles/${Uri.encodeComponent(source)}/${Uri.encodeComponent(id)}$suffix';
+    final effectiveSource = source.isEmpty ? 'SCHOOL' : source;
+    return '/community/profiles/${Uri.encodeComponent(effectiveSource)}/${Uri.encodeComponent(id)}$suffix';
   }
 
   Future<FeedListResponse> list({
@@ -189,14 +191,40 @@ class FeedApi {
     return '$name.jpg';
   }
 
+  /// Ensure the filename carries an allowed video extension.
+  String _videoWithExt(String name) {
+    final lower = name.toLowerCase();
+    const allowed = ['.mp4', '.mov', '.webm', '.mkv'];
+    if (allowed.any(lower.endsWith)) return name;
+    return '$name.mp4';
+  }
+
+  /// MIME type for a video file extension — matches the working
+  /// video_upload_service.dart reference so multer's fileFilter accepts it.
+  MediaType? _videoContentType(String? fileName) {
+    final ext = fileName != null ? fileName.split('.').last.toLowerCase() : '';
+    switch (ext) {
+      case 'mp4':
+        return MediaType('video', 'mp4');
+      case 'mov':
+        return MediaType('video', 'quicktime');
+      case 'webm':
+        return MediaType('video', 'webm');
+      case 'mkv':
+        return MediaType('video', 'x-matroska');
+      default:
+        return null;
+    }
+  }
+
   Future<List<FeedPost>> profilePosts(String id,
       {String tab = 'posts', int page = 1}) async {
     final (source, profileId) = _profileParts(id);
-    if (tab == 'replies' || tab == 'reposts') return const [];
     final res = await _communityDio.get('/community/feed', queryParameters: {
       'page': page,
       'limit': 20,
-      'authorSource': source,
+      'tab': tab,
+      if (source.isNotEmpty) 'authorSource': source,
       'authorId': profileId,
     });
     final raw = (res.data['posts'] as List?) ?? [];
@@ -237,11 +265,13 @@ class FeedApi {
     // Build video part (stream from disk first; fall back to in-memory bytes).
     final videoEntry = <String, dynamic>{};
     if (videoFile != null) {
+      final name = _videoWithExt(videoFileName ?? videoFile.path.split('/').last);
       videoEntry['video'] = MultipartFile.fromFile(videoFile.path,
-          filename: videoFileName ?? videoFile.path.split('/').last);
+          filename: name, contentType: _videoContentType(name));
     } else if (videoBytes != null) {
-      videoEntry['video'] =
-          MultipartFile.fromBytes(videoBytes, filename: videoFileName ?? 'video.mp4');
+      final name = _videoWithExt(videoFileName ?? 'video.mp4');
+      videoEntry['video'] = MultipartFile.fromBytes(videoBytes,
+          filename: name, contentType: _videoContentType(name));
     }
 
     final formData = FormData.fromMap({
@@ -255,7 +285,7 @@ class FeedApi {
       if (isBreaking) 'isBreaking': true,
       if (publishedAt != null) 'publishedAt': publishedAt,
     });
-    final res = await _dio.post('/feed', data: formData);
+    final res = await _dio.post('/feed', data: formData, options: Options(contentType: null));
     return FeedPost.fromJson(res.data as Map<String, dynamic>);
   }
 

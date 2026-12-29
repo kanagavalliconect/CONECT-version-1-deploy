@@ -161,19 +161,28 @@ class _BulkImportAcademicPageState extends State<BulkImportAcademicPage> {
                         const SizedBox(width: 10),
                         OutlinedButton.icon(
                           onPressed: () async {
-                            downloadCsv(
+                          try {
+                            await downloadCsv(
                               _isDept
                                   ? 'departments_bulk_template.csv'
                                   : 'courses_bulk_template.csv',
                               _template,
                             );
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                    content: Text('Template downloaded')),
-                              );
-                            }
-                          },
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Template ready — save it with Share'),
+                              ),
+                            );
+                          } catch (e) {
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Could not download template: $e'),
+                              ),
+                            );
+                          }
+                        },
                           icon: const Icon(Icons.download_rounded, size: 18),
                           label: const Text('Download'),
                         ),

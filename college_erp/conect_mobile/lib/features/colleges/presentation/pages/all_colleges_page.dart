@@ -110,6 +110,72 @@ class _AllCollegesPageState extends State<AllCollegesPage> {
     }
   }
 
+  Future<void> _deleteCollege(CollegeListItem college) async {
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Delete College?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Delete "${college.name}" (${college.code})?',
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'This will soft-delete the college and remove all its admins. '
+              'Students, staff, and users will be orphaned unless transferred first.',
+              style: TextStyle(fontSize: 12, color: CollegeColors.textMuted),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Checkbox(
+                  value: false,
+                  onChanged: (_) {},
+                ),
+                const Expanded(
+                  child: Text(
+                    'Force delete (ignore dependent records)',
+                    style: TextStyle(fontSize: 11),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: CollegeColors.danger,
+            ),
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Delete', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+    if (shouldDelete != true || !mounted) return;
+
+    setState(() => _loading = true);
+    try {
+      await CollegeApi.instance.deleteCollege(college.id, force: shouldDelete == true);
+      if (!mounted) return;
+      _snack('College deleted', isError: false);
+      _load();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      _snack('Failed: $e', isError: true);
+    }
+  }
+
   void _snack(String msg, {bool isError = false}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -391,6 +457,7 @@ class _AllCollegesPageState extends State<AllCollegesPage> {
           college: list[i],
           onChanged: _load,
           onStatusChange: (s) => _changeStatus(list[i], s),
+          onDelete: () => _deleteCollege(list[i]),
         ),
       ),
     );
@@ -441,11 +508,13 @@ class _CollegeCard extends StatelessWidget {
   final CollegeListItem college;
   final VoidCallback onChanged;
   final Function(String) onStatusChange;
+  final VoidCallback onDelete;
 
   const _CollegeCard({
     required this.college,
     required this.onChanged,
     required this.onStatusChange,
+    required this.onDelete,
   });
 
   @override
@@ -630,6 +699,9 @@ class _CollegeCard extends StatelessWidget {
           case 'pending':
             onStatusChange('PENDING');
             break;
+          case 'delete':
+            onDelete();
+            break;
         }
       },
       itemBuilder: (_) => [
@@ -680,6 +752,17 @@ class _CollegeCard extends StatelessWidget {
               Text('Mark Pending'),
             ]),
           ),
+        const PopupMenuDivider(),
+        const PopupMenuItem(
+          value: 'delete',
+          child: Row(children: [
+            Icon(Icons.delete_outline,
+                size: 18, color: CollegeColors.danger),
+            SizedBox(width: 8),
+            Text('Delete College',
+                style: TextStyle(color: CollegeColors.danger, fontWeight: FontWeight.w700)),
+          ]),
+        ),
       ],
     );
   }

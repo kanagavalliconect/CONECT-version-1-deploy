@@ -153,7 +153,7 @@ class _CareersPageState extends ConsumerState<CareersPage> {
             Expanded(
               child: jobsAsync.when(
                 loading: () => ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                   children: const [
                     _JobSkeletonCard(),
                     _JobSkeletonCard(),
@@ -198,7 +198,7 @@ class _CareersPageState extends ConsumerState<CareersPage> {
                     onRefresh: () async => ref
                         .invalidate(careersProvider(widget.collegeId)),
                     child: ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                       itemCount: filtered.length,
                       itemBuilder: (_, i) {
                         final job = filtered[i];

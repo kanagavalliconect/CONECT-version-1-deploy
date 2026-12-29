@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -7,556 +8,321 @@ import '../../data/hostel_models.dart';
 import '../providers/hostel_provider.dart';
 import '../widgets/hostel_premium_widgets.dart';
 
-/// ═════════════════════════════════════════════════════════════════════════════
-/// Hostel Dashboard — Premium Enterprise Redesign
-/// ═════════════════════════════════════════════════════════════════════════════
+/// Hostel Dashboard. Providers, routes and models are unchanged.
 class HostelDashboardPage extends ConsumerWidget {
   final String? collegeId;
   const HostelDashboardPage({super.key, this.collegeId});
+
+  Future<void> _onRefresh(BuildContext context, WidgetRef ref) => ref
+      .read(hostelStatsProvider.notifier)
+      .load(overrideCollegeId: collegeId);
+
+  String get _base => '/college/${collegeId ?? ''}/hostel';
+
+  // Centres content and limits its width on tablets and web.
+  Widget _boxed(Widget child) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: child,
+        ),
+      );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final statsAsync = ref.watch(hostelStatsProvider);
 
-    return Scaffold(
-      backgroundColor: AppColors.surfaceAlt,
-      body: CustomScrollView(
-        slivers: [
-          // ─── MAROON HEADER ───
-          SliverAppBar(
-        foregroundColor: AppColors.textOnPrimary,
-        backgroundColor: AppColors.primary,
-            pinned: true,
-            elevation: 0,
-            scrolledUnderElevation: 0,
-            automaticallyImplyLeading: false,
-            flexibleSpace: Container(
-              decoration: const BoxDecoration(
-                gradient: AppColors.primaryGradient,
-              ),
-            ),
-            leading: IconButton(
-              icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                  color: Colors.white, size: 18),
-              onPressed: () => Navigator.of(context).maybePop(),
-            ),
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('Hostel Management',
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 18,
-                        letterSpacing: 0.2)),
-                const SizedBox(height: 2),
-                Text('Manage campus accommodation',
-                    style: TextStyle(
-                        color: Colors.white.withOpacity(0.85),
-                        fontWeight: FontWeight.w500,
-                        fontSize: 12)),
-              ],
-            ),
-            actions: [
-              Container(
-                margin: const EdgeInsets.only(right: 12),
-                child: HPrimaryButton(
-                  text: 'Refresh',
-                  onPressed: () => ref.read(hostelStatsProvider.notifier).load(
-                    overrideCollegeId: collegeId,
-                  ),
-                  icon: Icons.refresh_rounded,
-                  color: Colors.white.withOpacity(0.15),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.15,
+        child: Scaffold(
+          backgroundColor: AppColors.background,
+          body: Column(children: [
+            _header(context, ref),
+            Expanded(
+              child: statsAsync.when(
+                loading: () => const Center(
+                  child: CircularProgressIndicator(color: AppColors.primary),
                 ),
-              ),
-            ],
-          ),
-
-          // ─── CONTENT ───
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-            sliver: statsAsync.when(
-              loading: () => const SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(
-                  child: CircularProgressIndicator(
-                    color: AppColors.primary,
-                  ),
-                ),
-              ),
-              error: (e, _) => SliverFillRemaining(
-                hasScrollBody: false,
-                child: HErrorState(
+                error: (e, _) => HErrorState(
                   message: e.toString().replaceAll('Exception: ', ''),
-                  onRetry: () => ref.read(hostelStatsProvider.notifier).load(
-                    overrideCollegeId: collegeId,
-                  ),
+                  onRetry: () => _onRefresh(context, ref),
                 ),
-              ),
-              data: (s) {
-                final stats = s!;
-                final occupancyRate =
-                    stats.totalBeds > 0
-                        ? (stats.occupiedBeds / stats.totalBeds) * 100
-                        : 0.0;
-                final width = MediaQuery.of(context).size.width;
-                final statCols = width < 600 ? 2 : width < 1024 ? 3 : 4;
-                final qaCols = width < 600 ? 1 : 2;
-
-                return SliverMainAxisGroup(
-                  slivers: [
-                    // ── Statistics Overview ──
-                    SliverToBoxAdapter(
-                      child: _buildStatOverview(stats, statCols),
-                    ),
-                    const SliverToBoxAdapter(
-                      child: SizedBox(height: 24),
-                    ),
-
-                    // ── Occupancy Overview ──
-                    SliverToBoxAdapter(
-                      child: _buildOccupancyOverview(stats, occupancyRate),
-                    ),
-                    const SliverToBoxAdapter(
-                      child: SizedBox(height: 24),
-                    ),
-
-                    // ── Quick Access ──
-                    SliverToBoxAdapter(
-                      child: _buildQuickAccess(context, qaCols),
-                    ),
-                    const SliverToBoxAdapter(
-                      child: SizedBox(height: 32),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ════════════════════════════════════════════════════════════════════════════
-  // STATISTICS OVERVIEW
-  // ════════════════════════════════════════════════════════════════════════════
-
-  Widget _buildStatOverview(HostelStats s, int crossAxisCount) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const HSectionHeader(
-          title: 'Statistics Overview',
-          subtitle: 'Hostel statistics for your college',
-        ),
-        const SizedBox(height: 16),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: crossAxisCount,
-            childAspectRatio: 1.35,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-          ),
-          itemCount: 6,
-          itemBuilder: (ctx, i) {
-            final items = [
-              HStatCard(
-                title: 'Total Hostels',
-                value: s.totalHostels.toString(),
-                icon: Icons.apartment_rounded,
-                color: AppColors.primary,
-              ),
-              HStatCard(
-                title: 'Total Rooms',
-                value: s.totalRooms.toString(),
-                icon: Icons.meeting_room_rounded,
-                color: AppColors.accent,
-              ),
-              HStatCard(
-                title: 'Total Beds',
-                value: s.totalBeds.toString(),
-                icon: Icons.bed_rounded,
-                color: AppColors.purple,
-              ),
-              HStatCard(
-                title: 'Occupied Beds',
-                value: s.occupiedBeds.toString(),
-                icon: Icons.house_rounded,
-                color: AppColors.danger,
-              ),
-              HStatCard(
-                title: 'Available Beds',
-                value: s.availableBeds.toString(),
-                icon: Icons.check_circle_rounded,
-                color: AppColors.success,
-              ),
-              HStatCard(
-                title: 'Hostel Students',
-                value: s.totalHostelStudents.toString(),
-                icon: Icons.school_rounded,
-                color: AppColors.orange,
-              ),
-            ];
-            return items[i];
-          },
-        ),
-      ],
-    );
-  }
-
-  // ════════════════════════════════════════════════════════════════════════════
-  // OCCUPANCY OVERVIEW
-  // ════════════════════════════════════════════════════════════════════════════
-
-  Widget _buildOccupancyOverview(HostelStats s, double rate) {
-    final available = s.totalBeds > 0 ? s.availableBeds : 0;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const HSectionHeader(
-          title: 'Occupancy Overview',
-          subtitle: 'Bed occupancy at a glance',
-        ),
-        const SizedBox(height: 16),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: AppColors.border),
-            boxShadow: [
-              BoxShadow(
-                  color: AppColors.primary.withOpacity(0.06),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6)),
-            ],
-          ),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: _occMiniCard(
-                      'Occupied',
-                      s.occupiedBeds.toString(),
-                      AppColors.danger,
-                      Icons.house_rounded,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _occMiniCard(
-                      'Available',
-                      available.toString(),
-                      AppColors.success,
-                      Icons.check_circle_rounded,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _occMiniCard(
-                      'Capacity',
-                      s.totalBeds.toString(),
-                      AppColors.accent,
-                      Icons.bed_rounded,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    flex: 2,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                data: (s) {
+                  final stats = s!;
+                  final rate = stats.totalBeds > 0
+                      ? (stats.occupiedBeds / stats.totalBeds) * 100
+                      : 0.0;
+                  return RefreshIndicator(
+                    color: AppColors.primary,
+                    onRefresh: () => _onRefresh(context, ref),
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: EdgeInsets.fromLTRB(12, 8, 12,
+                          16 + MediaQuery.of(context).padding.bottom),
                       children: [
-                        Text('Occupancy Rate',
-                            style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textMuted)),
-                        const SizedBox(height: 8),
-                        Text(
-                          '${rate.toStringAsFixed(1)}%',
-                          style: TextStyle(
-                              fontSize: 32,
-                              fontWeight: FontWeight.w900,
-                              color: AppColors.textPrimary,
-                              letterSpacing: -1),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          rate >= 75
-                              ? 'High occupancy — consider adding more beds'
-                              : rate >= 40
-                                  ? 'Moderate occupancy'
-                                  : 'Low occupancy — plenty of space available',
-                          style: TextStyle(
-                              fontSize: 12,
-                              color: rate >= 75
-                                  ? AppColors.danger
-                                  : rate >= 40
-                                      ? AppColors.warning
-                                      : AppColors.success,
-                              fontWeight: FontWeight.w600),
-                        ),
+                        _boxed(_statGrid(context, stats)),
+                        const SizedBox(height: 14),
+                        _boxed(_occupancy(stats, rate)),
+                        const SizedBox(height: 14),
+                        _boxed(_quickAccess(context)),
                       ],
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    flex: 3,
-                    child: _circularProgress(rate),
-                  ),
-                ],
+                  );
+                },
               ),
-            ],
-          ),
+            ),
+          ]),
         ),
-      ],
+      ),
     );
   }
 
-  Widget _occMiniCard(
-    String label,
-    String value,
-    Color color,
-    IconData icon,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.08),
+  Color _tint(Color color, [double opacity = 0.1]) =>
+      Color.alphaBlend(color.withOpacity(opacity), AppColors.surface);
+
+  Text _text(String value, double size,
+          [Color color = AppColors.textPrimary,
+          FontWeight weight = FontWeight.w600]) =>
+      Text(value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+              fontSize: size, color: color, fontWeight: weight, height: 1.25));
+
+  // ── Header ──
+  Widget _header(BuildContext context, WidgetRef ref) {
+    return ClipPath(
+      clipper: _WaveClipper(),
+      child: Container(
+        decoration: const BoxDecoration(gradient: AppColors.primaryGradient),
+        padding: EdgeInsets.fromLTRB(
+            4, MediaQuery.of(context).padding.top + 8, 12, 22),
+        child: Row(children: [
+          IconButton(
+            icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _text('Hostel Management', 18, Colors.white, FontWeight.w800),
+                _text('Manage campus accommodation', 12, Colors.white),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Refresh',
+            style: IconButton.styleFrom(backgroundColor: Colors.white12),
+            icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+            onPressed: () => _onRefresh(context, ref),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  // ── Statistics ──
+  Widget _statGrid(BuildContext context, HostelStats s) {
+    Widget row(List<Widget> cards) => Row(children: [
+          Expanded(child: cards[0]),
+          const SizedBox(width: 8),
+          Expanded(child: cards[1]),
+          const SizedBox(width: 8),
+          Expanded(child: cards[2]),
+        ]);
+
+    return Column(children: [
+      row([
+        _stat('Total Hostels', s.totalHostels, Icons.apartment_rounded,
+            AppColors.primary,
+            onTap: () => context.push('$_base/buildings')),
+        _stat('Total Rooms', s.totalRooms, Icons.meeting_room_rounded,
+            AppColors.purple),
+        _stat('Total Beds', s.totalBeds, Icons.bed_rounded, AppColors.orange),
+      ]),
+      const SizedBox(height: 8),
+      row([
+        _stat('Occupied Beds', s.occupiedBeds, Icons.hotel_rounded,
+            AppColors.danger),
+        _stat('Available Beds', s.availableBeds, Icons.check_circle_rounded,
+            AppColors.success),
+        _stat('Students', s.totalHostelStudents, Icons.groups_rounded,
+            AppColors.accent,
+            onTap: () => context.push('$_base/allotments')),
+      ]),
+    ]);
+  }
+
+  Widget _stat(String title, int value, IconData icon, Color color,
+      {VoidCallback? onTap}) {
+    return Material(
+      color: _tint(color),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withOpacity(0.2)),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+          child: Column(children: [
+            CircleAvatar(
+                radius: 19,
+                backgroundColor: color,
+                child: Icon(icon, size: 21, color: Colors.white)),
+            const SizedBox(height: 6),
+            _text('$value', 20, color, FontWeight.w800),
+            FittedBox(fit: BoxFit.scaleDown, child: _text(title, 12)),
+          ]),
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: color.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(icon, color: color, size: 16),
-              ),
-            ],
+    );
+  }
+
+  Widget _section(String title, IconData icon, Widget child) => Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration:
+                const BoxDecoration(gradient: AppColors.primaryGradient),
+            child: Row(children: [
+              Icon(icon, size: 20, color: Colors.white),
+              const SizedBox(width: 10),
+              _text(title, 15, Colors.white, FontWeight.w800),
+            ]),
           ),
-          const SizedBox(height: 10),
-          Text(value,
+          Padding(padding: const EdgeInsets.all(14), child: child),
+        ]),
+      );
+
+  // ── Occupancy ──
+  Widget _occupancy(HostelStats s, double rate) {
+    final hasBeds = s.totalBeds > 0;
+    final progress = (rate / 100).clamp(0.0, 1.0).toDouble();
+    final status = _statusColor(rate, hasBeds);
+
+    Widget metric(String label, int value, Color color) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Row(children: [
+            CircleAvatar(radius: 5, backgroundColor: color),
+            const SizedBox(width: 10),
+            Expanded(child: _text(label, 13, AppColors.textMuted)),
+            _text('$value', 16, AppColors.textPrimary, FontWeight.w800),
+          ]),
+        );
+
+    return _section(
+      'Occupancy Overview',
+      Icons.bar_chart_rounded,
+      Column(children: [
+        Row(children: [
+          SizedBox.square(
+            dimension: 108,
+            child: Stack(fit: StackFit.expand, children: [
+              Padding(
+                padding: const EdgeInsets.all(6),
+                child: CircularProgressIndicator(
+                  value: progress,
+                  strokeWidth: 12,
+                  color: AppColors.primary,
+                  backgroundColor: AppColors.border,
+                ),
+              ),
+              Center(
+                child: _text('${rate.toStringAsFixed(1)}%', 18,
+                    AppColors.textPrimary, FontWeight.w900),
+              ),
+            ]),
+          ),
+          const SizedBox(width: 18),
+          Expanded(
+            child: Column(children: [
+              metric('Occupied Beds', s.occupiedBeds, AppColors.danger),
+              metric('Available Beds', hasBeds ? s.availableBeds : 0,
+                  AppColors.success),
+              metric('Total Capacity', s.totalBeds, AppColors.primary),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+              color: _tint(status), borderRadius: BorderRadius.circular(10)),
+          child: Text(_occupancyStatus(rate, hasBeds),
+              textAlign: TextAlign.center,
               style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                  color: color)),
-          const SizedBox(height: 4),
-          Text(label,
-              style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textMuted)),
-        ],
-      ),
+                  fontSize: 12, fontWeight: FontWeight.w700, color: status)),
+        ),
+      ]),
     );
   }
 
-  Widget _circularProgress(double rate) {
-    return Column(
-      children: [
-        SizedBox(
-          width: 110,
-          height: 110,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              CircularProgressIndicator(
-                value: rate.clamp(0, 100) / 100,
-                strokeWidth: 8,
-                backgroundColor: AppColors.border,
-                valueColor: AlwaysStoppedAnimation<Color>(
-                  rate >= 75
-                      ? AppColors.danger
-                      : rate >= 40
-                          ? AppColors.warning
-                          : AppColors.success,
-                ),
-              ),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.bed_rounded,
-                      color: AppColors.primary, size: 20),
-                  const SizedBox(height: 4),
-                  Text('Beds',
-                      style: const TextStyle(
-                          fontSize: 10,
-                          color: AppColors.textMuted,
-                          fontWeight: FontWeight.w600)),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
+  String _occupancyStatus(double rate, bool hasBeds) {
+    if (!hasBeds) return 'No beds recorded';
+    if (rate >= 75) return 'High occupancy — consider adding more beds';
+    if (rate >= 40) return 'Moderate occupancy';
+    return 'Low occupancy — plenty of space available';
   }
 
-  // ════════════════════════════════════════════════════════════════════════════
-  // QUICK ACCESS
-  // ════════════════════════════════════════════════════════════════════════════
+  Color _statusColor(double rate, bool hasBeds) {
+    if (!hasBeds) return AppColors.textMuted;
+    if (rate >= 75) return AppColors.danger;
+    if (rate >= 40) return AppColors.warning;
+    return AppColors.success;
+  }
 
-  Widget _buildQuickAccess(BuildContext context, int crossAxisCount) {
-    final items = [
-      _QAItem(
-        title: 'Hostel Buildings',
-        subtitle: 'Manage hostel buildings and details',
-        icon: Icons.apartment_rounded,
-        color: AppColors.primary,
-        route: '/college/${collegeId ?? ''}/hostel/buildings',
-      ),
-      _QAItem(
-        title: 'Rooms & Beds',
-        subtitle: 'View rooms and manage bed availability',
-        icon: Icons.meeting_room_rounded,
-        color: AppColors.accent,
-        route: '/college/${collegeId ?? ''}/hostel/rooms',
-      ),
-      _QAItem(
-        title: 'Student Allotment',
-        subtitle: 'Allot and vacate beds for students',
-        icon: Icons.people_rounded,
-        color: AppColors.purple,
-        route: '/college/${collegeId ?? ''}/hostel/allotments',
-      ),
-      _QAItem(
-        title: 'Applications',
-        subtitle: 'Review and approve hostel applications',
-        icon: Icons.description_rounded,
-        color: AppColors.warning,
-        route: '/college/${collegeId ?? ''}/hostel/applications',
-      ),
-    ];
+  // ── Quick Access ──
+  Widget _quickAccess(BuildContext context) {
+    Widget item(String title, String sub, IconData icon, String path) =>
+        ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          leading: CircleAvatar(
+              backgroundColor: _tint(AppColors.primary),
+              child: Icon(icon, color: AppColors.primary)),
+          title: _text(title, 14, AppColors.textPrimary, FontWeight.w800),
+          subtitle: _text(sub, 12, AppColors.textMuted),
+          trailing: const Icon(Icons.chevron_right_rounded,
+              color: AppColors.primary),
+          onTap: () => context.push('$_base/$path'),
+        );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const HSectionHeader(
-          title: 'Quick Access',
-          subtitle: 'Manage your hostel operations',
-        ),
-        const SizedBox(height: 16),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: crossAxisCount,
-            childAspectRatio: 2.9,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-          ),
-          itemCount: items.length,
-          itemBuilder: (ctx, i) => _QACard(item: items[i]),
-        ),
-      ],
+    return _section(
+      'Quick Access',
+      Icons.bolt_rounded,
+      // Material lets the tap ripple show on top of the card colour.
+      Material(
+        color: Colors.transparent,
+        child: Column(children: [
+          item('Hostel Buildings', 'Manage hostels', Icons.apartment_rounded,
+              'buildings'),
+          item('Student Allotment', 'Allot students', Icons.groups_rounded,
+              'allotments'),
+          item('Hostel Attendance', 'View attendance', Icons.event_rounded,
+              'attendance'),
+        ]),
+      ),
     );
   }
 }
 
-/// ═════════════════════════════════════════════════════════════════════════════
-/// Quick Access Item Data
-/// ═════════════════════════════════════════════════════════════════════════════
-
-class _QAItem {
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final Color color;
-  final String route;
-  _QAItem({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.color,
-    required this.route,
-  });
-}
-
-/// ═════════════════════════════════════════════════════════════════════════════
-/// Quick Access Card
-/// ═════════════════════════════════════════════════════════════════════════════
-
-class _QACard extends StatelessWidget {
-  final _QAItem item;
-  const _QACard({required this.item});
+class _WaveClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size s) => Path()
+    ..lineTo(0, s.height - 8)
+    ..quadraticBezierTo(s.width * .45, s.height + 4, s.width * .75, s.height - 3)
+    ..quadraticBezierTo(s.width * .9, s.height - 7, s.width, s.height - 18)
+    ..lineTo(s.width, 0)
+    ..close();
 
   @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => context.push(item.route),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border),
-            boxShadow: [
-              BoxShadow(
-                  color: item.color.withOpacity(0.08),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4)),
-            ],
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: item.color.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(item.icon, color: item.color, size: 22),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(item.title,
-                        style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.textPrimary)),
-                    const SizedBox(height: 2),
-                    Text(item.subtitle,
-                        style: const TextStyle(
-                            fontSize: 11,
-                            color: AppColors.textMuted),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right_rounded,
-                  color: AppColors.textMuted, size: 18),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }

@@ -22,6 +22,8 @@ import {
   FileInterceptor,
 } from '@nestjs/platform-express';
 import { FeedService } from './feed.service';
+import { CareersService } from '../careers/careers.service';
+import { EventsService } from '../events/events.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -378,5 +380,220 @@ export class FeedController {
     @Body('reason') reason: string,
   ) {
     return this.feed.report(user, id, reason);
+  }
+}
+
+// ════════════════════════════════════════════════════════
+// COMMUNITY CONTROLLER — /community/* routes
+// Used by the mobile app's CommunityClient for school-scoped feed/profile
+// endpoints. Delegates to the same FeedService.
+// ════════════════════════════════════════════════════════
+@Controller('community')
+@UseGuards(JwtAuthGuard, RolesGuard, ModuleAccessGuard, RateLimitGuard)
+@RequireModule('feed')
+export class CommunityController {
+  constructor(private feed: FeedService, private careers: CareersService, private events: EventsService) {}
+
+  @Get('feed')
+  async communityFeed(
+    @CurrentUser() user: JwtUser,
+    @Query()
+    query: {
+      page?: number;
+      take?: number;
+      following?: string;
+      search?: string;
+      category?: string;
+      authorId?: string;
+      authorSource?: string;
+      tab?: string;
+    },
+  ) {
+    // Profile posts: authorId (+ optional authorSource) → profilePosts
+    if (query.authorId) {
+      return this.feed.profilePosts(
+        user,
+        query.authorId,
+        query.tab ?? 'posts',
+        Math.max(parseInt(String(query.page ?? '1'), 10) || 1, 1),
+        query.authorSource,
+      );
+    }
+    return this.feed.list(user, {
+      page: query.page,
+      take: query.take,
+      following: query.following === 'true',
+      search: query.search,
+      category: query.category,
+      authorId: query.authorId,
+    });
+  }
+
+  @Post('feed/school/:id/clap')
+  @Roles(...VIEW_ROLES)
+  @RateLimit(30, 60_000)
+  schoolClap(
+    @CurrentUser() user: JwtUser,
+    @Param('id') id: string,
+    @Body('on') on: boolean,
+  ) {
+    return this.feed.clap(user, id, on ?? true);
+  }
+
+  @Post('feed/school/:id/circulate')
+  @Roles(...VIEW_ROLES)
+  @RateLimit(30, 60_000)
+  schoolCirculate(
+    @CurrentUser() user: JwtUser,
+    @Param('id') id: string,
+    @Body('on') on: boolean,
+  ) {
+    return this.feed.repost(user, id, on ?? true);
+  }
+
+  @Get('feed/school/:id/comments')
+  @Roles(...VIEW_ROLES)
+  schoolComments(@CurrentUser() user: JwtUser, @Param('id') id: string) {
+    return this.feed.comments(user, id);
+  }
+
+  @Post('feed/school/:id/comments')
+  @Roles(...VIEW_ROLES)
+  @RateLimit(20, 60_000)
+  schoolAddComment(
+    @CurrentUser() user: JwtUser,
+    @Param('id') id: string,
+    @Body() dto: { content: string; parentId?: string },
+  ) {
+    return this.feed.addComment(user, id, dto.content, dto.parentId);
+  }
+
+  @Patch('feed/comments/:cid')
+  @Roles(...VIEW_ROLES)
+  schoolUpdateComment(
+    @CurrentUser() user: JwtUser,
+    @Param('cid') cid: string,
+    @Body('content') content: string,
+  ) {
+    return this.feed.updateComment(user, cid, content);
+  }
+
+  @Delete('feed/comments/:cid')
+  @Roles(...VIEW_ROLES)
+  schoolRemoveComment(
+    @CurrentUser() user: JwtUser,
+    @Param('cid') cid: string,
+  ) {
+    return this.feed.removeComment(user, cid);
+  }
+
+  @Get('profiles')
+  @Roles(...VIEW_ROLES)
+  searchProfiles(
+    @CurrentUser() user: JwtUser,
+    @Query('search') search?: string,
+  ) {
+    return this.feed.searchProfiles(user, search ?? '');
+  }
+
+  @Post('profiles/:source/:id/follow')
+  @Roles(...POST_ROLES)
+  @RateLimit(30, 60_000)
+  communityFollow(
+    @CurrentUser() user: JwtUser,
+    @Param('source') source: string,
+    @Param('id') id: string,
+    @Body('on') on: boolean,
+  ) {
+    return this.feed.follow(user, id, on ?? true);
+  }
+
+  @Get('profiles/:source/:id')
+  @Roles(...VIEW_ROLES)
+  communityProfile(
+    @CurrentUser() user: JwtUser,
+    @Param('source') source: string,
+    @Param('id') id: string,
+  ) {
+    return this.feed.getProfile(user, id);
+  }
+
+  @Get('profiles/:source/:id/followers')
+  @Roles(...VIEW_ROLES)
+  communityFollowers(@CurrentUser() user: JwtUser, @Param('id') id: string) {
+    return this.feed.followers(user, id);
+  }
+
+  @Get('profiles/:source/:id/following')
+  @Roles(...VIEW_ROLES)
+  communityFollowing(@CurrentUser() user: JwtUser, @Param('id') id: string) {
+    return this.feed.following(user, id);
+  }
+
+  @Get('careers')
+  @Roles(...VIEW_ROLES)
+  @RequireModule('careers')
+  communityCareers(
+    @CurrentUser() user: JwtUser,
+    @Query('category') category?: string,
+    @Query('collegeId') collegeId?: string,
+  ) {
+    return this.careers.list(user, collegeId);
+  }
+
+  @Get('events')
+  @Roles(...VIEW_ROLES)
+  @RequireModule('events')
+  communityEvents(
+    @CurrentUser() user: JwtUser,
+    @Query('category') category?: string,
+    @Query('collegeId') collegeId?: string,
+  ) {
+    return this.events.list(user, { category, collegeId });
+  }
+
+  @Get('events/:source/:id')
+  @Roles(...VIEW_ROLES)
+  @RequireModule('events')
+  communityEventDetail(
+    @CurrentUser() user: JwtUser,
+    @Param('source') source: string,
+    @Param('id') id: string,
+  ) {
+    return this.events.detail(user, id);
+  }
+
+  @Get('events/:source/:id/attendees')
+  @Roles(...VIEW_ROLES)
+  @RequireModule('events')
+  communityEventAttendees(
+    @CurrentUser() user: JwtUser,
+    @Param('source') source: string,
+    @Param('id') id: string,
+  ) {
+    return this.events.attendees(user, id);
+  }
+
+  @Get('events/:source/:id/registrations')
+  @Roles(...VIEW_ROLES)
+  @RequireModule('events')
+  communityEventRegistrations(
+    @CurrentUser() user: JwtUser,
+    @Param('source') source: string,
+    @Param('id') id: string,
+  ) {
+    return this.events.attendees(user, id);
+  }
+
+  @Post('events/:source/:id/rsvp')
+  @Roles(...VIEW_ROLES)
+  @RequireModule('events')
+  @RateLimit(20, 60_000)
+  communityEventRsvp(
+    @CurrentUser() user: JwtUser,
+    @Param('source') source: string,
+    @Param('id') id: string,
+  ) {
+    return this.events.rsvp(user, id);
   }
 }

@@ -23,6 +23,7 @@ dependencies:
 
   # Networking
   dio: ^5.4.3
+  http_parser: ^4.0.2
   socket_io_client: ^3.1.6
   flutter_secure_storage: ^9.0.0
 
@@ -55,3 +56,8 @@ flutter:
   assets:
     - assets/images/conect_logo.png
     - assets/images/conect_logo_silver_transparent.png
+    - assets/fonts/Arial.ttf
+  fonts:
+    - family: Arial
+      fonts:
+        - asset: assets/fonts/Arial.ttf

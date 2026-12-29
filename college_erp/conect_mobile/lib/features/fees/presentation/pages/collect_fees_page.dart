@@ -6,6 +6,7 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../../core/navigation/auto_refresh.dart';
 import '../../data/fees_models.dart';
 import '../fees_providers.dart';
+import '../../widgets/receipt_preview_dialog.dart';
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  COLLECT FEES PAGE — real data via FeesRepository.
@@ -822,27 +823,120 @@ class _CollectFeesPageState extends ConsumerState<CollectFeesPage>
   }
 
   Future<void> _openCollect(FeeStudentRow s) async {
-    final result = await Navigator.of(context).push<bool>(
+    final result = await Navigator.of(context).push<Map<String, dynamic>?>(
       MaterialPageRoute(
           builder: (_) => _CollectPaymentSheet(
                 student: s,
                 collegeId: _college,
               )),
     );
-    if (result == true && mounted) {
+    if (result != null && mounted) {
+      if (result['showReceipt'] == true) {
+        await _showSingleReceipt(result, s);
+      }
       _refreshProviders();
     }
   }
 
+  Future<void> _showSingleReceipt(Map<String, dynamic> result, FeeStudentRow s) async {
+    try {
+      final user = ref.read(authProvider).user;
+      final receipt = ReceiptDetail(
+        id: s.studentFeeId,
+        receiptNo: result['receiptNo'] ?? '—',
+        name: s.name,
+        admissionNo: s.admissionNo,
+        course: s.course,
+        semester: s.semester,
+        academicYear: s.academicYear,
+        amount: result['amount'] ?? s.pending,
+        mode: result['mode'] ?? 'Cash',
+        reference: result['reference'],
+        note: result['note'],
+        status: 'SUCCESS',
+        paidAt: result['paidAt'] ?? DateTime.now().toIso8601String(),
+        collectedBy: user?.name,
+      );
+      await showReceiptPreview(
+        context: context,
+        receipt: receipt,
+        collegeName: ref.read(authProvider).user?.schoolName ?? 'College',
+        collegeAddress: '',
+        collectedBy: user?.name ?? 'Staff',
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Receipt PDF generated'),
+            backgroundColor: Color(0xFF16834A),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Receipt PDF failed: ${e.toString().replaceFirst('Exception: ', '')}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _bulkCollect(List<FeeStudentRow> rows) async {
-    final mode = await showModalBottomSheet<String>(
+    final result = await showModalBottomSheet<Map<String, dynamic>?>(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (_) => _BulkCollectSheet(rows: rows, collegeId: _college),
     );
-    if (mode != null && mounted) {
+    if (result != null && mounted) {
       _refreshProviders();
+      if (result['showReceipt'] == true) {
+        try {
+          final user = ref.read(authProvider).user;
+          await showReceiptPreview(
+            context: context,
+            receipt: ReceiptDetail(
+              id: rows.first.studentFeeId,
+              receiptNo: result['receiptNo'] ?? '—',
+              name: rows.first.name,
+              admissionNo: rows.first.admissionNo,
+              course: rows.first.course,
+              semester: rows.first.semester,
+              academicYear: rows.first.academicYear,
+              amount: result['amount'] ?? rows.fold<double>(0, (s, r) => s + r.pending),
+              mode: result['mode'] ?? 'Cash',
+              reference: result['reference'],
+              note: result['note'],
+              status: 'SUCCESS',
+              paidAt: result['paidAt'] ?? DateTime.now().toIso8601String(),
+              collectedBy: user?.name,
+            ),
+            collegeName: ref.read(authProvider).user?.schoolName ?? 'College',
+            collegeAddress: '',
+            collectedBy: user?.name ?? 'Staff',
+          );
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Receipt PDF generated'),
+                backgroundColor: Color(0xFF16834A),
+              ),
+            );
+          }
+        } catch (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Receipt PDF failed: ${e.toString().replaceFirst('Exception: ', '')}'),
+                backgroundColor: Colors.red,
+              ),
+            );
+          }
+        }
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Payments recorded for ${rows.length} student(s)')),
       );
@@ -906,7 +1000,7 @@ class _CollectPaymentSheetState extends ConsumerState<_CollectPaymentSheet> {
     setState(() => _submitting = true);
     try {
       final repo = ref.read(feesRepositoryProvider);
-      await repo.collectPayments(
+      final res = await repo.collectPayments(
         collegeId: widget.collegeId,
         request: CollectPaymentRequest(
           mode: _method,
@@ -919,8 +1013,22 @@ class _CollectPaymentSheetState extends ConsumerState<_CollectPaymentSheet> {
           ],
         ),
       );
+      final receipts = (res['receipts'] as List?) ?? [];
+      final receiptNo = receipts.isNotEmpty
+          ? (receipts.first as Map).cast<String, dynamic>()['receiptNo'] as String?
+          : '—';
       if (!mounted) return;
-      Navigator.of(context).pop(true);
+      final user = ref.read(authProvider).user;
+      Navigator.of(context).pop({
+        'showReceipt': true,
+        'receiptNo': receiptNo,
+        'amount': amt,
+        'mode': _method,
+        'reference': _reference.text.trim().isEmpty ? null : _reference.text.trim(),
+        'note': null,
+        'paidAt': DateTime.now().toIso8601String(),
+        'collectedBy': user?.name,
+      });
     } catch (e) {
       if (mounted) _toast(e.toString().replaceFirst('Exception: ', ''));
     } finally {
@@ -1120,7 +1228,7 @@ class _BulkCollectSheetState extends ConsumerState<_BulkCollectSheet> {
     try {
       final repo = ref.read(feesRepositoryProvider);
       final collegeId = widget.collegeId;
-      await repo.collectPayments(
+      final res = await repo.collectPayments(
         collegeId: collegeId,
         request: CollectPaymentRequest(
           mode: _method,
@@ -1131,8 +1239,24 @@ class _BulkCollectSheetState extends ConsumerState<_BulkCollectSheet> {
           ],
         ),
       );
+      final receipts = (res['receipts'] as List?) ?? [];
+      final firstReceipt = receipts.isNotEmpty
+          ? (receipts.first as Map).cast<String, dynamic>()
+          : <String, dynamic>{};
+      final totalAmount = (res['total'] as num?)?.toDouble() ??
+          widget.rows.fold<double>(0, (s, r) => s + r.pending);
       if (!mounted) return;
-      Navigator.of(context).pop(_method);
+      final user = ref.read(authProvider).user;
+      Navigator.of(context).pop({
+        'showReceipt': true,
+        'receiptNo': firstReceipt['receiptNo'] ?? '—',
+        'amount': totalAmount,
+        'mode': _method,
+        'reference': null,
+        'note': null,
+        'paidAt': DateTime.now().toIso8601String(),
+        'collectedBy': user?.name,
+      });
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

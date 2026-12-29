@@ -1139,8 +1139,8 @@ class _CollegeDashboardPageState extends ConsumerState<CollegeDashboardPage> {
       ),
       _StatData(
         Icons.check_rounded,
-        _collegeStats?['attendancePercent'] ?? '0%',
-        'Attendance (Today)',
+        _collegeStats?['todayPresentStudents']?.toString() ?? '0',
+        'Present Today',
         const Color(0xFF7B3FA0),
       ),
       _StatData(
