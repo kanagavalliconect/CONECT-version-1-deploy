@@ -85,14 +85,15 @@ class _CollegeAdminSidebarState extends ConsumerState<CollegeAdminSidebar> {
 
     final allItems = [
       {'title': 'College Dashboard', 'icon': Icons.dashboard_rounded, 'route': null, 'module': null},
+      {'title': 'Admission Management', 'icon': Icons.assignment_ind_rounded, 'route': "/college/$cid/admissions", 'module': 'admissions'},
       {'title': 'Student Management', 'icon': Icons.school_rounded, 'route': '/students', 'module': 'student_mgmt'},
       {'title': 'Staff Management', 'icon': Icons.person_rounded, 'route': '/staff', 'module': 'staff'},
-      {'title': 'Admission Management', 'icon': Icons.assignment_ind_rounded, 'route': "/college/$cid/admissions", 'module': 'admissions'},
       {'title': 'Subjects & Timetable', 'icon': Icons.event_rounded, 'route': null, 'module': 'timetable'},
       {'title': 'Attendance Management', 'icon': Icons.check_circle_rounded, 'route': "/college/$cid/attendance", 'module': 'attendance'},
       {'title': 'Fees & Finance', 'icon': Icons.attach_money_rounded, 'route': "/college/$cid/fees", 'module': 'fees'},
       {'title': 'Examination Management', 'icon': Icons.assignment_rounded, 'route': '/college/$cid/exams', 'module': 'exams'},
       {'title': 'Homework', 'icon': Icons.assignment_rounded, 'route': "/college/$cid/homework", 'module': 'homework'},
+      {'title': 'Lesson Plan', 'icon': Icons.menu_book_rounded, 'route': "/college/$cid/lesson-plans", 'module': 'lesson_plan'},
       {'title': 'Discipline Management', 'icon': Icons.gavel_rounded, 'route': "/college/$cid/discipline", 'module': 'discipline'},
       {'title': 'Hostel Management', 'icon': Icons.bed_rounded, 'route': "/college/$cid/hostel/dashboard", 'module': 'hostel_management'},
       {'title': 'Notifications & Communication', 'icon': Icons.notifications_rounded, 'route': "/college/$cid/announcements", 'module': 'notifications'},

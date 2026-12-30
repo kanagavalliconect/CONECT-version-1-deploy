@@ -8,6 +8,7 @@ import { GamesModule } from './modules/games/games.module';
 import { CollegesModule } from './modules/colleges/colleges.module';
 import { StaffModule } from './modules/staff/staff.module';
 import { StudentModule } from './modules/student/student.module';
+import { ParentModule } from './modules/parent/parent.module';
 import { FeedModule } from './modules/feed/feed.module';
 import { SubjectModule } from './modules/subject/subject.module';
 import { TimetableModule } from './modules/timetable/timetable.module';
@@ -27,6 +28,7 @@ import { HomeworkModule } from './modules/homework/homework.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { PublicAdminModule } from './modules/public-admin/public-admin.module';
 import { HostelModule } from './modules/hostel/hostel.module';
+import { LessonPlanModule } from './modules/lesson-plan/lesson-plan.module';
 import { AppController } from './app.controller';
 
 @Module({
@@ -43,6 +45,7 @@ import { AppController } from './app.controller';
     CollegesModule,
     StaffModule,
     StudentModule,
+    ParentModule,
     SubjectModule,
     FeedModule,
     TimetableModule,
@@ -62,6 +65,7 @@ import { AppController } from './app.controller';
     ChatModule,
     PublicAdminModule,
     HostelModule,
+    LessonPlanModule,
   ],
   controllers: [AppController],
 })

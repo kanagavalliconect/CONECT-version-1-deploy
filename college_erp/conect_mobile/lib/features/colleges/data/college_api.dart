@@ -77,8 +77,12 @@ class CollegeApi {
   // ─────────────────────────────────────────────────────────────
   // COLLEGE STATS (Dashboard)
   // ─────────────────────────────────────────────────────────────
-  Future<Map<String, dynamic>> collegeStats(String collegeId) async {
-    final res = await _dio.get('/colleges/$collegeId/stats');
+  Future<Map<String, dynamic>> collegeStats(String collegeId,
+      {String? date}) async {
+    final res = await _dio.get('/colleges/$collegeId/stats',
+        queryParameters: {
+          if (date != null) 'date': date,
+        });
     return res.data as Map<String, dynamic>;
   }
 

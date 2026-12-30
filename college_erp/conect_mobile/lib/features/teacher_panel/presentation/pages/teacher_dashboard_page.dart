@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -31,12 +32,8 @@ import '../../../feeds/presentation/pages/feeds_page.dart';
 import '../../../feeds/presentation/pages/profile_page.dart';
 
 /// Dedicated landing page for college teachers (COLLEGE_FACULTY).
-/// Everything here is backed by real data: staff profile, college, timetable,
-/// attendance, leave and teaching assignments.
-///
-/// When [embedded] is true it is rendered inside [TeacherHomeShell] (no own
-/// AppBar / bottom nav) and shows the Campus dashboard: header, welcome banner,
-/// two summary cards and the Teacher Modules grid.
+/// When [embedded] is true it is rendered inside TeacherHomeShell
+/// (no own bottom nav) and shows the Campus dashboard.
 class TeacherDashboardPage extends ConsumerStatefulWidget {
   final bool embedded;
 
@@ -66,10 +63,13 @@ class _TeacherDashboardPageState extends ConsumerState<TeacherDashboardPage> {
     _showWelcomeIfNeeded();
   }
 
+  // ═════════════════════════ Data ═════════════════════════
+
   Future<void> _showWelcomeIfNeeded() async {
     final user = ref.read(authProvider).user;
     if (user == null) return;
-    final shown = await ref.read(authRepositoryProvider).isWelcomeShown(user.role);
+    final shown =
+        await ref.read(authRepositoryProvider).isWelcomeShown(user.role);
     if (shown) return;
     await Future.delayed(const Duration(milliseconds: 100));
     if (!mounted) return;
@@ -90,9 +90,7 @@ class _TeacherDashboardPageState extends ConsumerState<TeacherDashboardPage> {
     final user = ref.read(authProvider).user;
     final staffId = user?.staffId;
     final collegeId = user?.collegeId;
-    if (staffId == null || staffId.isEmpty) {
-      return const _DashboardData();
-    }
+    if (staffId == null || staffId.isEmpty) return const _DashboardData();
 
     final ws = ref.read(teacherWorkspaceProvider);
     StaffModel? profile;
@@ -122,7 +120,6 @@ class _TeacherDashboardPageState extends ConsumerState<TeacherDashboardPage> {
           .catchError((_) => <TeacherClassSlot>[]);
     }
 
-    // ── Academic years + offering→year map (for year filtering) ──
     var years = <AcademicYearItem>[];
     final offeringYear = <String, String>{};
     if (collegeId != null) {
@@ -135,7 +132,6 @@ class _TeacherDashboardPageState extends ConsumerState<TeacherDashboardPage> {
       }
     }
 
-    // Resolve the active year (explicit selection → current → first).
     var yearId = _selectedYearId;
     if (yearId == null || !years.any((y) => y.id == yearId)) {
       yearId = years.isEmpty
@@ -145,7 +141,6 @@ class _TeacherDashboardPageState extends ConsumerState<TeacherDashboardPage> {
               .id;
     }
 
-    // Filter assignments + weekly classes by the selected year when possible.
     if (offeringYear.isNotEmpty && yearId != null && yearId.isNotEmpty) {
       assignments = assignments
           .where((a) => (offeringYear[a.courseOfferingId] ?? yearId) == yearId)
@@ -157,9 +152,7 @@ class _TeacherDashboardPageState extends ConsumerState<TeacherDashboardPage> {
     }
 
     final today = DayNames.todayShort();
-    final todaySlots = weekly
-        .where((s) => s.entry.dayOfWeek == today)
-        .toList()
+    final todaySlots = weekly.where((s) => s.entry.dayOfWeek == today).toList()
       ..sort((a, b) => a.entry.period.compareTo(b.entry.period));
 
     return _DashboardData(
@@ -188,242 +181,41 @@ class _TeacherDashboardPageState extends ConsumerState<TeacherDashboardPage> {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
   }
 
+  // ═════════════════════════ Layout ═════════════════════════
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authProvider).user;
     final staffId = user?.staffId;
 
+    final Widget body;
     if (widget.embedded) {
-      return _embeddedBody(user);
+      body = ColoredBox(color: AppColors.background, child: _dashboard(user));
+    } else {
+      body = Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: _tab == 0
+            ? null
+            : AppBar(
+                elevation: 0,
+                backgroundColor: AppColors.primary,
+                foregroundColor: AppColors.textOnPrimary,
+                title: const Text('My Dashboard',
+                    style:
+                        TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+              ),
+        bottomNavigationBar: AppBottomNav(
+          current: _tab,
+          onTap: (i) => setState(() => _tab = i),
+        ),
+        body: _tabBody(user, staffId),
+      );
     }
 
-    return Scaffold(
-      backgroundColor: AppColors.surfaceAlt,
-      appBar: AppBar(
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        backgroundColor: AppColors.primary,
-        foregroundColor: AppColors.textOnPrimary,
-        title: const Text('My Dashboard',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-        actions: [
-          const NotificationsBell(),
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Refresh',
-            onPressed: _refresh,
-          ),
-          IconButton(
-            icon: const Icon(Icons.logout_rounded),
-            tooltip: 'Logout',
-            onPressed: _logout,
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
-      bottomNavigationBar: AppBottomNav(
-        current: _tab,
-        onTap: (i) => setState(() => _tab = i),
-      ),
-      body: SafeArea(
-        child: _tabBody(user, staffId),
-      ),
-    );
-  }
-
-  /// Embedded (Campus tab) layout — premium redesign:
-  /// top bar · profile banner · summary cards · academic year · modules grid.
-  Widget _embeddedBody(dynamic user) {
-    final showChat = moduleEnabled(ref.watch(modulesProvider), 'chat');
-    return ColoredBox(
-      color: AppColors.surfaceAlt,
-      child: SafeArea(
-        bottom: false,
-        child: RefreshIndicator(
-        onRefresh: _refresh,
-        child: FutureBuilder<_DashboardData>(
-          future: _future,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(
-                  child: CircularProgressIndicator(color: AppColors.primary));
-            }
-            final data = snapshot.data ?? const _DashboardData();
-            final name = data.profile?.name ??
-                user?.name?.toString() ??
-                'Teacher';
-            final presentCount = data.attendance
-                .where((a) => a.status == 'PRESENT')
-                .length;
-            final attendanceTotal = data.attendance.length;
-            final pendingLeaves =
-                data.leaves.where((l) => l.status == 'PENDING').length;
-            return ListView(
-              padding: EdgeInsets.fromLTRB(
-                16, 10, 16, 10 + MediaQuery.of(context).padding.bottom,
-              ),
-              children: [
-                TeacherTopBar(
-                  onMenu: widget.onOpenDrawer,
-                  onProfileTap: () => _push(const TeacherProfilePage()),
-                  name: name,
-                  avatarUrl: data.profile?.profileUrl ?? user?.avatarUrl,
-                  bell: const NotificationsBell(color: AppColors.primary),
-                ),
-                const SizedBox(height: 16),
-                TeacherProfileBanner(
-                  greeting: _greeting(),
-                  name: name,
-                  designation: data.profile?.designation,
-                  employeeId: data.profile?.employeeId,
-                  department: data.profile?.departmentName ??
-                      data.profile?.department,
-                  college: user?.collegeName?.toString(),
-                  avatarUrl: data.profile?.profileUrl ?? user?.avatarUrl,
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    TeacherSummaryCard(
-                      label: 'My Classes',
-                      value: '${data.assignments.length}',
-                      icon: Icons.class_rounded,
-                      color: AppColors.primary,
-                      onTap: () => _push(const TeacherMyClassesPage()),
-                    ),
-                    const SizedBox(width: 12),
-                    TeacherSummaryCard(
-                      label: "Today's Schedule",
-                      value: '${data.todaySlots.length}',
-                      icon: Icons.schedule_rounded,
-                      color: AppColors.accent,
-                      onTap: () => _push(const TeacherTimetablePage()),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    TeacherSummaryCard(
-                      label: 'Attendance',
-                      value: attendanceTotal == 0
-                          ? '—'
-                          : '$presentCount/$attendanceTotal',
-                      icon: Icons.fact_check_rounded,
-                      color: AppColors.success,
-                      onTap: () => _push(const TeacherMyAttendancePage()),
-                    ),
-                    const SizedBox(width: 12),
-                    TeacherSummaryCard(
-                      label: 'Pending Tasks',
-                      value: '$pendingLeaves',
-                      icon: Icons.pending_actions_rounded,
-                      color: AppColors.warning,
-                      onTap: () => _push(const TeacherLeavePage()),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                TeacherAcademicYearBar(
-                  yearNames: data.years.map((y) => y.name).toList(),
-                  yearIdsByName: {
-                    for (final y in data.years) y.name: y.id,
-                  },
-                  selectedName: data.years
-                      .firstWhere((y) => y.id == data.selectedYearId,
-                          orElse: () => data.years.isEmpty
-                              ? AcademicYearItem(
-                                  id: '',
-                                  name: '',
-                                  startDate: DateTime.now(),
-                                  endDate: DateTime.now(),
-                                  isCurrent: false,
-                                  status: '')
-                              : data.years.first)
-                      .name,
-                  onChanged: (id) {
-                    if (id == null || id.isEmpty) return;
-                    setState(() {
-                      _selectedYearId = id;
-                      _future = _loadData();
-                    });
-                  },
-                ),
-                const SizedBox(height: 20),
-                const TeacherSectionHeader('Teacher Modules'),
-                const SizedBox(height: 12),
-                _modulesGrid(user, showChat),
-              ],
-            );
-          },
-        ),
-      ),
-      ),
-    );
-  }
-
-  String _greeting() {
-    final h = DateTime.now().hour;
-    if (h < 12) return 'Good morning';
-    if (h < 17) return 'Good afternoon';
-    return 'Good evening';
-  }
-
-  /// Teacher Modules — premium cards in a 2-column grid.
-  Widget _modulesGrid(dynamic user, bool showChat) {
-    final collegeId = user?.collegeId;
-
-    final modules = <_ModuleTile>[
-      _ModuleTile('My Classes', 'View assigned classes', Icons.class_rounded,
-          AppColors.primary, () => _push(const TeacherMyClassesPage())),
-      _ModuleTile('My Subjects', 'Subjects & curriculum', Icons.menu_book_rounded,
-          AppColors.accent, () => _push(const TeacherMySubjectsPage())),
-      _ModuleTile('Take Attendance', 'Mark class attendance',
-          Icons.how_to_reg_rounded, AppColors.success,
-          () => _push(const TeacherTakeAttendancePage())),
-      _ModuleTile('Timetable', 'Class schedules & periods',
-          Icons.calendar_month_rounded, AppColors.orange,
-          () => _push(const TeacherTimetablePage())),
-      _ModuleTile('Exams', 'Manage examinations',
-          Icons.assignment_turned_in_rounded, AppColors.danger,
-          () => _push(TeacherExamsPage(collegeId: collegeId))),
-      _ModuleTile('Homework', 'Create & grade homework',
-          Icons.assignment_rounded, AppColors.primary,
-          () => _push(HomeworkPage(
-              collegeId: collegeId, canCreate: true, canGrade: true))),
-      _ModuleTile('Discipline', 'View discipline cases', Icons.gavel_rounded,
-          AppColors.danger,
-          () => _push(DisciplineCasesPage(
-              collegeId: collegeId, canManage: true, canApprove: false))),
-      _ModuleTile('Leave Management', 'Apply & track leave',
-          Icons.event_note_rounded, AppColors.warning,
-          () => _push(const TeacherLeavePage())),
-      if (showChat)
-        _ModuleTile('Chat', 'Message your students',
-            Icons.forum_rounded, AppColors.accent,
-            () => _push(const ChatListPage())),
-      _ModuleTile('Notifications', 'Alerts & updates',
-          Icons.notifications_rounded, AppColors.accent,
-          () => _push(const NotificationsPage())),
-    ];
-
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 12,
-      mainAxisExtent: 150,
-      children: [
-        for (final m in modules)
-          TeacherModuleCard(
-            title: m.label,
-            subtitle: m.subtitle,
-            icon: m.icon,
-            color: m.color,
-            onTap: m.onTap,
-          ),
-      ],
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.15, child: body),
     );
   }
 
@@ -437,603 +229,621 @@ class _TeacherDashboardPageState extends ConsumerState<TeacherDashboardPage> {
         return ProfilePage(userId: ref.read(authProvider).user?.id ?? '');
       default:
         return staffId == null || staffId.isEmpty
-            ? _noStaff()
-            : RefreshIndicator(
-                onRefresh: _refresh,
-                child: FutureBuilder<_DashboardData>(
-                  future: _future,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(
-                          child: CircularProgressIndicator(
-                              color: AppColors.primary));
-                    }
-                    final data = snapshot.data ?? const _DashboardData();
-                    return _buildBody(context, user, data);
-                  },
-                ),
-              );
+            ? SafeArea(child: _noStaff())
+            : _dashboard(user);
     }
   }
 
-  Widget _buildBody(
-      BuildContext context, dynamic user, _DashboardData data) {
-    final name =
-        data.profile?.name ?? user?.name?.toString() ?? 'Teacher';
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
-        20, 16, 20, 16 + MediaQuery.of(context).padding.bottom,
-      ),
-      children: [
-        _profileCard(data.profile, user, name),
-        const SizedBox(height: 16),
-        _statsRow(data),
-        const SizedBox(height: 22),
-        _sectionHeader("Today's Schedule", trailing: {
-          'label': 'Full week',
-          'onTap': () => _push(const TeacherTimetablePage()),
-        }),
-        const SizedBox(height: 12),
-        if (data.todaySlots.isEmpty)
-          _emptyCard('No classes today',
-              'You have no scheduled periods for ${DayNames.fullOf(DayNames.todayShort())}.')
-        else
-          ...data.todaySlots.map(_todayRow),
-        const SizedBox(height: 22),
-        _sectionHeader('Quick Actions'),
-        const SizedBox(height: 12),
-        _actionsGrid(),
-        const SizedBox(height: 22),
-        _sectionHeader('My Subjects & Classes'),
-        const SizedBox(height: 12),
-        if (data.assignments.isEmpty)
-          _emptyCard('No subjects assigned yet',
-              'Your administrator has not assigned any subjects to you.')
-        else
-          ...data.assignments.map(_subjectCard),
-      ],
+  Widget _dashboard(dynamic user) {
+    return FutureBuilder<_DashboardData>(
+      future: _future,
+      builder: (context, snapshot) {
+        // Earlier data stays on screen while refreshing or changing year.
+        final loading = !snapshot.hasData && !snapshot.hasError;
+        final data = snapshot.data ?? const _DashboardData();
+        final name =
+            data.profile?.name ?? user?.name?.toString() ?? 'Teacher';
+
+        return Column(children: [
+          _header(user, data, name),
+          Expanded(
+            child: loading
+                ? const Center(
+                    child:
+                        CircularProgressIndicator(color: AppColors.primary))
+                : RefreshIndicator(
+                    color: AppColors.primary,
+                    onRefresh: _refresh,
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 600),
+                        child: ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: EdgeInsets.fromLTRB(12, 10, 12,
+                              24 + MediaQuery.of(context).padding.bottom),
+                          children: [
+                            _banner(user, data, name),
+                            const SizedBox(height: 14),
+                            ...(widget.embedded
+                                ? _campus(user, data)
+                                : _home(data)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
+        ]);
+      },
     );
   }
 
-  // ── Profile ────────────────────────────────────────────────────────────
+  List<Widget> _campus(dynamic user, _DashboardData data) {
+    final present =
+        data.attendance.where((a) => a.status == 'PRESENT').length;
+    final total = data.attendance.length;
+    final pending = data.leaves.where((l) => l.status == 'PENDING').length;
 
-  Widget _profileCard(StaffModel? profile, dynamic user, String name) {
+    return [
+      Row(children: [
+        _summary('My Classes', '${data.assignments.length}',
+            Icons.class_rounded, AppColors.primary,
+            () => _push(const TeacherMyClassesPage())),
+        const SizedBox(width: 8),
+        _summary("Today's Schedule", '${data.todaySlots.length}',
+            Icons.schedule_rounded, AppColors.accent,
+            () => _push(const TeacherTimetablePage())),
+      ]),
+      const SizedBox(height: 8),
+      Row(children: [
+        _summary('Attendance', total == 0 ? '—' : '$present/$total',
+            Icons.fact_check_rounded, AppColors.success,
+            () => _push(const TeacherMyAttendancePage())),
+        const SizedBox(width: 8),
+        _summary('Pending Tasks', '$pending', Icons.pending_actions_rounded,
+            AppColors.warning, () => _push(const TeacherLeavePage())),
+      ]),
+      if (data.years.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        _yearBar(data),
+      ],
+      const SizedBox(height: 16),
+      _tabTitle('Teacher Modules', Icons.grid_view_rounded),
+      const SizedBox(height: 10),
+      _grid(_modules(user)),
+    ];
+  }
+
+  List<Widget> _home(_DashboardData data) {
+    final present =
+        data.attendance.where((r) => r.status == 'PRESENT').length;
+    final total = data.attendance.length;
+    final percent = total > 0 ? present / total * 100 : 0.0;
+    final pending = data.leaves.where((l) => l.status == 'PENDING').length;
+    final collegeId = ref.read(authProvider).user?.collegeId;
+
+    return [
+      Row(children: [
+        _stat('Attendance', '${percent.toStringAsFixed(0)}%',
+            Icons.fact_check_rounded, AppColors.success,
+            () => _push(const TeacherMyAttendancePage())),
+        const SizedBox(width: 8),
+        _stat("Today's Classes", '${data.todaySlots.length}',
+            Icons.schedule_rounded, AppColors.primary,
+            () => _push(const TeacherTimetablePage())),
+        const SizedBox(width: 8),
+        _stat('Pending Leave', '$pending', Icons.event_busy_rounded,
+            AppColors.warning, () => _push(const TeacherLeavePage())),
+      ]),
+      const SizedBox(height: 16),
+      Row(children: [
+        _tabTitle("Today's Schedule", Icons.event_rounded),
+        const Spacer(),
+        IconButton(
+          tooltip: 'Full week',
+          icon: const Icon(Icons.calendar_view_week_rounded,
+              color: AppColors.primary),
+          onPressed: () => _push(const TeacherTimetablePage()),
+        ),
+      ]),
+      const SizedBox(height: 8),
+      if (data.todaySlots.isEmpty)
+        _empty('No classes today',
+            'You have no scheduled periods for ${DayNames.fullOf(DayNames.todayShort())}.')
+      else
+        ...data.todaySlots.map(_todayRow),
+      const SizedBox(height: 8),
+      _tabTitle('Quick Actions', Icons.bolt_rounded),
+      const SizedBox(height: 10),
+      _grid([
+        _Tile('Take Attendance', 'Mark class attendance',
+            Icons.how_to_reg_rounded, AppColors.primary,
+            () => _push(const TeacherTakeAttendancePage())),
+        _Tile('My Timetable', 'Periods this week',
+            Icons.calendar_month_rounded, AppColors.accent,
+            () => _push(const TeacherTimetablePage())),
+        _Tile('My Attendance', 'Your records', Icons.fact_check_rounded,
+            AppColors.success, () => _push(const TeacherMyAttendancePage())),
+        _Tile('Leave', 'Apply & track', Icons.event_note_rounded,
+            AppColors.warning, () => _push(const TeacherLeavePage())),
+        _Tile('Exams', 'Manage examinations',
+            Icons.assignment_turned_in_rounded, AppColors.primary,
+            () => _push(const TeacherExamsPage())),
+        _Tile(
+            'Discipline',
+            'View cases',
+            Icons.gavel_rounded,
+            AppColors.danger,
+            () => _push(DisciplineCasesPage(
+                collegeId: collegeId, canManage: true, canApprove: false))),
+        _Tile(
+            'Homework',
+            'Create & grade',
+            Icons.assignment_rounded,
+            AppColors.primary,
+            () => _push(HomeworkPage(
+                collegeId: collegeId, canCreate: true, canGrade: true))),
+        _Tile('Notifications', 'Alerts & updates', Icons.notifications_rounded,
+            AppColors.accent, () => _push(const NotificationsPage())),
+      ]),
+      const SizedBox(height: 16),
+      _tabTitle('My Subjects', Icons.menu_book_rounded),
+      const SizedBox(height: 10),
+      if (data.assignments.isEmpty)
+        _empty('No subjects assigned yet',
+            'Your administrator has not assigned any subjects to you.')
+      else
+        ...data.assignments.map(_subjectCard),
+    ];
+  }
+
+  List<_Tile> _modules(dynamic user) {
+    final collegeId = user?.collegeId;
+    return [
+      _Tile('My Classes', 'View assigned classes', Icons.class_rounded,
+          AppColors.primary, () => _push(const TeacherMyClassesPage())),
+      _Tile('My Subjects', 'Subjects & curriculum', Icons.menu_book_rounded,
+          AppColors.accent, () => _push(const TeacherMySubjectsPage())),
+      _Tile('Take Attendance', 'Mark class attendance',
+          Icons.how_to_reg_rounded, AppColors.success,
+          () => _push(const TeacherTakeAttendancePage())),
+      _Tile('Timetable', 'Class schedules & periods',
+          Icons.calendar_month_rounded, AppColors.orange,
+          () => _push(const TeacherTimetablePage())),
+      _Tile('Exams', 'Manage examinations',
+          Icons.assignment_turned_in_rounded, AppColors.danger,
+          () => _push(TeacherExamsPage(collegeId: collegeId))),
+      _Tile(
+          'Homework',
+          'Create & grade homework',
+          Icons.assignment_rounded,
+          AppColors.primary,
+          () => _push(HomeworkPage(
+              collegeId: collegeId, canCreate: true, canGrade: true))),
+      if (moduleEnabled(ref.watch(modulesProvider), 'lesson_plan'))
+        _Tile('Lesson Plan', 'Plan & review lessons', Icons.auto_stories_rounded,
+          AppColors.primary,
+          () => context.push('/college/$collegeId/lesson-plans')),
+      _Tile(
+          'Discipline',
+          'View discipline cases',
+          Icons.gavel_rounded,
+          AppColors.danger,
+          () => _push(DisciplineCasesPage(
+              collegeId: collegeId, canManage: true, canApprove: false))),
+      _Tile('Leave Management', 'Apply & track leave', Icons.event_note_rounded,
+          AppColors.warning, () => _push(const TeacherLeavePage())),
+      if (moduleEnabled(ref.watch(modulesProvider), 'chat'))
+        _Tile('Chat', 'Message your students', Icons.forum_rounded,
+            AppColors.accent, () => _push(const ChatListPage())),
+      _Tile('Notifications', 'Alerts & updates', Icons.notifications_rounded,
+          AppColors.accent, () => _push(const NotificationsPage())),
+    ];
+  }
+
+  // ═════════════════════════ Widgets ═════════════════════════
+
+  Text _t(String v, double size,
+          [Color c = AppColors.textPrimary,
+          FontWeight w = FontWeight.w600,
+          int lines = 1]) =>
+      Text(v,
+          maxLines: lines,
+          overflow: TextOverflow.ellipsis,
+          style:
+              TextStyle(fontSize: size, color: c, fontWeight: w, height: 1.25));
+
+  Color _tint(Color c, [double o = 0.1]) =>
+      Color.alphaBlend(c.withOpacity(o), AppColors.surface);
+
+  BoxDecoration _cardDeco() => BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+              color: AppColors.primary.withOpacity(.10),
+              blurRadius: 12,
+              offset: const Offset(0, 4)),
+        ],
+      );
+
+  Widget _tappable(VoidCallback onTap, Widget child) => Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: _cardDeco(),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(onTap: onTap, child: child),
+        ),
+      );
+
+  Widget _header(dynamic user, _DashboardData data, String name) {
+    final url =
+        (data.profile?.profileUrl ?? user?.avatarUrl)?.toString().trim() ?? '';
+    return ClipPath(
+      clipper: _WaveClipper(),
+      child: Container(
+        decoration: const BoxDecoration(gradient: AppColors.primaryGradient),
+        padding: EdgeInsets.fromLTRB(
+            8, MediaQuery.of(context).padding.top + 8, 8, 24),
+        child: Row(children: [
+          if (widget.embedded && widget.onOpenDrawer != null)
+            IconButton(
+              tooltip: 'Menu',
+              icon: const Icon(Icons.menu_rounded, color: Colors.white),
+              onPressed: widget.onOpenDrawer,
+            )
+          else
+            const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _t(_greeting(), 12, Colors.white70),
+                _t(name, 18, Colors.white, FontWeight.w800),
+              ],
+            ),
+          ),
+          const NotificationsBell(color: Colors.white),
+          if (widget.embedded)
+            IconButton(
+              tooltip: 'Profile',
+              onPressed: () => _push(const TeacherProfilePage()),
+              icon: CircleAvatar(
+                radius: 16,
+                backgroundColor: Colors.white24,
+                backgroundImage: url.isEmpty ? null : NetworkImage(url),
+                child: url.isEmpty
+                    ? const Icon(Icons.person_rounded,
+                        size: 18, color: Colors.white)
+                    : null,
+              ),
+            )
+          else ...[
+            IconButton(
+              tooltip: 'Refresh',
+              icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+              onPressed: _refresh,
+            ),
+            IconButton(
+              tooltip: 'Logout',
+              icon: const Icon(Icons.logout_rounded, color: Colors.white),
+              onPressed: _logout,
+            ),
+          ],
+        ]),
+      ),
+    );
+  }
+
+  String _greeting() {
+    final h = DateTime.now().hour;
+    if (h < 12) return 'Good morning';
+    if (h < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
+
+  Widget _banner(dynamic user, _DashboardData data, String name) {
+    final p = data.profile;
+    final url = (p?.profileUrl ?? user?.avatarUrl)?.toString().trim() ?? '';
     final initials = name
         .trim()
         .split(RegExp(r'\s+'))
         .take(2)
         .map((w) => w.isEmpty ? '' : w[0].toUpperCase())
         .join();
-    final college = user?.collegeName?.toString();
-    final designation = profile?.designation;
-    final employeeId = profile?.employeeId;
+    final chips = <(IconData, String?)>[
+      (Icons.confirmation_number_rounded, p?.employeeId),
+      (Icons.apartment_rounded, p?.departmentName ?? p?.department),
+      (Icons.account_balance_rounded, user?.collegeName?.toString()),
+    ];
 
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        gradient: const LinearGradient(
-          colors: [AppColors.primary, AppColors.primaryLight],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withOpacity(0.30),
-            blurRadius: 24,
-            offset: const Offset(0, 12),
-          ),
-        ],
+        gradient: AppColors.primaryGradient,
+        borderRadius: BorderRadius.circular(18),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              _avatar(profile?.profileUrl, initials),
-              const SizedBox(width: 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          CircleAvatar(
+            radius: 30,
+            backgroundColor: Colors.white24,
+            backgroundImage: url.isEmpty ? null : NetworkImage(url),
+            child: url.isEmpty
+                ? _t(initials.isEmpty ? 'T' : initials, 20, Colors.white,
+                    FontWeight.w900)
+                : null,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _t(name, 17, Colors.white, FontWeight.w800, 2),
+                _t(p?.designation ?? 'Faculty', 12.5, Colors.white70),
+              ],
+            ),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final c in chips)
+            if ((c.$2 ?? '').isNotEmpty)
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                    color: Colors.white24,
+                    borderRadius: BorderRadius.circular(20)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(c.$1, size: 13, color: Colors.white),
+                  const SizedBox(width: 5),
+                  Flexible(
+                      child: _t(c.$2!, 11.5, Colors.white, FontWeight.w800)),
+                ]),
+              ),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _summary(String label, String value, IconData icon, Color color,
+          VoidCallback onTap) =>
+      Expanded(
+        child: _tappable(
+          onTap,
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(children: [
+              CircleAvatar(
+                radius: 19,
+                backgroundColor: _tint(color, .14),
+                child: Icon(icon, size: 20, color: color),
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.4)),
-                    if (designation != null && designation.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(designation,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: Colors.white.withOpacity(0.9),
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600)),
-                    ],
+                    _t(value, 18, color, FontWeight.w900),
+                    _t(label, 10.5, AppColors.textPrimary, FontWeight.w700, 2),
                   ],
                 ),
               ),
-            ],
+            ]),
           ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _pill(Icons.badge_rounded, 'Faculty'),
-              if (employeeId != null && employeeId.isNotEmpty)
-                _pill(Icons.confirmation_number_rounded, employeeId),
-              if (college != null && college.isNotEmpty)
-                _pill(Icons.account_balance_rounded, college),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _avatar(String? url, String initials) {
-    final hasUrl = url != null && url.trim().isNotEmpty;
-    return CircleAvatar(
-      radius: 30,
-      backgroundColor: Colors.white.withOpacity(0.20),
-      backgroundImage: hasUrl ? NetworkImage(url) : null,
-      child: hasUrl
-          ? null
-          : Text(initials.isEmpty ? 'T' : initials,
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900)),
-    );
-  }
-
-  Widget _pill(IconData icon, String text) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.16),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: Colors.white),
-          const SizedBox(width: 5),
-          Flexible(
-            child: Text(text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ── Stats ──────────────────────────────────────────────────────────────
-
-  Widget _statsRow(_DashboardData data) {
-    final present =
-        data.attendance.where((r) => r.status == 'PRESENT').length;
-    final total = data.attendance.length;
-    final percent = total > 0 ? (present / total * 100) : 0.0;
-    final pending = data.leaves.where((l) => l.status == 'PENDING').length;
-
-    return Row(
-      children: [
-        _statTile(
-          label: 'Attendance',
-          value: percent.toStringAsFixed(0),
-          suffix: '%',
-          icon: Icons.fact_check_rounded,
-          color: AppColors.success,
-          onTap: () => _push(const TeacherMyAttendancePage()),
         ),
-        const SizedBox(width: 12),
-        _statTile(
-          label: "Today's Classes",
-          value: '${data.todaySlots.length}',
-          icon: Icons.schedule_rounded,
-          color: AppColors.primary,
-          onTap: () => _push(const TeacherTimetablePage()),
-        ),
-        const SizedBox(width: 12),
-        _statTile(
-          label: 'Pending Leave',
-          value: '$pending',
-          icon: Icons.event_busy_rounded,
-          color: AppColors.warning,
-          onTap: () => _push(const TeacherLeavePage()),
-        ),
-      ],
-    );
-  }
+      );
 
-  Widget _statTile({
-    required String label,
-    required String value,
-    String suffix = '',
-    required IconData icon,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border),
+  Widget _stat(String label, String value, IconData icon, Color color,
+          VoidCallback onTap) =>
+      Expanded(
+        child: _tappable(
+          onTap,
+          Container(
+            width: double.infinity,
+            color: _tint(color, .08),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+            child: Column(children: [
+              Icon(icon, color: color, size: 20),
+              const SizedBox(height: 4),
+              _t(value, 18, color, FontWeight.w900),
+              FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: _t(
+                      label, 10.5, AppColors.textPrimary, FontWeight.w700)),
+            ]),
           ),
-          child: Column(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: color.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(icon, color: color, size: 20),
+        ),
+      );
+
+  Widget _yearBar(_DashboardData data) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: _cardDeco(),
+        child: Row(children: [
+          const Icon(Icons.calendar_today_rounded,
+              size: 18, color: AppColors.primary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                isExpanded: true,
+                value: data.selectedYearId,
+                items: [
+                  for (final y in data.years)
+                    DropdownMenuItem(
+                        value: y.id,
+                        child: _t(y.name, 13.5, AppColors.textPrimary,
+                            FontWeight.w700)),
+                ],
+                onChanged: (id) {
+                  if (id == null || id.isEmpty) return;
+                  setState(() {
+                    _selectedYearId = id;
+                    _future = _loadData();
+                  });
+                },
               ),
-              const SizedBox(height: 10),
-              Text('$value$suffix',
-                  style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                      color: AppColors.textPrimary)),
-              const SizedBox(height: 2),
-              Text(label,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textMuted)),
-            ],
+            ),
+          ),
+        ]),
+      );
+
+  Widget _tabTitle(String title, IconData icon) => Align(
+        alignment: Alignment.centerLeft,
+        widthFactor: 1,
+        child: ClipPath(
+          clipper: _TabClipper(),
+          child: Container(
+            width: 210,
+            height: 36,
+            padding: const EdgeInsets.only(left: 14),
+            decoration:
+                const BoxDecoration(gradient: AppColors.primaryGradient),
+            child: Row(children: [
+              Icon(icon, size: 18, color: Colors.white),
+              const SizedBox(width: 8),
+              _t(title, 14, Colors.white, FontWeight.w800),
+            ]),
           ),
         ),
-      ),
-    );
-  }
+      );
 
-  // ── Today's schedule ───────────────────────────────────────────────────
+  Widget _grid(List<_Tile> tiles) => LayoutBuilder(
+        builder: (_, box) => GridView.builder(
+          padding: EdgeInsets.zero,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: box.maxWidth >= 520 ? 3 : 2,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            mainAxisExtent: 136,
+          ),
+          itemCount: tiles.length,
+          itemBuilder: (_, i) {
+            final m = tiles[i];
+            return _tappable(
+              m.onTap,
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CircleAvatar(
+                      radius: 20,
+                      backgroundColor: _tint(m.color, .14),
+                      child: Icon(m.icon, size: 21, color: m.color),
+                    ),
+                    const Spacer(),
+                    _t(m.label, 13.5, AppColors.textPrimary, FontWeight.w800),
+                    const SizedBox(height: 2),
+                    _t(m.subtitle, 11, AppColors.textMuted, FontWeight.w500, 2),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      );
+
+  Widget _listCard(Widget leading, List<Widget> lines) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: _cardDeco(),
+          child: Container(
+            decoration: const BoxDecoration(
+                border: Border(
+                    left: BorderSide(color: AppColors.primary, width: 5))),
+            padding: const EdgeInsets.all(12),
+            child: Row(children: [
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: _tint(AppColors.primary, .12),
+                child: leading,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: lines),
+              ),
+            ]),
+          ),
+        ),
+      );
 
   Widget _todayRow(TeacherClassSlot slot) {
     final window = periodWindowLabel(slot.config, slot.entry.period);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.10),
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Center(
-              child: Text('P${slot.entry.period}',
-                  style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w900,
-                      color: AppColors.primary)),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(slot.entry.subjectName ?? slot.assignment.subjectName,
-                    style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary)),
-                const SizedBox(height: 4),
-                Text(
-                    '${slot.entry.subjectCode ?? slot.assignment.subjectCode} · ${slot.assignment.semesterName}',
-                    style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textMuted)),
-              ],
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.schedule_rounded,
-                      size: 13, color: AppColors.accent),
-                  const SizedBox(width: 4),
-                  Text(window,
-                      style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.accent)),
-                ],
-              ),
-              if (slot.entry.room != null && slot.entry.room!.trim().isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 3),
-                  child: Text(slot.entry.room!,
-                      style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textMuted)),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ── Quick actions ──────────────────────────────────────────────────────
-
-  Widget _actionsGrid() {
-    final actions = <_ActionTile>[
-      _ActionTile('Take Attendance', Icons.how_to_reg_rounded, AppColors.primary,
-          () => _push(const TeacherTakeAttendancePage())),
-      _ActionTile('My Timetable', Icons.calendar_month_rounded, AppColors.accent,
-          () => _push(const TeacherTimetablePage())),
-      _ActionTile('My Attendance', Icons.fact_check_rounded, AppColors.success,
-          () => _push(const TeacherMyAttendancePage())),
-      _ActionTile('Leave', Icons.event_note_rounded, AppColors.warning,
-          () => _push(const TeacherLeavePage())),
-      _ActionTile('Exams', Icons.assignment_rounded, AppColors.primary,
-          () => _push(const TeacherExamsPage())),
-      _ActionTile('Discipline', Icons.gavel_rounded, AppColors.danger,
-          () => _push(DisciplineCasesPage(
-              collegeId: ref.read(authProvider).user?.collegeId,
-              canManage: true,
-              canApprove: false))),
-      _ActionTile('Homework', Icons.assignment_rounded, AppColors.primary,
-          () => _push(HomeworkPage(
-              collegeId: ref.read(authProvider).user?.collegeId,
-              canCreate: true,
-              canGrade: true))),
-      _ActionTile('Notifications', Icons.notifications_rounded, AppColors.accent,
-          () => _push(const NotificationsPage())),
-    ];
-
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 12,
-      childAspectRatio: 1.55,
-      children: [
-        for (final a in actions)
-          InkWell(
-            onTap: a.onTap,
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: a.color.withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(a.icon, color: a.color, size: 22),
-                  ),
-                  const Spacer(),
-                  Text(a.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary)),
-                ],
-              ),
-            ),
-          ),
+    final room = slot.entry.room?.trim() ?? '';
+    return _listCard(
+      _t('P${slot.entry.period}', 14, AppColors.primary, FontWeight.w900),
+      [
+        _t(slot.entry.subjectName ?? slot.assignment.subjectName, 15,
+            AppColors.textPrimary, FontWeight.w800, 2),
+        const SizedBox(height: 2),
+        _t('${slot.entry.subjectCode ?? slot.assignment.subjectCode} · ${slot.assignment.semesterName}',
+            12, AppColors.textMuted),
+        const SizedBox(height: 4),
+        _t(room.isEmpty ? window : '$window · $room', 12, AppColors.accent,
+            FontWeight.w700, 2),
       ],
     );
   }
 
-  // ── Subjects ───────────────────────────────────────────────────────────
-
-  Widget _subjectCard(TeachingAssignmentModel a) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.10),
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: const Icon(Icons.menu_book_rounded,
-                color: AppColors.primary, size: 22),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(a.subjectName,
-                    style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary)),
-                const SizedBox(height: 4),
-                Text('${a.subjectCode} · Year ${a.yearOfStudy} · ${a.semesterName}',
-                    style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textMuted)),
-              ],
-            ),
-          ),
-          if (a.isPrimary)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.success.withOpacity(0.12),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Text('Primary',
-                  style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.success)),
-            ),
+  Widget _subjectCard(TeachingAssignmentModel a) => _listCard(
+        const Icon(Icons.menu_book_rounded,
+            color: AppColors.primary, size: 22),
+        [
+          _t(a.subjectName, 15, AppColors.textPrimary, FontWeight.w800, 2),
+          const SizedBox(height: 2),
+          _t('${a.subjectCode} · Year ${a.yearOfStudy} · ${a.semesterName}', 12,
+              AppColors.textMuted, FontWeight.w600, 2),
+          if (a.isPrimary) ...[
+            const SizedBox(height: 4),
+            _t('Primary', 11, AppColors.success, FontWeight.w900),
+          ],
         ],
-      ),
-    );
-  }
+      );
 
-  // ── Shared bits ────────────────────────────────────────────────────────
-
-  Widget _sectionHeader(String title, {Map<String, dynamic>? trailing}) {
-    final label = trailing?['label'] as String?;
-    final onTap = trailing?['onTap'] as VoidCallback?;
-    return Row(
-      children: [
-        const Icon(Icons.circle, size: 8, color: AppColors.primary),
-        const SizedBox(width: 8),
-        Text(title,
-            style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary)),
-        const Spacer(),
-        if (label != null && onTap != null)
-          InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(8),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-              child: Row(
-                children: [
-                  Text(label,
-                      style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary)),
-                  const Icon(Icons.chevron_right_rounded,
-                      size: 18, color: AppColors.primary),
-                ],
-              ),
-            ),
+  Widget _empty(String title, String subtitle) => Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(22),
+        decoration: _cardDeco(),
+        child: Column(children: [
+          CircleAvatar(
+            radius: 28,
+            backgroundColor: _tint(AppColors.primary, .10),
+            child: const Icon(Icons.event_note_rounded,
+                color: AppColors.primary, size: 28),
           ),
-      ],
-    );
-  }
-
-  Widget _emptyCard(String title, String subtitle) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        children: [
-          const Icon(Icons.event_note_rounded,
-              size: 34, color: AppColors.textMuted),
           const SizedBox(height: 10),
-          Text(title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary)),
-          const SizedBox(height: 5),
-          Text(subtitle,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textMuted)),
-        ],
-      ),
-    );
-  }
+          _t(title, 14.5, AppColors.textPrimary, FontWeight.w800, 2),
+          const SizedBox(height: 4),
+          _t(subtitle, 12.5, AppColors.textMuted, FontWeight.w500, 4),
+        ]),
+      );
 
-  Widget _noStaff() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.account_circle_rounded,
-                size: 52, color: AppColors.textMuted),
-            const SizedBox(height: 14),
-            const Text('No staff profile linked',
-                style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary)),
-            const SizedBox(height: 6),
-            const Text(
-                'This login is not linked to a staff record. Contact your administrator.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textMuted)),
-            const SizedBox(height: 18),
-            ElevatedButton.icon(
+  Widget _noStaff() => Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(28),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            _empty('No staff profile linked',
+                'This login is not linked to a staff record. Contact your administrator.'),
+            const SizedBox(height: 8),
+            FilledButton.icon(
               onPressed: _logout,
+              style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: AppColors.textOnPrimary),
               icon: const Icon(Icons.logout_rounded, size: 18),
               label: const Text('Logout'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: AppColors.textOnPrimary,
-              ),
             ),
-          ],
+          ]),
         ),
-      ),
-    );
-  }
+      );
 }
 
 class _DashboardData {
@@ -1058,19 +868,36 @@ class _DashboardData {
   });
 }
 
-class _ActionTile {
-  final String label;
-  final IconData icon;
-  final Color color;
-  final VoidCallback onTap;
-  const _ActionTile(this.label, this.icon, this.color, this.onTap);
-}
-
-class _ModuleTile {
+class _Tile {
   final String label;
   final String subtitle;
   final IconData icon;
   final Color color;
   final VoidCallback onTap;
-  const _ModuleTile(this.label, this.subtitle, this.icon, this.color, this.onTap);
+  const _Tile(this.label, this.subtitle, this.icon, this.color, this.onTap);
+}
+
+class _WaveClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size s) => Path()
+    ..lineTo(0, s.height - 8)
+    ..quadraticBezierTo(s.width * .45, s.height + 4, s.width * .75, s.height - 3)
+    ..quadraticBezierTo(s.width * .9, s.height - 7, s.width, s.height - 18)
+    ..lineTo(s.width, 0)
+    ..close();
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+class _TabClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size s) => Path()
+    ..lineTo(s.width, 0)
+    ..quadraticBezierTo(s.width - 14, s.height, s.width - 40, s.height)
+    ..lineTo(0, s.height)
+    ..close();
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }

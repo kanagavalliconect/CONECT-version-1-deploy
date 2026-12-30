@@ -81,6 +81,7 @@ class _CollegeDashboardPageState extends ConsumerState<CollegeDashboardPage> {
       {'title': 'GPS Bus Live Tracking', 'icon': Icons.directions_bus_rounded, 'route': '/college/$collegeId/transport', 'module': 'transport', 'index': 8},
       {'title': 'Discipline Management', 'icon': Icons.gavel_rounded, 'route': '/college/$collegeId/discipline', 'module': 'discipline', 'index': 14},
       {'title': 'Homework', 'icon': Icons.assignment_rounded, 'route': '/college/$collegeId/homework', 'module': 'homework', 'index': 15},
+      {'title': 'Lesson Plan', 'icon': Icons.menu_book_rounded, 'route': '/college/$collegeId/lesson-plans', 'module': 'lesson_plan', 'index': 16},
       {'title': 'Notifications & Communication', 'icon': Icons.notifications_rounded, 'route': "/college/$collegeId/announcements", 'module': 'notifications', 'index': 9},
       {'title': 'Reports & Analytics', 'icon': Icons.bar_chart_rounded, 'route': null, 'module': 'reports', 'index': 10},
       {'title': 'Events', 'icon': Icons.event_available_rounded, 'route': "/college/$collegeId/events", 'module': 'notifications', 'index': 11},
@@ -214,15 +215,25 @@ class _CollegeDashboardPageState extends ConsumerState<CollegeDashboardPage> {
   Future<void> _loadCollegeStats() async {
     final cid = _college?['id']?.toString() ?? '';
     if (cid.isEmpty) return;
-    CollegeApi.instance.collegeStats(cid).then((stats) {
+    final today = _todayStr();
+    print('[Dashboard] loading stats for cid=$cid date=$today');
+    CollegeApi.instance.collegeStats(cid, date: today).then((stats) {
+      print('[Dashboard] collegeStats OK: $stats');
       if (mounted) {
         setState(() => _collegeStats = stats);
       }
-    }).catchError((_) {
+    }).catchError((e) {
+      print('[Dashboard] collegeStats FAILED: $e');
       if (mounted) {
         setState(() => _collegeStats = {});
       }
     });
+  }
+
+  String _todayStr() {
+    final d = DateTime.now();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${d.year}-${two(d.month)}-${two(d.day)}';
   }
 
   String get _name => _college?['name']?.toString() ?? 'College';

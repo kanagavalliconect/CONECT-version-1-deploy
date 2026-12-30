@@ -81,6 +81,7 @@ import '../../features/staff/presentation/pages/staff_add_page.dart';
 import '../../features/staff/presentation/pages/bulk_import_staff_page.dart';
 import '../../features/admissions/presentation/pages/admissions_page.dart';
 import '../../features/parent_panel/presentation/pages/parent_home_shell.dart';
+import '../../features/parent_panel/presentation/pages/parent_change_password_page.dart';
 import '../../features/public_panel/presentation/pages/public_home_shell.dart';
 import '../../features/public_admin/presentation/pages/public_management_page.dart';
 import '../../features/feeds/presentation/pages/profile_page.dart';
@@ -111,6 +112,8 @@ import '../../features/hostel/presentation/pages/hostel_room_beds_page.dart';
 import '../../features/hostel/presentation/pages/hostel_allotment_page.dart';
 import '../../features/hostel/presentation/pages/hostel_attendance_page.dart';
 import '../../features/hostel/presentation/pages/hostel_mark_attendance_page.dart';
+import '../../features/college_lesson_plan/pages/lesson_plan_home_page.dart';
+import '../../features/college_lesson_plan/pages/faculty_create_edit_page.dart';
 
 final routerProvider = Provider.family<GoRouter, VoidCallback?>(
     (ref, onChangeInstitution) {
@@ -293,6 +296,12 @@ final routerProvider = Provider.family<GoRouter, VoidCallback?>(
       GoRoute(
         path: '/parent/dashboard',
         builder: (_, __) => const ParentHomeShell(),
+      ),
+
+      // ── Parent change password ──
+      GoRoute(
+        path: '/parent/change-password',
+        builder: (_, __) => const ParentChangePasswordPage(),
       ),
 
       // ── Public Home Shell (Feeds-first, 4 tabs, no college) ──
@@ -600,6 +609,30 @@ final routerProvider = Provider.family<GoRouter, VoidCallback?>(
         path: '/college/:collegeId/fees',
         builder: (_, s) =>
             FeesDashboardPage(collegeId: s.pathParameters['collegeId']),
+      ),
+      // ── Lesson Plans ──
+      GoRoute(
+        path: '/college/:collegeId/lesson-plans',
+        builder: (_, s) =>
+            LessonPlanHomePage(collegeId: s.pathParameters['collegeId']!),
+      ),
+      GoRoute(
+        path: '/college/:collegeId/lesson-plans/create',
+        builder: (_, s) =>
+            FacultyCreateEditPage(collegeId: s.pathParameters['collegeId']!),
+      ),
+      GoRoute(
+        path: '/college/:collegeId/lesson-plans/:id/edit',
+        builder: (_, s) =>
+            FacultyCreateEditPage(
+              collegeId: s.pathParameters['collegeId']!,
+              planId: s.pathParameters['id']!,
+            ),
+      ),
+      GoRoute(
+        path: '/college/:collegeId/lesson-plans/:id/detail',
+        builder: (_, s) =>
+            LessonPlanDetailPage(id: s.pathParameters['id']!),
       ),
       // Fee Reports
       GoRoute(

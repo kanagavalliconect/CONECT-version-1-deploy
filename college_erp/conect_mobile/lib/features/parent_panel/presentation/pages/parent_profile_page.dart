@@ -151,6 +151,22 @@ class _ParentProfilePageState extends ConsumerState<ParentProfilePage> {
             },
           ),
           const SizedBox(height: 24),
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: ListTile(
+              leading: const Icon(Icons.lock_outline_rounded,
+                  color: AppColors.primary),
+              title: const Text('Change Password',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+              onTap: () => context.push('/parent/change-password'),
+            ),
+          ),
+          const SizedBox(height: 24),
           ElevatedButton.icon(
             onPressed: _logout,
             icon: const Icon(Icons.logout_rounded),

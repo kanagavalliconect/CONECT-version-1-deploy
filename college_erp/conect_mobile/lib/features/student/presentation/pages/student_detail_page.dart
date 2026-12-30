@@ -8,6 +8,14 @@ import '../../../college_academic/data/models/academic_models.dart';
 import '../../../college_academic/presentation/providers/college_academic_provider.dart';
 import '../../data/models/student_model.dart';
 import '../providers/student_provider.dart';
+import '../../../parent_management/data/repositories/parent_management_repository.dart';
+
+/// Parents linked to a student, for admin login email/password changes.
+final studentParentsProvider =
+    FutureProvider.family<List<Map<String, dynamic>>, String>((ref, id) async {
+  final repo = ref.read(parentManagementRepositoryProvider);
+  return repo.getParentsForStudent(id);
+});
 
 class StudentDetailPage extends ConsumerStatefulWidget {
   final String id;
@@ -155,31 +163,7 @@ class _StudentDetailPageState extends ConsumerState<StudentDetailPage> {
                 _enrollmentCard(student),
 
                 const SizedBox(height: 20),
-                _sectionTitle('Parent / Guardian'),
-                const SizedBox(height: 14),
-                _infoRow('Name', student.parentName ?? 'Not provided', Icons.person),
-                _infoRow('Phone', student.parentPhone ?? 'Not provided', Icons.phone),
-                _infoRow('Email', student.parentEmail ?? 'Not provided', Icons.email),
-                _infoRow('Occupation', student.parentOccupation ?? 'Not provided', Icons.work),
-                _infoRow('Emergency Contact', student.emergencyContact ?? 'Not provided', Icons.emergency),
-
-                const SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  height: 46,
-                  child: OutlinedButton.icon(
-                    onPressed: () => _generateParentLoginDialog(student),
-                    icon: const Icon(Icons.supervisor_account_rounded, size: 19),
-                    label: const Text('Create Parent Login',
-                        style: TextStyle(fontWeight: FontWeight.w700)),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.primary,
-                      side: BorderSide(color: AppColors.primary.withOpacity(0.5)),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
-                    ),
-                  ),
-                ),
+                _parentLoginCard(student),
 
                 const SizedBox(height: 20),
                 _sectionTitle('Address'),
@@ -986,6 +970,7 @@ class _StudentDetailPageState extends ConsumerState<StudentDetailPage> {
                             }
                             if (ctx.mounted) Navigator.pop(ctx);
                             ref.invalidate(studentProvider(student.id));
+                            ref.invalidate(studentParentsProvider(student.id));
                           } catch (e) {
                             if (ctx.mounted) setLocal(() => busy = false);
                             _toast('Failed: $e', AppColors.danger);
@@ -1077,6 +1062,279 @@ class _StudentDetailPageState extends ConsumerState<StudentDetailPage> {
         },
       ),
     );
+  }
+
+  // ── PARENT / GUARDIAN LOGIN ────────────────────────────────
+  Widget _parentLoginCard(StudentModel student) {
+    final async = ref.watch(studentParentsProvider(student.id));
+    final hasParents = async.hasValue && (async.value?.isNotEmpty ?? false);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            _sectionTitle('Parent / Guardian'),
+            const Spacer(),
+            TextButton.icon(
+              onPressed: () => _generateParentLoginDialog(student),
+              icon: const Icon(Icons.add_rounded, size: 17, color: AppColors.primary),
+              label: Text(
+                hasParents ? 'Update Login' : 'Create Parent Login',
+                style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        _infoRow('Name', student.parentName ?? 'Not provided', Icons.person),
+        _infoRow('Phone', student.parentPhone ?? 'Not provided', Icons.phone),
+        _infoRow('Email', student.parentEmail ?? 'Not provided', Icons.email),
+        _infoRow('Occupation', student.parentOccupation ?? 'Not provided', Icons.work),
+        _infoRow('Emergency Contact', student.emergencyContact ?? 'Not provided', Icons.emergency),
+        const SizedBox(height: 10),
+        async.when(
+          loading: () => Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 18),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: _line),
+            ),
+            child: const Center(
+              child: SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+              ),
+            ),
+          ),
+          error: (e, _) => _infoRow('Parent Login', 'Could not load: $e', Icons.error_outline),
+          data: (parents) {
+            if (parents.isEmpty) {
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: _line),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'No parent login linked yet. Create one so the parent can sign in.',
+                      style: TextStyle(color: _muted, fontSize: 12),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 46,
+                      child: ElevatedButton.icon(
+                        onPressed: () => _generateParentLoginDialog(student),
+                        icon: const Icon(Icons.vpn_key_rounded, size: 17, color: AppColors.textWhite),
+                        label: const Text('Create Parent Login',
+                            style: TextStyle(color: AppColors.textWhite, fontWeight: FontWeight.w800)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+            return Column(children: parents.map((p) => _parentLoginTile(student, p)).toList());
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _parentLoginTile(StudentModel student, Map<String, dynamic> parent) {
+    final id = parent['id'] as String?;
+    final name = parent['name'] as String? ?? 'Parent';
+    final email = parent['email'] as String? ?? '';
+    final active = parent['isActive'] == true;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _line),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF2B1A20).withOpacity(0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.person_rounded, color: AppColors.primary, size: 18),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name,
+                        style: const TextStyle(color: _ink, fontSize: 13.5, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 2),
+                    Text(email, style: const TextStyle(color: _muted, fontSize: 11.5)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: id == null
+                  ? null
+                  : () => _changeParentLoginDialog(student, id, name, email),
+              icon: const Icon(Icons.lock_outline_rounded, size: 17, color: AppColors.primary),
+              label: const Text('Update Login',
+                  style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800)),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                side: BorderSide(color: AppColors.primary.withOpacity(0.5)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+          ),
+          if (!active) ...[
+            const SizedBox(height: 8),
+            const Text('This parent account is deactivated.',
+                style: TextStyle(color: AppColors.danger, fontSize: 11.5)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _changeParentLoginDialog(
+    StudentModel student,
+    String parentId,
+    String name,
+    String email,
+  ) async {
+    final emailCtrl = TextEditingController(text: email);
+    final passCtrl = TextEditingController();
+    bool obscure = true;
+    bool busy = false;
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) {
+          return AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            title: const Text('Update Parent Login',
+                style: TextStyle(fontWeight: FontWeight.w800, color: _ink)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('$name — update the sign-in email and/or password.',
+                    style: const TextStyle(color: _muted, fontSize: 12)),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: emailCtrl,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    labelText: 'Email',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: passCtrl,
+                  obscureText: obscure,
+                  decoration: InputDecoration(
+                    labelText: 'New password (leave blank to keep)',
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      icon: Icon(obscure ? Icons.visibility : Icons.visibility_off, size: 20),
+                      onPressed: () => setLocal(() => obscure = !obscure),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: busy ? null : () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: busy
+                    ? null
+                    : () async {
+                        final newEmail = emailCtrl.text.trim();
+                        final pass = passCtrl.text;
+                        final hasEmail = newEmail.isNotEmpty && newEmail != email;
+                        final hasPass = pass.isNotEmpty;
+                        if (!hasEmail && !hasPass) {
+                          _toast('Enter an email, a password, or both', AppColors.danger);
+                          return;
+                        }
+                        if (hasPass && pass.length < 6) {
+                          _toast('Password must be at least 6 characters', AppColors.danger);
+                          return;
+                        }
+                        setLocal(() => busy = true);
+                        try {
+                          await ref.read(parentManagementRepositoryProvider).updateParent(
+                            parentId,
+                            email: hasEmail ? newEmail : null,
+                            password: hasPass ? pass : null,
+                          );
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          ref.invalidate(studentParentsProvider(student.id));
+                          ref.invalidate(studentProvider(student.id));
+                          _toast('Parent login updated', const Color(0xFF2E9E5B));
+                        } catch (e) {
+                          if (ctx.mounted) setLocal(() => busy = false);
+                          _toast('Failed: $e', AppColors.danger);
+                        }
+                      },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  elevation: 0,
+                ),
+                child: busy
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Text('Update',
+                        style: TextStyle(
+                            color: AppColors.textWhite, fontWeight: FontWeight.w800)),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    emailCtrl.dispose();
+    passCtrl.dispose();
   }
 
   Future<void> _openEnrollDialog(StudentModel student) async {
