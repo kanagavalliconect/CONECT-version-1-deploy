@@ -38,6 +38,7 @@ const VALID_COLLEGE_MODULES = [
   'feed',
   'discipline',
   'hostel_management',
+  'lesson_plan',
 ];
 
 @Injectable()
@@ -596,7 +597,7 @@ export class CollegesService {
   // COLLEGE STATS (Per College — Student, Staff, Attendance, Fees)
   // ════════════════════════════════════════════════════════════════════════════
 
-  async getCollegeStats(actor: JwtUser, collegeId: string) {
+  async getCollegeStats(actor: JwtUser, collegeId: string, date?: string) {
     // Access control: College Admin can only view their own college stats
     if (actor.role !== 'SUPER_ADMIN' && actor.collegeId !== collegeId) {
       throw new ConflictException(
@@ -614,11 +615,25 @@ export class CollegesService {
     }
 
     const now = new Date();
-    const startOfToday = new Date(
-      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
-    );
-    const endOfToday = new Date(startOfToday);
-    endOfToday.setUTCDate(endOfToday.getUTCDate() + 1);
+    let startOfToday: Date;
+    let endOfToday: Date;
+    if (date) {
+      const d = new Date(date);
+      if (isNaN(d.getTime())) {
+        throw new ConflictException(`Invalid date: ${date}`);
+      }
+      startOfToday = new Date(
+        Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()),
+      );
+      endOfToday = new Date(startOfToday);
+      endOfToday.setUTCDate(endOfToday.getUTCDate() + 1);
+    } else {
+      startOfToday = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+      );
+      endOfToday = new Date(startOfToday);
+      endOfToday.setUTCDate(endOfToday.getUTCDate() + 1);
+    }
 
     // Current month boundaries (for monthly attendance %)
     const monthStart = new Date(
