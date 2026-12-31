@@ -173,13 +173,14 @@ export class ExamsService {
   }
 
   async getOne(user: JwtUser, id: string, overrideCollegeId?: string) {
+    try {
     const collegeId = this.resolveCollege(user, overrideCollegeId);
     const exam = await this.prisma.exam.findFirst({
       where: { id, collegeId },
       include: {
         papers: {
           orderBy: { examDate: 'asc' },
-          include: { marks: { orderBy: { marksObtained: 'desc' } } },
+          include: { marks: true },
         },
       },
     });
@@ -208,6 +209,11 @@ export class ExamsService {
       }));
     }
     return result;
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('[ExamsService.getOne] failed for id=%s college=%s', id, overrideCollegeId, err);
+      throw err;
+    }
   }
 
   // ── EVENTS: CREATE / UPDATE / DELETE ─────────────────────────────────────

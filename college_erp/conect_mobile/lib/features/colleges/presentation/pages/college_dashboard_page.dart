@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:conect_college_erp/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -360,6 +363,33 @@ class _CollegeDashboardPageState extends ConsumerState<CollegeDashboardPage> {
   String _val(String key, String fallback) {
     final v = _college?[key];
     return (v == null || v.toString().isEmpty) ? fallback : v.toString();
+  }
+
+  Uint8List? _decodeBase64Image(String dataUri) {
+    try {
+      final comma = dataUri.indexOf(',');
+      if (comma < 0) return null;
+      return base64Decode(dataUri.substring(comma + 1));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Widget _bannerImage(String img) {
+    if (img.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    if (img.startsWith('data:')) {
+      final bytes = _decodeBase64Image(img);
+      if (bytes == null) return const SizedBox.shrink();
+      return Image.memory(bytes, fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink());
+    }
+    if (img.startsWith('http')) {
+      return CachedImage(img, fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink());
+    }
+    return const SizedBox.shrink();
   }
 
   /// Formats fee amount as Indian currency (₹) with Lakh suffix.
@@ -1047,9 +1077,7 @@ class _CollegeDashboardPageState extends ConsumerState<CollegeDashboardPage> {
                         stops: [0, 0.6],
                       ).createShader(r),
                       blendMode: BlendMode.dstIn,
-                      child: CachedImage(img,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                      child: _bannerImage(img),
                     )
                   : Align(
                       alignment: Alignment.centerRight,
