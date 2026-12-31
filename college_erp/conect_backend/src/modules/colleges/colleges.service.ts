@@ -615,25 +615,24 @@ export class CollegesService {
     }
 
     const now = new Date();
-    let startOfToday: Date;
-    let endOfToday: Date;
-    if (date) {
-      const d = new Date(date);
-      if (isNaN(d.getTime())) {
-        throw new ConflictException(`Invalid date: ${date}`);
-      }
-      startOfToday = new Date(
-        Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()),
-      );
-      endOfToday = new Date(startOfToday);
-      endOfToday.setUTCDate(endOfToday.getUTCDate() + 1);
-    } else {
-      startOfToday = new Date(
-        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
-      );
-      endOfToday = new Date(startOfToday);
-      endOfToday.setUTCDate(endOfToday.getUTCDate() + 1);
+    const reference = date ? new Date(date) : now;
+    if (isNaN(reference.getTime())) {
+      throw new ConflictException(`Invalid date: ${date ?? ''}`);
     }
+    // Use a single UTC calendar date (midnight) for the lookup.
+    // studentAttendance.date is @db.Date (SQL DATE), so an exact date match is
+    // timezone-stable and consistent with how attendance is stored via
+    // normalizeDate in AttendanceService (markDaily, getStats, getOverallStats,
+    // getDaily, getPeriod all use exact date matching). This replaces the
+    // fragile gte/lt timestamp-range comparison on a DATE column that could
+    // exclude today's records across time zones / UTC date conversion.
+    const targetDate = new Date(
+      Date.UTC(
+        reference.getUTCFullYear(),
+        reference.getUTCMonth(),
+        reference.getUTCDate(),
+      ),
+    );
 
     // Current month boundaries (for monthly attendance %)
     const monthStart = new Date(
@@ -648,10 +647,10 @@ export class CollegesService {
       where: { collegeId, isCurrent: true },
       select: { id: true, name: true, startDate: true, endDate: true },
     });
-    const yearStart = currentYear?.startDate ?? startOfToday;
+    const yearStart = currentYear?.startDate ?? targetDate;
     const yearEnd = currentYear?.endDate
       ? new Date(currentYear.endDate.getTime() + 24 * 60 * 60 * 1000)
-      : endOfToday;
+      : new Date(targetDate.getTime() + 24 * 60 * 60 * 1000);
 
     const [studentCount, staffCount, admissionCount, todayAttendanceStats, monthAttendanceStats, feeStats] =
       await Promise.all([
@@ -673,10 +672,7 @@ export class CollegesService {
           by: ['studentId'],
           where: {
             collegeId,
-            date: {
-              gte: startOfToday,
-              lt: endOfToday,
-            },
+            date: targetDate,
             status: { in: ['PRESENT', 'LATE'] },
           },
         }),
