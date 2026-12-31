@@ -212,22 +212,42 @@ class _CollegeDashboardPageState extends ConsumerState<CollegeDashboardPage> {
 
   /// (Re)loads college stats so the Current Academic Year Analytics section
   /// reflects the currently selected academic year.
+  ///
+  /// studentCount, staffCount, feesCollected, admissionCount come from
+  /// /colleges/:id/stats. todayPresentStudents comes from the same
+  /// /colleges/:id/attendance/overall-stats endpoint that the Attendance
+  /// Management page already uses (it returns correct present counts for
+  /// both daily and period attendance).
   Future<void> _loadCollegeStats() async {
     final cid = _college?['id']?.toString() ?? '';
     if (cid.isEmpty) return;
     final today = _todayStr();
     print('[Dashboard] loading stats for cid=$cid date=$today');
-    CollegeApi.instance.collegeStats(cid, date: today).then((stats) {
-      print('[Dashboard] collegeStats OK: $stats');
-      if (mounted) {
-        setState(() => _collegeStats = stats);
-      }
-    }).catchError((e) {
+
+    Map<String, dynamic> stats = {};
+    try {
+      final collegeStats =
+          await CollegeApi.instance.collegeStats(cid, date: today);
+      print('[Dashboard] collegeStats OK: $collegeStats');
+      stats = Map<String, dynamic>.from(collegeStats);
+    } catch (e) {
       print('[Dashboard] collegeStats FAILED: $e');
-      if (mounted) {
-        setState(() => _collegeStats = {});
-      }
-    });
+    }
+
+    // todayPresentStudents from the working overall-stats endpoint
+    try {
+      final overall =
+          await CollegeApi.instance.collegeOverallStats(cid, date: today);
+      print('[Dashboard] collegeOverallStats OK: $overall');
+      final present = (overall['present'] as num?)?.toInt() ?? 0;
+      stats['todayPresentStudents'] = present;
+    } catch (e) {
+      print('[Dashboard] collegeOverallStats FAILED: $e');
+    }
+
+    if (mounted) {
+      setState(() => _collegeStats = stats);
+    }
   }
 
   String _todayStr() {

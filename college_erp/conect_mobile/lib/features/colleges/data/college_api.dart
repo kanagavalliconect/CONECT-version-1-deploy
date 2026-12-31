@@ -86,6 +86,17 @@ class CollegeApi {
     return res.data as Map<String, dynamic>;
   }
 
+  /// Same endpoint used by the Attendance Management page (inside dashboard)
+  /// that already returns correct present/absent/late counts.
+  Future<Map<String, dynamic>> collegeOverallStats(String collegeId,
+      {String? date}) async {
+    final res = await _dio.get('/colleges/$collegeId/attendance/overall-stats',
+        queryParameters: {
+          if (date != null) 'date': date,
+        });
+    return res.data as Map<String, dynamic>;
+  }
+
   // ─────────────────────────────────────────────────────────────
   // STATUS
   // ─────────────────────────────────────────────────────────────
