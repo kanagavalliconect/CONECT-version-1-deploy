@@ -652,7 +652,7 @@ export class CollegesService {
       ? new Date(currentYear.endDate.getTime() + 24 * 60 * 60 * 1000)
       : new Date(targetDate.getTime() + 24 * 60 * 60 * 1000);
 
-    const [studentCount, staffCount, admissionCount, todayAttendanceStats, monthAttendanceStats, feeStats] =
+    const [studentCount, staffCount, admissionCount, monthAttendanceStats, feeStats] =
       await Promise.all([
         // Student count (permanent)
         this.prisma.student.count({ where: { collegeId } }),
@@ -665,16 +665,6 @@ export class CollegesService {
           where: currentYear
             ? { collegeId, academicYearId: currentYear.id }
             : { collegeId },
-        }),
-
-        // Today's attendance stats (unique students present/late today)
-        this.prisma.studentAttendance.groupBy({
-          by: ['studentId'],
-          where: {
-            collegeId,
-            date: targetDate,
-            status: { in: ['PRESENT', 'LATE'] },
-          },
         }),
 
         // Monthly attendance stats (for monthly trend if needed)
@@ -700,8 +690,36 @@ export class CollegesService {
         }),
       ]);
 
+    // Today's attendance stats (unique students present/late today).
+    // Counts unique students with PRESENT/LATE today across both the daily
+    // (studentAttendance) and period (periodAttendance) tables, deduplicated
+    // by student, so the dashboard is correct regardless of the college's
+    // attendance mode (DAILY / PERIOD / HYBRID).
+    const [dailyPresentStats, periodPresentStats] = await Promise.all([
+      this.prisma.studentAttendance.groupBy({
+        by: ['studentId'],
+        where: {
+          collegeId,
+          date: targetDate,
+          status: { in: ['PRESENT', 'LATE'] },
+        },
+      }),
+      this.prisma.periodAttendance.groupBy({
+        by: ['studentId'],
+        where: {
+          collegeId,
+          date: targetDate,
+          status: { in: ['PRESENT', 'LATE'] },
+        },
+      }),
+    ]);
+
+    const todayPresentStudents = new Set([
+      ...dailyPresentStats.map((r) => r.studentId),
+      ...periodPresentStats.map((r) => r.studentId),
+    ]).size;
+
     // Today's attendance percentage: unique students present/late today / total students
-    const todayPresentStudents = todayAttendanceStats.length;
     const attendancePercent =
       studentCount > 0 ? Math.round((todayPresentStudents / studentCount) * 100) : 0;
 
