@@ -222,7 +222,11 @@ class DioClient {
         final msg = e.response?.data is Map
             ? (e.response?.data['message']?.toString() ?? '')
             : '';
-        if (code == 401) return msg.isNotEmpty ? msg : 'Session expired. Please login again.';
+        if (code == 401) {
+          return Exception(
+            msg.isNotEmpty ? msg : 'Session expired. Please login again.',
+          );
+        }
         if (code == 403) return Exception('You don\'t have permission.');
         if (code == 404) return Exception('Not found.');
         if (code == 429) return Exception('Too many requests. Slow down.');
