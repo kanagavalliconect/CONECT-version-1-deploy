@@ -31,4 +31,6 @@ COPY --from=builder /app/package*.json ./
 
 EXPOSE 3000
 
-CMD ["sh", "-c", "export DATABASE_URL=\"${SCHOOL_DATABASE_URL:-$DATABASE_URL}\" && npx prisma migrate deploy && node dist/main.js"]
+# One-time: clear the failed record of 20261223143000_school_feedback (P3009).
+# A no-op error once resolved. Remove after the next successful deploy.
+CMD ["sh", "-c", "export DATABASE_URL=\"${SCHOOL_DATABASE_URL:-$DATABASE_URL}\"; npx prisma migrate resolve --rolled-back 20261223143000_school_feedback || true; npx prisma migrate deploy && node dist/main.js"]
