@@ -664,6 +664,89 @@ export class CommunityService {
       .sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
   }
 
+  async gamesLeaderboard(actor: CommunityActor) {
+    const [schoolRows, collegeRows] = await Promise.all([
+      this.prisma.querySchool<any[]>(
+        `SELECT gs."userId", u.name, u."avatarUrl", COALESCE(s.name, '') AS "institutionName",
+                SUM(gs.score)::int AS "totalScore"
+         FROM "GameScore" gs
+         JOIN "User" u ON u.id = gs."userId"
+         LEFT JOIN "School" s ON s.id = u."schoolId"
+         GROUP BY gs."userId", u.name, u."avatarUrl", s.name
+         ORDER BY SUM(gs.score) DESC, u.name ASC
+         LIMIT 40`,
+      ),
+      this.collegeRowsOrEmpty(
+        `SELECT gs."userId", u.name, u."avatarUrl", COALESCE(c.name, '') AS "institutionName",
+                SUM(gs.score)::int AS "totalScore"
+         FROM "GameScore" gs
+         JOIN "User" u ON u.id = gs."userId"
+         LEFT JOIN "College" c ON c.id = u."collegeId"
+         GROUP BY gs."userId", u.name, u."avatarUrl", c.name
+         ORDER BY SUM(gs.score) DESC, u.name ASC
+         LIMIT 40`,
+      ),
+    ]);
+    return [...schoolRows.map((row) => ({ ...row, source: 'SCHOOL' as const })),
+      ...collegeRows.map((row) => ({ ...row, source: 'COLLEGE' as const }))]
+      .map((row) => ({
+        rank: 0,
+        userId: this.key(row.source, String(row.userId)),
+        name: String(row.name ?? 'Unknown'),
+        avatarUrl: row.avatarUrl ?? null,
+        institutionName: String(row.institutionName ?? ''),
+        source: row.source,
+        totalScore: Number(row.totalScore ?? 0),
+        isMe: this.key(row.source, String(row.userId)) === actor.key,
+      }))
+      .sort((a, b) => b.totalScore - a.totalScore || a.name.localeCompare(b.name))
+      .slice(0, 20)
+      .map((row, index) => ({ ...row, rank: index + 1 }));
+  }
+
+  async dailyGamesLeaderboard(actor: CommunityActor) {
+    const [schoolRows, collegeRows] = await Promise.all([
+      this.prisma.querySchool<any[]>(
+        `SELECT a."userId", u.name, u."avatarUrl", COALESCE(s.name, '') AS "institutionName",
+                a."pointsEarned", a."createdAt"
+         FROM "DailyChallengeAttempt" a
+         JOIN "DailyChallenge" d ON d.id = a."challengeId"
+         JOIN "User" u ON u.id = a."userId"
+         LEFT JOIN "School" s ON s.id = u."schoolId"
+         WHERE d.date = CURRENT_DATE AND a.solved = true
+         ORDER BY a."pointsEarned" DESC, a."createdAt" ASC
+         LIMIT 50`,
+      ),
+      this.collegeRowsOrEmpty(
+        `SELECT a."userId", u.name, u."avatarUrl", COALESCE(c.name, '') AS "institutionName",
+                a."pointsEarned", a."createdAt"
+         FROM "DailyChallengeAttempt" a
+         JOIN "DailyChallenge" d ON d.id = a."challengeId"
+         JOIN "User" u ON u.id = a."userId"
+         LEFT JOIN "College" c ON c.id = u."collegeId"
+         WHERE d.date = CURRENT_DATE AND a.solved = true
+         ORDER BY a."pointsEarned" DESC, a."createdAt" ASC
+         LIMIT 50`,
+      ),
+    ]);
+    return [...schoolRows.map((row) => ({ ...row, source: 'SCHOOL' as const })),
+      ...collegeRows.map((row) => ({ ...row, source: 'COLLEGE' as const }))]
+      .map((row) => ({
+        rank: 0,
+        userId: this.key(row.source, String(row.userId)),
+        name: String(row.name ?? 'Unknown'),
+        avatarUrl: row.avatarUrl ?? null,
+        institutionName: String(row.institutionName ?? ''),
+        source: row.source,
+        pointsEarned: Number(row.pointsEarned ?? 0),
+        solvedAt: row.createdAt,
+        isMe: this.key(row.source, String(row.userId)) === actor.key,
+      }))
+      .sort((a, b) => b.pointsEarned - a.pointsEarned || new Date(a.solvedAt).getTime() - new Date(b.solvedAt).getTime())
+      .slice(0, 20)
+      .map((row, index) => ({ ...row, rank: index + 1 }));
+  }
+
   async setEventRsvp(actor: CommunityActor, source: CommunitySource, id: string, on: boolean) {
     // Confirm the namespaced event exists before accepting attendance.
     await this.discoveryEvent(actor, source, id);

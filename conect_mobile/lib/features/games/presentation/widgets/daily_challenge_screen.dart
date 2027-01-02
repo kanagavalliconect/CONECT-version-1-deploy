@@ -538,17 +538,35 @@ class _DailyChallengeScreenState extends ConsumerState<DailyChallengeScreen> {
                                     ),
                                     const SizedBox(width: 10),
                                     Expanded(
-                                      child: Text(
-                                        e.isMe ? '${e.name} (You)' : e.name,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: e.isMe
-                                              ? FontWeight.w800
-                                              : FontWeight.w600,
-                                          color: e.isMe
-                                              ? AppColors.primary
-                                              : AppColors.textPrimary,
-                                        ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            e.isMe ? '${e.name} (You)' : e.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: e.isMe
+                                                  ? FontWeight.w800
+                                                  : FontWeight.w600,
+                                              color: e.isMe
+                                                  ? AppColors.primary
+                                                  : AppColors.textPrimary,
+                                            ),
+                                          ),
+                                          if (e.institutionName.isNotEmpty)
+                                            Text(
+                                              e.institutionName,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                color: AppColors.textMuted,
+                                              ),
+                                            ),
+                                        ],
                                       ),
                                     ),
                                     Text(

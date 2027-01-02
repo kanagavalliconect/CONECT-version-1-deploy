@@ -146,11 +146,16 @@ import '../../features/admin/presentation/pages/feed_admin/moderation_dashboard_
 import '../../features/feedback/presentation/pages/school_feedback_page.dart';
 import '../../features/school_hostel/presentation/school_hostel_page.dart';
 import '../../features/school_leaves/presentation/school_leaves_page.dart';
+import '../../features/task_management/presentation/task_management_page.dart';
+import '../../features/learning_resources/presentation/previous_year_question_bank_page.dart';
+import '../../features/credits/presentation/credits_page.dart';
 import '../../features/scholarships/presentation/scholarships_page.dart';
 import '../../features/gallery/presentation/school_gallery_page.dart';
 import '../../features/gallery/presentation/gallery_album_page.dart';
 import '../../features/gallery/presentation/gallery_upload_page.dart';
 import '../../features/lost_found/presentation/school_lost_found_page.dart';
+import '../../features/visitor_passes/presentation/visitor_passes_page.dart';
+import '../../features/digital_forms/presentation/digital_forms_page.dart';
 import '../../features/admin/presentation/pages/feed_admin/moderation_report_detail_page.dart';
 import '../../features/admin/presentation/pages/feed_admin/feed_admin_home_page.dart';
 import '../../features/admin/presentation/pages/feed_admin/feed_admin_posts_page.dart';
@@ -293,6 +298,9 @@ import '../../features/teacher_attendance/presentation/pages/teacher_substitute_
 import '../../features/lesson_plans/presentation/lesson_plans_page.dart';
 
 String? _requiredSchoolModuleForPath(String path) {
+  if (path == '/tasks' || path.startsWith('/tasks/')) {
+    return 'task_management';
+  }
   if (path == '/events' || path.startsWith('/events/')) return 'events';
   if (path == '/games' || path.startsWith('/games/')) return 'games';
   if (path == '/feeds' || path.startsWith('/feeds/')) return 'feed';
@@ -407,6 +415,11 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       final role = user.role.toUpperCase();
 
+      if ((path == '/tasks' || path.startsWith('/tasks/')) &&
+          !['ADMIN', 'TEACHER', 'STUDENT', 'PARENT', 'STAFF'].contains(role)) {
+        return '/campus';
+      }
+
       if (path.startsWith('/feedback') &&
           !['ADMIN', 'SUPER_ADMIN', 'TEACHER', 'STUDENT', 'PARENT']
               .contains(role)) {
@@ -439,6 +452,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           !['ADMIN', 'TEACHER', 'STUDENT', 'PARENT'].contains(role)) {
         return '/campus';
       }
+      if ((path == '/visitor-passes' || path.startsWith('/visitor-passes/')) &&
+          !['ADMIN', 'SUPER_ADMIN', 'TEACHER', 'STUDENT', 'PARENT', 'STAFF']
+              .contains(role)) {
+        return '/campus';
+      }
 
       // Lesson planning is implemented for School roles only. Keep all
       // College accounts out of these new School screens.
@@ -450,6 +468,17 @@ final routerProvider = Provider<GoRouter>((ref) {
         return '/student/dashboard';
       if (path.startsWith('/parent/lesson-plans') && role != 'PARENT')
         return '/parent/dashboard';
+      if (path.startsWith('/admin/learning') && role != 'ADMIN')
+        return '/admin/home';
+      if (path.startsWith('/teacher/learning') && role != 'TEACHER')
+        return '/teacher/dashboard';
+      if (path.startsWith('/student/learning') && role != 'STUDENT')
+        return '/student/dashboard';
+      if (path.startsWith('/parent/learning') && role != 'PARENT')
+        return '/parent/dashboard';
+      if (path == '/credits' &&
+          !['ADMIN', 'TEACHER', 'STUDENT', 'PARENT'].contains(role))
+        return '/campus';
 
       // ABOUT SCHOOL — ADMIN, TEACHER AND STUDENT ONLY
       if (path == '/about-school' &&
@@ -520,8 +549,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         '/leaves',
         '/gallery',
         '/lost-found',
+        '/visitor-passes',
         '/virtual-classroom',
         '/scholarships',
+        '/credits',
+        '/tasks',
         '/feeds',
         '/careers',
         '/events',
@@ -651,7 +683,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       final requiredModule = _requiredSchoolModuleForPath(path);
       if (requiredModule != null &&
           role != 'SUPER_ADMIN' &&
-          !role.startsWith('COLLEGE_')) {
+          !role.startsWith('COLLEGE_') &&
+          role != 'PUBLIC' &&
+          role != 'GUEST') {
         final moduleKey = requiredModule.toLowerCase();
         final isDisabled = user.disabledModules
             .map((module) => module.toLowerCase())
@@ -660,8 +694,13 @@ final routerProvider = Provider<GoRouter>((ref) {
                 .map((module) => module.toLowerCase())
                 .contains(moduleKey) ||
             user.modules.contains('*');
-        final legacyDefaultEnabled =
-            const {'fees', 'chat', 'feed', 'careers'}.contains(moduleKey);
+        final legacyDefaultEnabled = const {
+          'fees',
+          'chat',
+          'feed',
+          'careers',
+          'task_management',
+        }.contains(moduleKey);
         if (isDisabled || (!isEnabled && !legacyDefaultEnabled)) {
           return fallbackRoute;
         }
@@ -773,6 +812,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/admin/lesson-plans',
             builder: (_, __) => const LessonPlansPage(),
           ),
+          GoRoute(
+              path: '/admin/learning',
+              builder: (_, __) =>
+                  const PreviousYearQuestionBankPage(role: 'ADMIN')),
 
           // ====================================
           // ADMIN TIMETABLE
@@ -1235,6 +1278,22 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: '/digital-forms',
+        builder: (_, state) => DigitalFormsPage(
+          role: ref.read(authProvider).user?.role ??
+              state.uri.queryParameters['role'] ??
+              'STUDENT',
+        ),
+      ),
+      GoRoute(
+        path: '/visitor-passes',
+        builder: (_, state) => VisitorPassesPage(
+          role: ref.read(authProvider).user?.role ??
+              state.uri.queryParameters['role'] ??
+              'STUDENT',
+        ),
+      ),
+      GoRoute(
         path: '/virtual-classroom',
         builder: (_, __) => const VirtualClassroomPage(),
       ),
@@ -1244,6 +1303,23 @@ final routerProvider = Provider<GoRouter>((ref) {
           role: state.uri.queryParameters['role'] ?? 'STUDENT',
         ),
       ),
+      GoRoute(
+        path: '/tasks',
+        builder: (_, state) => TaskManagementPage(
+          role: (ref.read(authProvider).user?.role ??
+                  state.uri.queryParameters['role'] ??
+                  state.extra?.toString() ??
+                  'STUDENT')
+              .toUpperCase(),
+        ),
+      ),
+      GoRoute(
+          path: '/credits',
+          builder: (_, state) => CreditsPage(
+              role: (ref.read(authProvider).user?.role ??
+                      state.uri.queryParameters['role'] ??
+                      'STUDENT')
+                  .toUpperCase())),
       GoRoute(
         path: '/virtual-classroom/live',
         builder: (_, state) => VirtualClassroomLivePage(
@@ -1420,6 +1496,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: '/student/lesson-plans',
                 builder: (_, __) => const LessonPlansPage(),
               ),
+              GoRoute(
+                  path: '/student/learning',
+                  builder: (_, __) =>
+                      const PreviousYearQuestionBankPage(role: 'STUDENT')),
 
               GoRoute(
                 path: '/student/store',
@@ -1483,6 +1563,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: '/parent/lesson-plans',
                 builder: (_, __) => const LessonPlansPage(),
               ),
+              GoRoute(
+                  path: '/parent/learning',
+                  builder: (_, __) =>
+                      const PreviousYearQuestionBankPage(role: 'PARENT')),
 
               GoRoute(
                 path: '/parent/store',
@@ -1568,6 +1652,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: '/teacher/lesson-plans',
                 builder: (_, __) => const LessonPlansPage(),
               ),
+              GoRoute(
+                  path: '/teacher/learning',
+                  builder: (_, __) =>
+                      const PreviousYearQuestionBankPage(role: 'TEACHER')),
 
               // ----------------------------------
               // TEACHER SETTINGS

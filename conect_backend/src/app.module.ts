@@ -44,6 +44,11 @@ import { SchoolLeavesModule } from './modules/school-leaves/school-leaves.module
 import { SchoolLostFoundModule } from './modules/school-lost-found/school-lost-found.module';
 import { VirtualClassroomModule } from './modules/virtual-classroom/virtual-classroom.module';
 import { ScholarshipsModule } from './modules/scholarships/scholarships.module';
+import { TaskManagementModule } from './modules/task-management/task-management.module';
+import { LearningResourcesModule } from './modules/learning-resources/learning-resources.module';
+import { CreditsModule } from './modules/credits/credits.module';
+import { VisitorPassesModule } from './modules/visitor-passes/visitor-passes.module';
+import { DigitalFormsModule } from './modules/digital-forms/digital-forms.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -90,6 +95,11 @@ import { ScholarshipsModule } from './modules/scholarships/scholarships.module';
     SchoolLostFoundModule,
     VirtualClassroomModule,
     ScholarshipsModule,
+    TaskManagementModule,
+    LearningResourcesModule,
+    CreditsModule,
+    VisitorPassesModule,
+    DigitalFormsModule,
     
   ],
   controllers: [

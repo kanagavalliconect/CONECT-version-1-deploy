@@ -199,6 +199,16 @@ class AdminScaffold extends ConsumerWidget {
   // ============================================================
 
   static _ScaffoldInfo _infoFor(String location) {
+    if (location == '/credits') {
+      return const _ScaffoldInfo(title: 'Credits & Achievements', parentRoute: '/admin/home', isRoot: true);
+    }
+    if (location == '/admin/learning') {
+      return const _ScaffoldInfo(
+        title: 'Previous Year Question Bank',
+        parentRoute: '/admin/home',
+        isRoot: true,
+      );
+    }
     if (location == '/admin/career-applications') {
       return const _ScaffoldInfo(
         title: 'Job Applications',

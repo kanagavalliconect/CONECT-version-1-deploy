@@ -54,6 +54,7 @@ class LeaderboardEntry {
   final String userId;
   final String name;
   final String? avatarUrl;
+  final String institutionName;
   final int totalScore;
   final bool isMe;
 
@@ -62,6 +63,7 @@ class LeaderboardEntry {
     required this.userId,
     required this.name,
     this.avatarUrl,
+    this.institutionName = '',
     required this.totalScore,
     required this.isMe,
   });
@@ -72,6 +74,7 @@ class LeaderboardEntry {
         userId: json['userId']?.toString() ?? '',
         name: json['name']?.toString() ?? 'Unknown',
         avatarUrl: json['avatarUrl']?.toString(),
+        institutionName: json['institutionName']?.toString() ?? '',
         totalScore: (json['totalScore'] as num?)?.toInt() ?? 0,
         isMe: json['isMe'] == true,
       );
@@ -116,6 +119,7 @@ class DailyLeaderboardEntry {
   final String userId;
   final String name;
   final String? avatarUrl;
+  final String institutionName;
   final int pointsEarned;
   final DateTime solvedAt;
   final bool isMe;
@@ -125,6 +129,7 @@ class DailyLeaderboardEntry {
     required this.userId,
     required this.name,
     this.avatarUrl,
+    this.institutionName = '',
     required this.pointsEarned,
     required this.solvedAt,
     required this.isMe,
@@ -136,6 +141,7 @@ class DailyLeaderboardEntry {
         userId: json['userId']?.toString() ?? '',
         name: json['name']?.toString() ?? '',
         avatarUrl: json['avatarUrl']?.toString(),
+        institutionName: json['institutionName']?.toString() ?? '',
         pointsEarned: (json['pointsEarned'] as num?)?.toInt() ?? 0,
         solvedAt: DateTime.parse(json['solvedAt'].toString()),
         isMe: json['isMe'] == true,
@@ -150,7 +156,8 @@ final dailyChallengeProvider = FutureProvider<DailyChallenge?>((ref) async {
 
 final dailyLeaderboardProvider =
     FutureProvider<List<DailyLeaderboardEntry>>((ref) async {
-  final res = await DioClient.instance.client.get('/games/daily-leaderboard');
+  final res = await DioClient.instance.client
+      .get('/community/games/daily-leaderboard');
   final raw = (res.data as List?) ?? [];
   return raw
       .map((e) => DailyLeaderboardEntry.fromJson(e as Map<String, dynamic>))
@@ -192,7 +199,7 @@ final quizProvider = FutureProvider<List<QuizQuestion>>((ref) async {
 });
 
 final leaderboardProvider = FutureProvider<List<LeaderboardEntry>>((ref) async {
-  final res = await DioClient.instance.client.get('/games/leaderboard');
+  final res = await DioClient.instance.client.get('/community/games/leaderboard');
   final raw = (res.data as List?) ?? [];
   return raw
       .map((e) => LeaderboardEntry.fromJson(e as Map<String, dynamic>))

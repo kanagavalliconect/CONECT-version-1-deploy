@@ -18,6 +18,7 @@ export class ScholarshipsController {
   constructor(private readonly scholarships: ScholarshipsService) {}
   @Get('dashboard') dashboard(@CurrentUser() user: JwtUser) { return this.scholarships.dashboard(user); }
   @Get('applications') applications(@CurrentUser() user: JwtUser, @Query() query: any) { return this.scholarships.applications(user, query); }
+  @Get('applications/:id/history') applicationHistory(@CurrentUser() user: JwtUser, @Param('id') id: string) { return this.scholarships.applicationHistory(user, id); }
   @Get('children') children(@CurrentUser() user: JwtUser) { return this.scholarships.children(user); }
   @Get('students') students(@CurrentUser() user: JwtUser) { return this.scholarships.students(user); }
   @Get('classes') classes(@CurrentUser() user: JwtUser) { return this.scholarships.classes(user); }
@@ -28,6 +29,7 @@ export class ScholarshipsController {
   @Get(':id/eligibility') eligibility(@CurrentUser() user: JwtUser, @Param('id') id: string, @Query('studentProfileId') studentProfileId?: string) { return this.scholarships.eligibility(user, id, studentProfileId); }
   @Post(':id/apply') apply(@CurrentUser() user: JwtUser, @Param('id') id: string, @Body() body: any) { return this.scholarships.apply(user, id, body); }
   @Patch('applications/:id/review') review(@CurrentUser() user: JwtUser, @Param('id') id: string, @Body() body: any) { return this.scholarships.review(user, id, body); }
+  @Patch('applications/:id/teacher-verification') verifyApplication(@CurrentUser() user: JwtUser, @Param('id') id: string, @Body() body: any) { return this.scholarships.verifyApplication(user, id, body); }
   @Get('applications/:id/documents/:index') document(@CurrentUser() user: JwtUser, @Param('id') id: string, @Param('index') index: string) { return this.scholarships.documentLink(user, id, Number(index)); }
   @Post(':id/recommend') recommend(@CurrentUser() user: JwtUser, @Param('id') id: string, @Body() body: any) { return this.scholarships.recommend(user, id, body); }
   @Post('documents')

@@ -309,6 +309,9 @@ class NotificationBell extends ConsumerWidget {
     switch (notification.entityType?.toUpperCase()) {
       case 'SCHOLARSHIP':
         return '/scholarships';
+      case 'VISITORPASS':
+      case 'VISITORSECURITYINCIDENT':
+        return '/visitor-passes';
       case 'DISCIPLINE':
         return switch (role?.toUpperCase()) {
           'PARENT' => '/parent/discipline',

@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>NSCameraUsageDescription</key>
-	<string>CONECT uses the camera when you choose to take a photo or join an online class.</string>
+	<string>CONECT uses the camera to scan visitor passes, take photos, or join an online class.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>CONECT uses the microphone when you choose to speak in an online class.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

@@ -381,6 +381,24 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
                     if (role == 'ADMIN')
                       _buildItem(
                         t,
+                        Icons.checklist_rounded,
+                        'Task Management',
+                        () => _navigate(context, '/tasks?role=ADMIN'),
+                        route: '/tasks',
+                        currentPath: currentPath,
+                        moduleKey: 'task_management',
+                      ),
+                    if (role == 'ADMIN')
+                      _buildItem(
+                          t,
+                          Icons.emoji_events_outlined,
+                          'Credits & Achievements',
+                          () => _navigate(context, '/credits?role=ADMIN'),
+                          route: '/credits',
+                          currentPath: currentPath),
+                    if (role == 'ADMIN')
+                      _buildItem(
+                        t,
                         Icons.forum_outlined,
                         'Feedback',
                         () => _navigate(context, '/feedback?role=ADMIN'),
@@ -421,6 +439,24 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
                           route: '/lost-found',
                           currentPath: currentPath,
                           moduleKey: 'lost_found'),
+                    if (role == 'ADMIN')
+                      _buildItem(
+                          t,
+                          Icons.dynamic_form_outlined,
+                          'Digital Forms',
+                          () => _navigate(context, '/digital-forms?role=ADMIN'),
+                          route: '/digital-forms',
+                          currentPath: currentPath,
+                          moduleKey: 'form_builder'),
+                    if (role == 'ADMIN')
+                      _buildItem(
+                          t,
+                          Icons.badge_outlined,
+                          'Visitor Passes',
+                          () =>
+                              _navigate(context, '/visitor-passes?role=ADMIN'),
+                          route: '/visitor-passes',
+                          currentPath: currentPath),
                     _buildGroup(
                       t: t,
                       currentPath: currentPath,
@@ -497,6 +533,9 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
                             'Lesson Plan Management',
                             '/admin/lesson-plans',
                           ),
+                        if (role == 'ADMIN')
+                          _entry(Icons.quiz_outlined,
+                              'Previous Year Question Bank', '/admin/learning'),
                         _entry(
                           Icons.class_rounded,
                           'Classes & Sections',
@@ -684,7 +723,6 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
                             Icons.card_giftcard_rounded,
                             'Scholarships',
                             '/scholarships?role=ADMIN',
-                            moduleKey: 'scholarship',
                           ),
                       ],
                     ),
@@ -754,10 +792,27 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
                     _sectionLabel(t, 'TEACHER PORTAL'),
                     _buildItem(
                       t,
+                      Icons.checklist_rounded,
+                      'Task Management',
+                      () => _navigate(context, '/tasks?role=TEACHER'),
+                      route: '/tasks',
+                      currentPath: currentPath,
+                      moduleKey: 'task_management',
+                    ),
+                    _buildItem(
+                        t,
+                        Icons.emoji_events_outlined,
+                        'Credits & Achievements',
+                        () => _navigate(context, '/credits?role=TEACHER'),
+                        route: '/credits',
+                        currentPath: currentPath),
+                    _buildItem(
+                      t,
                       Icons.card_giftcard_rounded,
                       'Scholarships',
                       () => _navigate(context, '/scholarships?role=TEACHER'),
-                      route: '/scholarships', currentPath: currentPath,
+                      route: '/scholarships',
+                      currentPath: currentPath,
                       moduleKey: 'scholarship',
                     ),
                     _buildItem(
@@ -787,6 +842,19 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
                         route: '/lost-found',
                         currentPath: currentPath,
                         moduleKey: 'lost_found'),
+                    _buildItem(t, Icons.dynamic_form_outlined, 'Digital Forms',
+                        () => _navigate(context, '/digital-forms?role=TEACHER'),
+                        route: '/digital-forms',
+                        currentPath: currentPath,
+                        moduleKey: 'form_builder'),
+                    _buildItem(
+                        t,
+                        Icons.badge_outlined,
+                        'Visitor Passes',
+                        () =>
+                            _navigate(context, '/visitor-passes?role=TEACHER'),
+                        route: '/visitor-passes',
+                        currentPath: currentPath),
                     _buildItem(
                       t,
                       Icons.forum_outlined,
@@ -845,6 +913,8 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
                           'My Lesson Plans',
                           '/teacher/lesson-plans',
                         ),
+                        _entry(Icons.quiz_outlined,
+                            'Previous Year Question Bank', '/teacher/learning'),
                         _entry(
                           Icons.groups_rounded,
                           'My Classes',
@@ -951,11 +1021,23 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
 
                   if (isStaff) ...[
                     _sectionLabel(t, 'STAFF PORTAL'),
+                    _buildItem(
+                      t,
+                      Icons.checklist_rounded,
+                      'My Tasks',
+                      () => _navigate(context, '/tasks?role=STAFF'),
+                      route: '/tasks',
+                      currentPath: currentPath,
+                      moduleKey: 'task_management',
+                    ),
                     _buildItem(t, Icons.event_busy_outlined, 'My Leave',
                         () => _navigate(context, '/leaves?role=STAFF'),
                         route: '/leaves',
                         currentPath: currentPath,
                         moduleKey: 'leave_management'),
+                    _buildItem(t, Icons.badge_outlined, 'Visitor Reception',
+                        () => _navigate(context, '/visitor-passes?role=STAFF'),
+                        route: '/visitor-passes', currentPath: currentPath),
                   ],
 
                   // ==================================================
@@ -967,10 +1049,29 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
                     if (role == 'STUDENT')
                       _buildItem(
                         t,
+                        Icons.checklist_rounded,
+                        'My Tasks',
+                        () => _navigate(context, '/tasks?role=STUDENT'),
+                        route: '/tasks',
+                        currentPath: currentPath,
+                        moduleKey: 'task_management',
+                      ),
+                    if (role == 'STUDENT')
+                      _buildItem(
+                          t,
+                          Icons.emoji_events_outlined,
+                          'My Credits & Achievements',
+                          () => _navigate(context, '/credits?role=STUDENT'),
+                          route: '/credits',
+                          currentPath: currentPath),
+                    if (role == 'STUDENT')
+                      _buildItem(
+                        t,
                         Icons.card_giftcard_rounded,
                         'Scholarships',
                         () => _navigate(context, '/scholarships?role=STUDENT'),
-                        route: '/scholarships', currentPath: currentPath,
+                        route: '/scholarships',
+                        currentPath: currentPath,
                         moduleKey: 'scholarship',
                       ),
                     if (role == 'STUDENT')
@@ -995,6 +1096,25 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
                           route: '/lost-found',
                           currentPath: currentPath,
                           moduleKey: 'lost_found'),
+                    if (role == 'STUDENT')
+                      _buildItem(
+                          t,
+                          Icons.dynamic_form_outlined,
+                          'Digital Forms',
+                          () =>
+                              _navigate(context, '/digital-forms?role=STUDENT'),
+                          route: '/digital-forms',
+                          currentPath: currentPath,
+                          moduleKey: 'form_builder'),
+                    if (role == 'STUDENT')
+                      _buildItem(
+                          t,
+                          Icons.badge_outlined,
+                          'Visitor Passes',
+                          () => _navigate(
+                              context, '/visitor-passes?role=STUDENT'),
+                          route: '/visitor-passes',
+                          currentPath: currentPath),
                     if (role == 'STUDENT')
                       _buildItem(
                         t,
@@ -1042,6 +1162,11 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
                             'My Learning Plan',
                             '/student/lesson-plans',
                           ),
+                        if (role == 'STUDENT')
+                          _entry(
+                              Icons.quiz_outlined,
+                              'Previous Year Question Bank',
+                              '/student/learning'),
                         _entry(
                           Icons.calendar_month_rounded,
                           'My Timetable',
@@ -1128,10 +1253,27 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
                     _sectionLabel(t, 'PARENT PORTAL'),
                     _buildItem(
                       t,
+                      Icons.checklist_rounded,
+                      'Child Tasks',
+                      () => _navigate(context, '/tasks?role=PARENT'),
+                      route: '/tasks',
+                      currentPath: currentPath,
+                      moduleKey: 'task_management',
+                    ),
+                    _buildItem(
+                        t,
+                        Icons.emoji_events_outlined,
+                        "Child's Credits & Achievements",
+                        () => _navigate(context, '/credits?role=PARENT'),
+                        route: '/credits',
+                        currentPath: currentPath),
+                    _buildItem(
+                      t,
                       Icons.card_giftcard_rounded,
                       'Scholarships',
                       () => _navigate(context, '/scholarships?role=PARENT'),
-                      route: '/scholarships', currentPath: currentPath,
+                      route: '/scholarships',
+                      currentPath: currentPath,
                       moduleKey: 'scholarship',
                     ),
                     _buildItem(t, Icons.hotel_outlined, 'Hostel Services',
@@ -1152,6 +1294,14 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
                         route: '/lost-found',
                         currentPath: currentPath,
                         moduleKey: 'lost_found'),
+                    _buildItem(t, Icons.dynamic_form_outlined, 'Digital Forms',
+                        () => _navigate(context, '/digital-forms?role=PARENT'),
+                        route: '/digital-forms',
+                        currentPath: currentPath,
+                        moduleKey: 'form_builder'),
+                    _buildItem(t, Icons.badge_outlined, 'Visitor Passes',
+                        () => _navigate(context, '/visitor-passes?role=PARENT'),
+                        route: '/visitor-passes', currentPath: currentPath),
                     _buildItem(
                       t,
                       Icons.forum_outlined,
@@ -1196,6 +1346,10 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
                           "Child's Learning Plan",
                           '/parent/lesson-plans',
                         ),
+                        _entry(
+                            Icons.quiz_outlined,
+                            "Child's Previous Year Question Bank",
+                            '/parent/learning'),
                         _entry(
                           Icons.assignment_rounded,
                           'Child Homework',
@@ -1320,6 +1474,15 @@ class _AppDrawerState extends ConsumerState<AppDrawer>
                       route: '/lost-found',
                       currentPath: currentPath,
                       moduleKey: 'lost_found',
+                    ),
+                    _buildItem(
+                      t,
+                      Icons.badge_outlined,
+                      'Visitor Passes',
+                      () => _navigate(
+                          context, '/visitor-passes?role=SUPER_ADMIN'),
+                      route: '/visitor-passes',
+                      currentPath: currentPath,
                     ),
                     _buildGroup(
                       t: t,

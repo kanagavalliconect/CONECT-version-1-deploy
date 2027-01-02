@@ -9,6 +9,8 @@ dependencies:
   geolocator: ^14.0.2
   printing: ^5.13.1
   pdf: ^3.11.1
+  mobile_scanner: ^7.5.1
+  qr: ^3.0.3
   share_plus: ^10.1.4
   fl_chart: ^0.68.0
   shared_preferences: ^2.2.2

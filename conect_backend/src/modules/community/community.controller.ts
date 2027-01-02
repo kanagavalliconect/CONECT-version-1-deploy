@@ -85,6 +85,16 @@ export class CommunityController {
     return this.community.discoveryEvents(req.communityActor, category, source);
   }
 
+  @Get('games/leaderboard')
+  gamesLeaderboard(@Req() req: CommunityRequest) {
+    return this.community.gamesLeaderboard(req.communityActor);
+  }
+
+  @Get('games/daily-leaderboard')
+  dailyGamesLeaderboard(@Req() req: CommunityRequest) {
+    return this.community.dailyGamesLeaderboard(req.communityActor);
+  }
+
   @Get('careers/:source/:id')
   career(@Req() req: CommunityRequest, @Param('source') source: CommunitySource, @Param('id') id: string) {
     return this.community.discoveryCareer(req.communityActor, source, id);

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../shared/widgets/app_drawer.dart';
+import '../../auth/presentation/providers/auth_provider.dart';
 import '../../notifications/presentation/widgets/notification_bell.dart';
 
 class ScholarshipsPage extends ConsumerStatefulWidget {
@@ -19,7 +20,7 @@ class ScholarshipsPage extends ConsumerStatefulWidget {
 
 class _ScholarshipsPageState extends ConsumerState<ScholarshipsPage> {
   static const navy = Color(0xFF0F172A),
-      page = Color(0xFFF5F7FB),
+      page = Color(0xFFF8FAFC),
       ink = Color(0xFF172033),
       muted = Color(0xFF64748B),
       line = Color(0xFFE2E8F0),
@@ -30,6 +31,7 @@ class _ScholarshipsPageState extends ConsumerState<ScholarshipsPage> {
   bool _loading = true, _busy = false;
   Timer? _searchTimer;
   String? _error;
+  String? _studentsError;
   String _tab = 'Opportunities', _search = '', _status = 'ALL';
   List<dynamic> _scholarships = [],
       _applications = [],
@@ -70,17 +72,27 @@ class _ScholarshipsPageState extends ConsumerState<ScholarshipsPage> {
           if (_search.isNotEmpty) 'search': _search
         }),
         if (_admin) _dio.get('/scholarships/classes'),
-        if (_teacher) _dio.get('/scholarships/students'),
         if (_parent) _dio.get('/scholarships/children'),
       ]);
       if (!mounted) return;
+      final students = <dynamic>[];
+      String? studentsError;
+      if (_teacher || _admin) {
+        try {
+          final response = await _dio.get('/scholarships/students');
+          students.addAll((response.data as List?) ?? []);
+        } on DioException catch (e) {
+          studentsError = DioClient.handleError(e).toString();
+        }
+      }
       setState(() {
         _stats = Map<String, dynamic>.from(results[0].data as Map);
         _scholarships = (results[1].data as List?) ?? [];
         _applications = (results[2].data as List?) ?? [];
         var next = 3;
         if (_admin) _classes = (results[next++].data as List?) ?? [];
-        if (_teacher) _students = (results[next++].data as List?) ?? [];
+        _students = students;
+        _studentsError = studentsError;
         if (_parent) {
           _children = (results[next].data as List?) ?? [];
           if (_selectedChild == null && _children.isNotEmpty)
@@ -130,6 +142,7 @@ class _ScholarshipsPageState extends ConsumerState<ScholarshipsPage> {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
+    final user = ref.watch(authProvider).user;
     return Scaffold(
       backgroundColor: page,
       drawer: const AppDrawer(),
@@ -138,9 +151,31 @@ class _ScholarshipsPageState extends ConsumerState<ScholarshipsPage> {
           foregroundColor: Colors.white,
           elevation: 0,
           titleSpacing: 0,
-          title: const Text('Scholarships',
-              style: TextStyle(fontWeight: FontWeight.w800)),
-          actions: [const NotificationBell(), const SizedBox(width: 8)]),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Text('Scholarship Management',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            ],
+          ),
+          actions: [
+            if (width >= 580 && user != null)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(user.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                    Text(widget.role, style: const TextStyle(color: Colors.white70, fontSize: 10)),
+                  ],
+                ),
+              ),
+            const NotificationBell(),
+            const SizedBox(width: 8),
+          ]),
       body: SafeArea(
           child: _loading
               ? const Center(child: CircularProgressIndicator())
@@ -196,6 +231,7 @@ class _ScholarshipsPageState extends ConsumerState<ScholarshipsPage> {
                             if (_tab == 'Applications')
                               ..._applications.map((x) => _applicationCard(
                                   Map<String, dynamic>.from(x as Map))),
+                            if (_tab == 'Eligibility') _eligibilityView(),
                             if (_tab == 'Reports') _reportView(),
                             if ((_tab == 'Opportunities' &&
                                     _scholarships.isEmpty) ||
@@ -217,59 +253,37 @@ class _ScholarshipsPageState extends ConsumerState<ScholarshipsPage> {
             FilledButton(onPressed: _load, child: const Text('Try again'))
           ])));
   Widget _statsRow(double width) {
-    final items = _admin
-        ? [
-            (
-              'Scholarships',
-              _stats['total'] ?? 0,
-              Icons.card_giftcard_rounded,
-              const Color(0xFF2563EB)
-            ),
-            (
-              'Applications',
-              _stats['applications'] ?? 0,
-              Icons.description_outlined,
-              const Color(0xFF7C3AED)
-            ),
-            (
-              'Pending',
-              _stats['pending'] ?? 0,
-              Icons.hourglass_top_rounded,
-              amber
-            ),
-            (
-              'Awarded',
-              _stats['beneficiaries'] ?? 0,
-              Icons.emoji_events_outlined,
-              green
-            )
-          ]
-        : [
-            (
-              'Available',
-              _stats['active'] ?? 0,
-              Icons.card_giftcard_rounded,
-              const Color(0xFF2563EB)
-            ),
-            (
-              'Applications',
-              _stats['applications'] ?? 0,
-              Icons.description_outlined,
-              const Color(0xFF7C3AED)
-            ),
-            (
-              'In review',
-              _stats['pending'] ?? 0,
-              Icons.hourglass_top_rounded,
-              amber
-            ),
-            (
-              'Approved',
-              _stats['approved'] ?? 0,
-              Icons.verified_outlined,
-              green
-            )
-          ];
+    final items = <(String, dynamic, IconData, Color)>[];
+    if (_admin) {
+      items.addAll([
+        ('Total scholarships', _stats['total'] ?? 0, Icons.card_giftcard_rounded, const Color(0xFF2563EB)),
+        ('Active', _stats['active'] ?? 0, Icons.check_circle_outline_rounded, green),
+        ('Upcoming', _stats['upcoming'] ?? 0, Icons.event_available_outlined, amber),
+        ('Applications', _stats['applications'] ?? 0, Icons.description_outlined, const Color(0xFF7C3AED)),
+        ('Pending', _stats['pending'] ?? 0, Icons.hourglass_top_rounded, amber),
+        ('Approved', _stats['approved'] ?? 0, Icons.verified_outlined, green),
+        ('Rejected', _stats['rejected'] ?? 0, Icons.cancel_outlined, red),
+        ('Total award value', '₹${_money(_stats['totalAmount'])}', Icons.payments_outlined, const Color(0xFF2563EB)),
+      ]);
+    } else if (_teacher) {
+      items.addAll([
+        ('Assigned applications', _stats['assigned'] ?? 0, Icons.assignment_outlined, const Color(0xFF2563EB)),
+        ('Pending verification', _stats['pendingVerification'] ?? 0, Icons.hourglass_top_rounded, amber),
+        ('Verified', _stats['verified'] ?? 0, Icons.verified_outlined, green),
+        ('Needs correction', _stats['corrections'] ?? 0, Icons.edit_note_rounded, red),
+        ('Eligible students', _stats['eligibleStudents'] ?? 0, Icons.school_outlined, const Color(0xFF7C3AED)),
+        ('Deadlines in 14 days', _stats['upcomingDeadlines'] ?? 0, Icons.event_outlined, amber),
+      ]);
+    } else {
+      items.addAll([
+        ('Available', _stats['active'] ?? 0, Icons.card_giftcard_rounded, const Color(0xFF2563EB)),
+        ('Eligible', _stats['eligible'] ?? _stats['active'] ?? 0, Icons.fact_check_outlined, green),
+        ('Applied', _stats['applications'] ?? 0, Icons.description_outlined, const Color(0xFF7C3AED)),
+        ('Pending', _stats['pending'] ?? 0, Icons.hourglass_top_rounded, amber),
+        ('Approved', _stats['approved'] ?? 0, Icons.verified_outlined, green),
+        (_parent ? 'Received' : 'Rejected', _parent ? '₹${_money(_stats['disbursedAmount'])}' : (_stats['rejected'] ?? 0), _parent ? Icons.payments_outlined : Icons.cancel_outlined, _parent ? green : red),
+      ]);
+    }
     final cols = width >= 900
         ? 4
         : width >= 560
@@ -283,7 +297,7 @@ class _ScholarshipsPageState extends ConsumerState<ScholarshipsPage> {
             crossAxisCount: cols,
             crossAxisSpacing: 10,
             mainAxisSpacing: 10,
-            mainAxisExtent: 92),
+            mainAxisExtent: 94),
         itemBuilder: (_, i) {
           final x = items[i];
           return Container(
@@ -324,7 +338,7 @@ class _ScholarshipsPageState extends ConsumerState<ScholarshipsPage> {
 
   Widget _tabs(double width) {
     final tabs = _admin
-        ? ['Opportunities', 'Applications', 'Reports']
+        ? ['Opportunities', 'Applications', 'Eligibility', 'Reports']
         : ['Opportunities', 'Applications'];
     return Container(
         padding: const EdgeInsets.all(4),
@@ -425,7 +439,10 @@ class _ScholarshipsPageState extends ConsumerState<ScholarshipsPage> {
                       borderRadius: BorderRadius.circular(12))))));
   Widget _scholarshipCard(Map<String, dynamic> row) {
     final deadline = DateTime.tryParse('${row['deadline']}');
+    final starts = DateTime.tryParse('${row['applicationStart']}');
+    final upcoming = starts != null && starts.isAfter(DateTime.now());
     final open = row['isActive'] == true &&
+        !upcoming &&
         deadline != null &&
         deadline.isAfter(DateTime.now());
     final amount = row['isFullScholarship'] == true
@@ -465,7 +482,7 @@ class _ScholarshipsPageState extends ConsumerState<ScholarshipsPage> {
                       Text('${row['category']} · ${row['academicYear']}',
                           style: const TextStyle(color: muted, fontSize: 12))
                     ])),
-                _badge(open ? 'OPEN' : 'CLOSED', open ? green : muted)
+                _badge(open ? 'OPEN' : upcoming ? 'UPCOMING' : 'CLOSED', open ? green : upcoming ? amber : muted)
               ]),
               const SizedBox(height: 12),
               Text('${row['description']}',
@@ -600,7 +617,11 @@ class _ScholarshipsPageState extends ConsumerState<ScholarshipsPage> {
                                 overflow: TextOverflow.ellipsis))
                     ])),
               const SizedBox(height: 12),
-              Wrap(spacing: 8, children: [
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                OutlinedButton.icon(
+                    onPressed: () => _showApplicationHistory(row),
+                    icon: const Icon(Icons.history_rounded, size: 16),
+                    label: const Text('History')),
                 if (canReview)
                   ...[
                     'UNDER_REVIEW',
@@ -614,13 +635,76 @@ class _ScholarshipsPageState extends ConsumerState<ScholarshipsPage> {
                   FilledButton(
                       onPressed: () => _review(row, 'DISBURSED'),
                       child: const Text('Mark disbursed')),
-                if (_teacher)
+                if (_teacher && !['APPROVED', 'REJECTED', 'DISBURSED'].contains(status)) ...[
                   OutlinedButton.icon(
-                      onPressed: () => _notifyParent(row),
-                      icon: const Icon(Icons.notifications_outlined, size: 16),
-                      label: const Text('Notify parent'))
+                      onPressed: () => _teacherVerify(row, correction: true),
+                      icon: const Icon(Icons.edit_note_rounded, size: 16),
+                      label: const Text('Request correction')),
+                  FilledButton.icon(
+                      onPressed: () => _teacherVerify(row),
+                      icon: const Icon(Icons.verified_outlined, size: 16),
+                      label: const Text('Verify and forward'))
+                ]
               ])
             ])));
+  }
+
+  Future<void> _teacherVerify(Map<String, dynamic> row, {bool correction = false}) async {
+    final remarks = TextEditingController();
+    final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+              title: Text(correction ? 'Request application correction' : 'Verify application'),
+              content: TextField(
+                  controller: remarks,
+                  maxLines: 4,
+                  decoration: _input(correction ? 'Explain what needs correction' : 'Teacher verification notes (optional)')),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(correction ? 'Send correction request' : 'Verify and forward')),
+              ],
+            ));
+    if (ok != true) return;
+    await _run(
+        () => _dio.patch('/scholarships/applications/${row['id']}/teacher-verification',
+            data: {'decision': correction ? 'CORRECTION_REQUIRED' : 'VERIFIED', 'remarks': remarks.text.trim()}),
+        correction ? 'Correction request sent' : 'Verified and forwarded to admin');
+  }
+
+  Future<void> _showApplicationHistory(Map<String, dynamic> row) async {
+    try {
+      final response = await _dio.get('/scholarships/applications/${row['id']}/history');
+      final events = (response.data as List?) ?? [];
+      if (!mounted) return;
+      await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+                title: const Text('Application history'),
+                content: SizedBox(
+                    width: 520,
+                    child: events.isEmpty
+                        ? const Text('No history has been recorded yet.')
+                        : ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: events.length,
+                            separatorBuilder: (_, __) => const Divider(height: 18),
+                            itemBuilder: (_, index) {
+                              final event = Map<String, dynamic>.from(events[index] as Map);
+                              final actor = event['actor']?['name'] ?? 'System';
+                              final details = event['details'];
+                              final remarks = details is Map ? details['remarks'] : null;
+                              return ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: const Icon(Icons.circle, size: 12, color: Color(0xFF2563EB)),
+                                title: Text('${event['action'] ?? 'Updated'}'.replaceAll('_', ' ')),
+                                subtitle: Text('$actor · ${event['createdAt'] ?? ''}${remarks == null || '$remarks'.isEmpty ? '' : '\n$remarks'}'),
+                              );
+                            })),
+                actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+              ));
+    } on DioException catch (e) {
+      _toast(DioClient.handleError(e).toString());
+    }
   }
 
   Future<void> _openDocument(Map<String, dynamic> row, int index) async {
@@ -723,11 +807,47 @@ class _ScholarshipsPageState extends ConsumerState<ScholarshipsPage> {
         text: (row?['eligibleCategories'] as List? ?? []).join(', '));
     final terms = TextEditingController(text: row?['terms']?.toString());
     final contact = TextEditingController(text: row?['contact']?.toString());
+    String publicationStatus = row?['status']?.toString() ??
+        (row?['isActive'] == true ? 'ACTIVE' : 'DRAFT');
     final selectedClassIds = <String>{
       ...((row?['classRoomIds'] as List? ?? []).map((x) => x.toString()))
     };
     bool full = row?['isFullScholarship'] == true;
-    bool active = row?['isActive'] != false;
+    Future<void> saveScholarship(BuildContext dialogContext, String status) async {
+      if (!form.currentState!.validate()) return;
+      final data = {
+        'name': name.text.trim(),
+        'code': code.text.trim(),
+        'category': category.text.trim(),
+        'provider': provider.text.trim(),
+        'description': description.text.trim(),
+        'academicYear': year.text.trim(),
+        'amount': double.tryParse(amount.text) ?? 0,
+        'applicationStart': start.text,
+        'deadline': end.text,
+        'seats': int.tryParse(seats.text),
+        'isFullScholarship': full,
+        'status': status,
+        'isActive': status == 'ACTIVE',
+        'classRoomIds': selectedClassIds.toList(),
+        'eligibleCategories': categories.text.split(',').map((x) => x.trim()).where((x) => x.isNotEmpty).toList(),
+        'requiredDocuments': documents.text.split(',').map((x) => x.trim()).where((x) => x.isNotEmpty).toList(),
+        'contact': contact.text.trim(),
+        'terms': terms.text.trim(),
+        'eligibility': {
+          'minimumPercentage': double.tryParse(minimum.text),
+          'maximumFamilyIncome': double.tryParse(income.text),
+          'minimumAttendance': double.tryParse(attendance.text),
+        },
+      };
+      await _run(
+        () => row == null
+            ? _dio.post('/scholarships', data: data)
+            : _dio.patch('/scholarships/${row['id']}', data: data),
+        status == 'ACTIVE' ? 'Scholarship published' : 'Scholarship saved',
+      );
+      if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+    }
     final saved = await showDialog<bool>(
         context: context,
         builder: (ctx) => StatefulBuilder(
@@ -858,63 +978,27 @@ class _ScholarshipsPageState extends ConsumerState<ScholarshipsPage> {
                                           value: full,
                                           onChanged: (v) =>
                                               refresh(() => full = v)),
-                                      SwitchListTile(
-                                          title: const Text('Active'),
-                                          value: active,
-                                          onChanged: (v) =>
-                                              refresh(() => active = v))
+                                      DropdownButtonFormField<String>(
+                                          value: publicationStatus,
+                                          decoration: _input('Publication status'),
+                                          items: const [
+                                            DropdownMenuItem(value: 'DRAFT', child: Text('Draft')),
+                                            DropdownMenuItem(value: 'ACTIVE', child: Text('Published / active')),
+                                            DropdownMenuItem(value: 'INACTIVE', child: Text('Inactive')),
+                                            DropdownMenuItem(value: 'CLOSED', child: Text('Closed')),
+                                          ],
+                                          onChanged: (value) => refresh(() => publicationStatus = value ?? 'DRAFT'))
                                     ])))),
                     actions: [
                       TextButton(
                           onPressed: () => Navigator.pop(ctx, false),
                           child: const Text('Cancel')),
+                      OutlinedButton(
+                          onPressed: () => saveScholarship(ctx, 'DRAFT'),
+                          child: const Text('Save draft')),
                       FilledButton(
-                          onPressed: () async {
-                            if (!form.currentState!.validate()) return;
-                            final data = {
-                              'name': name.text.trim(),
-                              'code': code.text.trim(),
-                              'category': category.text.trim(),
-                              'provider': provider.text.trim(),
-                              'description': description.text.trim(),
-                              'academicYear': year.text.trim(),
-                              'amount': double.tryParse(amount.text) ?? 0,
-                              'applicationStart': start.text,
-                              'deadline': end.text,
-                              'seats': int.tryParse(seats.text),
-                              'isFullScholarship': full,
-                              'isActive': active,
-                              'classRoomIds': selectedClassIds.toList(),
-                              'eligibleCategories': categories.text
-                                  .split(',')
-                                  .map((x) => x.trim())
-                                  .where((x) => x.isNotEmpty)
-                                  .toList(),
-                              'requiredDocuments': documents.text
-                                  .split(',')
-                                  .map((x) => x.trim())
-                                  .where((x) => x.isNotEmpty)
-                                  .toList(),
-                              'contact': contact.text.trim(),
-                              'terms': terms.text.trim(),
-                              'eligibility': {
-                                'minimumPercentage':
-                                    double.tryParse(minimum.text),
-                                'maximumFamilyIncome':
-                                    double.tryParse(income.text),
-                                'minimumAttendance':
-                                    double.tryParse(attendance.text)
-                              }
-                            };
-                            await _run(
-                                () => row == null
-                                    ? _dio.post('/scholarships', data: data)
-                                    : _dio.patch('/scholarships/${row['id']}',
-                                        data: data),
-                                'Scholarship saved');
-                            if (ctx.mounted) Navigator.pop(ctx, true);
-                          },
-                          child: const Text('Save scholarship'))
+                          onPressed: () => saveScholarship(ctx, publicationStatus),
+                          child: Text(publicationStatus == 'ACTIVE' ? 'Save and publish' : 'Save scholarship'))
                     ])));
     if (saved == null) return;
   }
@@ -924,11 +1008,20 @@ class _ScholarshipsPageState extends ConsumerState<ScholarshipsPage> {
       _toast('No linked student profile is available.');
       return;
     }
-    final pct = TextEditingController(),
-        income = TextEditingController(),
-        attendance = TextEditingController(),
-        category = TextEditingController();
-    final selectedDocuments = <dynamic>[];
+    Map<String, dynamic>? existing;
+    for (final application in _applications) {
+      if (application['scholarshipId'] == row['id'] &&
+          (!_parent || application['studentProfileId'] == _selectedChild)) {
+        existing = Map<String, dynamic>.from(application as Map);
+        break;
+      }
+    }
+    final pct = TextEditingController(text: '${existing?['academicPercentage'] ?? ''}'),
+        income = TextEditingController(text: '${existing?['familyAnnualIncome'] ?? ''}'),
+        attendance = TextEditingController(text: '${existing?['attendancePercent'] ?? ''}'),
+        category = TextEditingController(text: '${existing?['studentCategory'] ?? ''}');
+    final selectedDocuments = <dynamic>[...(existing?['documents'] as List? ?? [])];
+    bool parentConsent = existing?['parentConsent'] == true;
     final submit = await showDialog<bool>(
         context: context,
         builder: (ctx) => StatefulBuilder(
@@ -941,6 +1034,12 @@ class _ScholarshipsPageState extends ConsumerState<ScholarshipsPage> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                               if (_parent) _childPicker(),
+                              if (_parent)
+                                CheckboxListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    value: parentConsent,
+                                    title: const Text('I confirm that I am the parent or guardian and consent to submit this application.'),
+                                    onChanged: (value) => refresh(() => parentConsent = value == true)),
                               const SizedBox(height: 8),
                               for (final p in [
                                 (pct, 'Academic percentage'),
@@ -968,6 +1067,17 @@ class _ScholarshipsPageState extends ConsumerState<ScholarshipsPage> {
                                   '${(row['requiredDocuments'] as List?)?.join(', ') ?? 'No document list configured'}',
                                   style: const TextStyle(color: muted)),
                               const SizedBox(height: 6),
+                              if (selectedDocuments.isNotEmpty)
+                                ...selectedDocuments.map((doc) => ListTile(
+                                      dense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                      leading: const Icon(Icons.attach_file_rounded),
+                                      title: Text('${doc['name'] ?? 'Uploaded document'}', overflow: TextOverflow.ellipsis),
+                                      trailing: IconButton(
+                                          tooltip: 'Remove document',
+                                          onPressed: () => refresh(() => selectedDocuments.remove(doc)),
+                                          icon: const Icon(Icons.close_rounded)),
+                                    )),
                               OutlinedButton.icon(
                                   onPressed: () async {
                                     try {
@@ -1018,6 +1128,7 @@ class _ScholarshipsPageState extends ConsumerState<ScholarshipsPage> {
               'attendancePercent': attendance.text,
               'studentCategory': category.text,
               'documents': selectedDocuments,
+              'parentConsent': parentConsent,
               'submit': submit
             }),
         submit ? 'Application submitted' : 'Draft saved');
@@ -1043,6 +1154,65 @@ class _ScholarshipsPageState extends ConsumerState<ScholarshipsPage> {
                         onPressed: () => Navigator.pop(ctx),
                         child: const Text('Close'))
                   ]));
+    } on DioException catch (e) {
+      _toast(DioClient.handleError(e).toString());
+    }
+  }
+
+  Widget _eligibilityView() {
+    String? studentId = _students.isEmpty ? null : '${_students.first['id']}';
+    return StatefulBuilder(
+        builder: (context, refresh) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Check a student against published scholarship rules.',
+                    style: TextStyle(color: muted)),
+                if (_studentsError != null) ...[
+                  const SizedBox(height: 10),
+                  Text('Student eligibility could not be loaded: $_studentsError',
+                      style: const TextStyle(color: red)),
+                ],
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                    value: studentId,
+                    decoration: _input('Student'),
+                    items: _students
+                        .map((student) => DropdownMenuItem<String>(
+                            value: '${student['id']}',
+                            child: Text('${student['user']?['name'] ?? 'Student'} · ${student['classRoom']?['name'] ?? ''} ${student['classRoom']?['section'] ?? ''}', overflow: TextOverflow.ellipsis)))
+                        .toList(),
+                    onChanged: (value) => refresh(() => studentId = value)),
+                const SizedBox(height: 12),
+                if (_students.isEmpty)
+                  const Text('No active students are available.')
+                else
+                  ..._scholarships.where((item) => item['isActive'] == true).map((item) {
+                    final row = Map<String, dynamic>.from(item as Map);
+                    return Card(
+                        color: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: line)),
+                        child: ListTile(
+                            title: Text('${row['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                            subtitle: Text('${row['category']} · Deadline ${row['deadline'] ?? ''}'),
+                            trailing: IconButton(
+                                tooltip: 'Evaluate eligibility',
+                                onPressed: studentId == null ? null : () => _checkEligibilityFor(row, studentId!),
+                                icon: const Icon(Icons.fact_check_outlined, color: Color(0xFF2563EB)))));
+                  })
+              ],
+            ));
+  }
+
+  Future<void> _checkEligibilityFor(Map<String, dynamic> row, String studentId) async {
+    try {
+      final result = await _dio.get('/scholarships/${row['id']}/eligibility', queryParameters: {'studentProfileId': studentId});
+      final data = Map<String, dynamic>.from(result.data as Map);
+      if (!mounted) return;
+      await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+          title: Text(data['eligible'] == true ? 'Eligible' : (data['pendingVerification'] == true ? 'Needs verification' : 'Not eligible')),
+          content: Text((data['reasons'] as List? ?? []).isEmpty ? 'This student meets the configured eligibility rules.' : (data['reasons'] as List).join('\n')),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))]));
     } on DioException catch (e) {
       _toast(DioClient.handleError(e).toString());
     }
@@ -1123,12 +1293,6 @@ class _ScholarshipsPageState extends ConsumerState<ScholarshipsPage> {
           'Recommendation sent');
   }
 
-  Future<void> _notifyParent(Map<String, dynamic> row) async => _run(
-      () => _dio.post('/scholarships/${row['scholarshipId']}/recommend', data: {
-            'studentProfileId': row['studentProfileId'],
-            'remarks': 'Please review this scholarship opportunity.'
-          }),
-      'Parent notification sent');
   Widget _reportView() {
     final total = _applications.length;
     final approved = _applications
