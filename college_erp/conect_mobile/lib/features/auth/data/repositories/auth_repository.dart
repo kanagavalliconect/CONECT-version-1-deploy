@@ -53,6 +53,7 @@ class AuthRepository {
     required String password,
     required String role,
   }) async {
+    print('[AUTH] login start');
     try {
       final res = await DioClient.instance.client.post(
         '/auth/login',
@@ -81,16 +82,16 @@ class AuthRepository {
       // Cache for offline restore
       await _storage.write(key: _kUserData, value: jsonEncode(user.toJson()));
 
+      print('[AUTH] login success');
       return user;
 
     } on DioException catch (e) {
-  print('LOGIN API STATUS: ${e.response?.statusCode}');
-  print('LOGIN API RESPONSE: ${e.response?.data}');
-  print('FAILED API PATH: ${e.requestOptions.path}');
-
-  throw Exception(_errorMessage(e));
-}
-   
+      print('[AUTH] login failed: ${DioClient.describe(e)}');
+      throw Exception(DioClient.friendly(e));
+    } catch (e) {
+      print('[AUTH] login unexpected error: $e');
+      throw Exception('Network error. Check your connection.');
+    }
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -191,6 +192,7 @@ class AuthRepository {
       await _storage.write(key: _kUserData, value: jsonEncode(user.toJson()));
       return user;
     } on DioException catch (e) {
+      print('[AUTH] session check failed: ${DioClient.describe(e)}');
       if (e.response?.statusCode == 401) {
         await clearSession();
         return null;
@@ -225,6 +227,25 @@ class AuthRepository {
     await clearSession();
   }
 
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    try {
+      await DioClient.instance.client.post(
+        '/auth/change-password',
+        data: {
+          'currentPassword': currentPassword,
+          'newPassword': newPassword,
+        },
+      );
+    } on DioException catch (e) {
+      throw Exception(DioClient.friendly(e));
+    } catch (e) {
+      throw Exception('Network error. Check your connection.');
+    }
+  }
+
   Future<void> clearSession() async {
     await DioClient.instance.clear();
     await _storage.delete(key: _kAccessToken);
@@ -256,15 +277,12 @@ class AuthRepository {
       final m = data['message'];
       serverMsg = m is List ? m.join(', ') : m.toString();
     }
+    final friendly = DioClient.friendly(e);
     if (status == 401) return serverMsg ?? 'Invalid credentials';
     if (status == 400) return serverMsg ?? 'Invalid request';
-    if (status == 500) return 'Server error. Try again later.';
-    if (e.type == DioExceptionType.connectionError) {
-      return 'Cannot reach server. Check your connection.';
+    if (e.type == DioExceptionType.badResponse && serverMsg != null) {
+      return serverMsg;
     }
-    if (e.type == DioExceptionType.connectionTimeout) {
-      return 'Server timeout';
-    }
-    return serverMsg ?? 'Network error';
+    return friendly;
   }
 }

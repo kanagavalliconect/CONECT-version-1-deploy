@@ -153,6 +153,24 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = AuthState(isBootstrapping: false);
   }
 
+  Future<bool> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      await _repo.changePassword(
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+      );
+      state = state.copyWith(isLoading: false);
+      return true;
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: e.toString());
+      return false;
+    }
+  }
+
   /// Re-fetch /auth/me so `modules` reflects newly enabled/disabled modules.
   Future<void> refreshProfile() async {
     try {

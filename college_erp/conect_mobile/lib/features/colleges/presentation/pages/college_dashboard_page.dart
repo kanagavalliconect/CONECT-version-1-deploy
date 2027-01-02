@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:conect_college_erp/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -81,6 +84,7 @@ class _CollegeDashboardPageState extends ConsumerState<CollegeDashboardPage> {
       {'title': 'GPS Bus Live Tracking', 'icon': Icons.directions_bus_rounded, 'route': '/college/$collegeId/transport', 'module': 'transport', 'index': 8},
       {'title': 'Discipline Management', 'icon': Icons.gavel_rounded, 'route': '/college/$collegeId/discipline', 'module': 'discipline', 'index': 14},
       {'title': 'Homework', 'icon': Icons.assignment_rounded, 'route': '/college/$collegeId/homework', 'module': 'homework', 'index': 15},
+      {'title': 'Lesson Plan', 'icon': Icons.menu_book_rounded, 'route': '/college/$collegeId/lesson-plans', 'module': 'lesson_plan', 'index': 16},
       {'title': 'Notifications & Communication', 'icon': Icons.notifications_rounded, 'route': "/college/$collegeId/announcements", 'module': 'notifications', 'index': 9},
       {'title': 'Reports & Analytics', 'icon': Icons.bar_chart_rounded, 'route': null, 'module': 'reports', 'index': 10},
       {'title': 'Events', 'icon': Icons.event_available_rounded, 'route': "/college/$collegeId/events", 'module': 'notifications', 'index': 11},
@@ -211,18 +215,48 @@ class _CollegeDashboardPageState extends ConsumerState<CollegeDashboardPage> {
 
   /// (Re)loads college stats so the Current Academic Year Analytics section
   /// reflects the currently selected academic year.
+  ///
+  /// studentCount, staffCount, feesCollected, admissionCount come from
+  /// /colleges/:id/stats. todayPresentStudents comes from the same
+  /// /colleges/:id/attendance/overall-stats endpoint that the Attendance
+  /// Management page already uses (it returns correct present counts for
+  /// both daily and period attendance).
   Future<void> _loadCollegeStats() async {
     final cid = _college?['id']?.toString() ?? '';
     if (cid.isEmpty) return;
-    CollegeApi.instance.collegeStats(cid).then((stats) {
-      if (mounted) {
-        setState(() => _collegeStats = stats);
-      }
-    }).catchError((_) {
-      if (mounted) {
-        setState(() => _collegeStats = {});
-      }
-    });
+    final today = _todayStr();
+    print('[Dashboard] loading stats for cid=$cid date=$today');
+
+    Map<String, dynamic> stats = {};
+    try {
+      final collegeStats =
+          await CollegeApi.instance.collegeStats(cid, date: today);
+      print('[Dashboard] collegeStats OK: $collegeStats');
+      stats = Map<String, dynamic>.from(collegeStats);
+    } catch (e) {
+      print('[Dashboard] collegeStats FAILED: $e');
+    }
+
+    // todayPresentStudents from the working overall-stats endpoint
+    try {
+      final overall =
+          await CollegeApi.instance.collegeOverallStats(cid, date: today);
+      print('[Dashboard] collegeOverallStats OK: $overall');
+      final present = (overall['present'] as num?)?.toInt() ?? 0;
+      stats['todayPresentStudents'] = present;
+    } catch (e) {
+      print('[Dashboard] collegeOverallStats FAILED: $e');
+    }
+
+    if (mounted) {
+      setState(() => _collegeStats = stats);
+    }
+  }
+
+  String _todayStr() {
+    final d = DateTime.now();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${d.year}-${two(d.month)}-${two(d.day)}';
   }
 
   String get _name => _college?['name']?.toString() ?? 'College';
@@ -329,6 +363,33 @@ class _CollegeDashboardPageState extends ConsumerState<CollegeDashboardPage> {
   String _val(String key, String fallback) {
     final v = _college?[key];
     return (v == null || v.toString().isEmpty) ? fallback : v.toString();
+  }
+
+  Uint8List? _decodeBase64Image(String dataUri) {
+    try {
+      final comma = dataUri.indexOf(',');
+      if (comma < 0) return null;
+      return base64Decode(dataUri.substring(comma + 1));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Widget _bannerImage(String img) {
+    if (img.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    if (img.startsWith('data:')) {
+      final bytes = _decodeBase64Image(img);
+      if (bytes == null) return const SizedBox.shrink();
+      return Image.memory(bytes, fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink());
+    }
+    if (img.startsWith('http')) {
+      return CachedImage(img, fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink());
+    }
+    return const SizedBox.shrink();
   }
 
   /// Formats fee amount as Indian currency (₹) with Lakh suffix.
@@ -1016,9 +1077,7 @@ class _CollegeDashboardPageState extends ConsumerState<CollegeDashboardPage> {
                         stops: [0, 0.6],
                       ).createShader(r),
                       blendMode: BlendMode.dstIn,
-                      child: CachedImage(img,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                      child: _bannerImage(img),
                     )
                   : Align(
                       alignment: Alignment.centerRight,

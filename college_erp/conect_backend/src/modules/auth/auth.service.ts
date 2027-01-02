@@ -477,4 +477,37 @@ export class AuthService {
     });
     return { success: true };
   }
+
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+  ) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (user) {
+      const valid = await bcrypt.compare(currentPassword, user.password);
+      if (!valid) throw new UnauthorizedException('Current password is incorrect');
+      const hashed = await bcrypt.hash(newPassword, 10);
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: { password: hashed, refreshToken: null },
+      });
+      return { message: 'Password changed successfully' };
+    }
+
+    const collegeAdmin = await this.prisma.collegeAdmin.findUnique({
+      where: { id: userId },
+    });
+    if (!collegeAdmin) throw new UnauthorizedException('User not found');
+
+    const valid = await bcrypt.compare(currentPassword, collegeAdmin.password);
+    if (!valid) throw new UnauthorizedException('Current password is incorrect');
+
+    const hashed = await bcrypt.hash(newPassword, 10);
+    await this.prisma.collegeAdmin.update({
+      where: { id: collegeAdmin.id },
+      data: { password: hashed, refreshToken: null },
+    });
+    return { message: 'Password changed successfully' };
+  }
 }

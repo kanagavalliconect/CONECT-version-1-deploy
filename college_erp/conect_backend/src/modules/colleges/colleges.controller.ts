@@ -38,8 +38,12 @@ export class CollegesController {
   }
 
   @Get(':id/stats')
-  getCollegeStats(@CurrentUser() user: JwtUser, @Param('id') id: string) {
-    return this.colleges.getCollegeStats(user, id);
+  getCollegeStats(
+    @CurrentUser() user: JwtUser,
+    @Param('id') id: string,
+    @Query('date') date?: string,
+  ) {
+    return this.colleges.getCollegeStats(user, id, date);
   }
 
   @Get('me')

@@ -1,5 +1,6 @@
 import 'package:conect_college_erp/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -199,57 +200,178 @@ class _HomeworkPageState extends ConsumerState<HomeworkPage> {
     return map.entries.map((e) => (e.key, e.value)).toList();
   }
 
+  // ═════════════════════════ UI ═════════════════════════
+
+  Text _t(String v, double size,
+          [Color c = AppColors.textPrimary,
+          FontWeight w = FontWeight.w600,
+          int lines = 1]) =>
+      Text(v,
+          maxLines: lines,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: size, color: c, fontWeight: w, height: 1.25));
+
+  Color _tint(Color c, [double o = 0.1]) =>
+      Color.alphaBlend(c.withOpacity(o), AppColors.surface);
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.surfaceAlt,
-      floatingActionButton: _canCreate
-          ? SafeArea(
-              top: false,
-              bottom: true,
-              child: FloatingActionButton.extended(
-                onPressed: _openCreate,
-                backgroundColor: AppColors.primary,
-                foregroundColor: AppColors.textOnPrimary,
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('New Homework',
-                    style: TextStyle(fontWeight: FontWeight.w800)),
-              ),
-            )
-          : null,
-      body: SafeArea(
-        child: _loading
-            ? const Center(
-                child: CircularProgressIndicator(color: AppColors.primary))
-            : _error != null
-                ? _errorState()
-                : RefreshIndicator(
-                    onRefresh: () => _load(showSpinner: false),
-                    color: AppColors.primary,
-                    child: _isStudent ? _studentBody() : _adminBody(),
-                  ),
+    final student = _isStudent;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.15,
+        child: Scaffold(
+          backgroundColor: AppColors.background,
+          floatingActionButton: _canCreate
+              ? FloatingActionButton.extended(
+                  onPressed: _openCreate,
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: AppColors.textOnPrimary,
+                  shape: const StadiumBorder(),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('New Homework',
+                      style: TextStyle(fontWeight: FontWeight.w800)),
+                )
+              : null,
+          body: Column(children: [
+            _header(student),
+            Expanded(
+              child: _loading
+                  ? const Center(
+                      child:
+                          CircularProgressIndicator(color: AppColors.primary))
+                  : _error != null
+                      ? _errorState()
+                      : RefreshIndicator(
+                          onRefresh: () => _load(showSpinner: false),
+                          color: AppColors.primary,
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints:
+                                  const BoxConstraints(maxWidth: 600),
+                              child: student ? _studentBody() : _adminBody(),
+                            ),
+                          ),
+                        ),
+            ),
+          ]),
+        ),
       ),
     );
   }
+
+  Widget _header(bool student) {
+    final total = _items.length;
+    return ClipPath(
+      clipper: _WaveClipper(),
+      child: Container(
+        decoration: const BoxDecoration(gradient: AppColors.primaryGradient),
+        padding: EdgeInsets.fromLTRB(
+            4, MediaQuery.of(context).padding.top + 8, 12, 24),
+        child: Row(children: [
+          if (Navigator.canPop(context))
+            IconButton(
+              icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+              onPressed: () => Navigator.maybePop(context),
+            )
+          else
+            const SizedBox(width: 12),
+          const Icon(Icons.assignment_rounded, size: 32, color: Colors.white),
+          const SizedBox(width: 10),
+          Container(width: 1, height: 34, color: Colors.white38),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _t(student ? 'My Homework' : 'Homework', 18, Colors.white,
+                    FontWeight.w800),
+                _t('$total assignment${total == 1 ? '' : 's'}', 12,
+                    Colors.white),
+              ],
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _tab(String title, IconData icon) => Align(
+        alignment: Alignment.centerLeft,
+        child: ClipPath(
+          clipper: _TabClipper(),
+          child: Container(
+            width: 200,
+            height: 36,
+            padding: const EdgeInsets.only(left: 14),
+            decoration:
+                const BoxDecoration(gradient: AppColors.primaryGradient),
+            child: Row(children: [
+              Icon(icon, size: 18, color: Colors.white),
+              const SizedBox(width: 8),
+              _t(title, 14, Colors.white, FontWeight.w800),
+            ]),
+          ),
+        ),
+      );
+
+  BoxDecoration _cardDeco({Color? border}) => BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: border == null ? null : Border.all(color: border, width: 1.4),
+        boxShadow: [
+          BoxShadow(
+              color: AppColors.primary.withOpacity(.10),
+              blurRadius: 12,
+              offset: const Offset(0, 4)),
+        ],
+      );
+
+  Widget _pill(String label, Color color) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+            color: _tint(color, .14), borderRadius: BorderRadius.circular(20)),
+        child: _t(label, 10.5, color, FontWeight.w900),
+      );
+
+  Widget _filterPill(String label, bool active, VoidCallback onTap) =>
+      Material(
+        color: active ? AppColors.primary : _tint(AppColors.primary, .10),
+        shape: const StadiumBorder(),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+            child: _t(label, 12.5,
+                active ? AppColors.textOnPrimary : AppColors.textPrimary,
+                FontWeight.w700),
+          ),
+        ),
+      );
+
+  // ── Student ────────────────────────────────────────────────────────
 
   Widget _studentBody() {
     final c = _counts;
     final visible = _visible;
     return ListView(
       padding: EdgeInsets.fromLTRB(
-        16, 14, 16, 16 + MediaQuery.of(context).padding.bottom,
-      ),
+          12, 10, 12, 96 + MediaQuery.of(context).padding.bottom),
       children: [
-        _hero(c['total'] ?? 0),
-        const SizedBox(height: 16),
-        _overviewGrid(c),
-        const SizedBox(height: 16),
+        _progressBanner(c),
+        const SizedBox(height: 12),
+        _statTiles(c),
+        const SizedBox(height: 14),
         _subjectFilterBar(),
         const SizedBox(height: 10),
         _statusChips(),
         const SizedBox(height: 10),
         _dueChips(),
         const SizedBox(height: 14),
+        _tab('Assignments (${visible.length})', Icons.checklist_rounded),
+        const SizedBox(height: 10),
         if (visible.isEmpty)
           _emptyState()
         else
@@ -258,180 +380,113 @@ class _HomeworkPageState extends ConsumerState<HomeworkPage> {
     );
   }
 
-  Widget _adminBody() {
-    return CustomScrollView(
-      slivers: [
-        SliverAppBar(
-          pinned: true,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          backgroundColor: AppColors.primary,
-          foregroundColor: AppColors.textOnPrimary,
-          title: const Text('Homework',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+  Widget _progressBanner(Map<String, int> c) {
+    final total = c['total'] ?? 0;
+    final done = (c['submitted'] ?? 0) + (c['evaluated'] ?? 0);
+    final progress = total == 0 ? 0.0 : done / total;
+    final pending = c['pending'] ?? 0;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        gradient: AppColors.primaryGradient,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Stack(children: [
+        Positioned(
+          right: -8,
+          top: -18,
+          child: Icon(Icons.menu_book_rounded,
+              size: 100, color: Colors.white.withOpacity(.10)),
         ),
-        if (_stats != null) SliverToBoxAdapter(child: _statsStrip(_stats!)),
-        SliverToBoxAdapter(child: _adminFilterBar()),
-        if (_visible.isEmpty)
-          SliverFillRemaining(hasScrollBody: false, child: _emptyState())
-        else
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                16, 4, 16, 16 + MediaQuery.of(context).padding.bottom,
+        Row(children: [
+          SizedBox.square(
+            dimension: 72,
+            child: Stack(fit: StackFit.expand, children: [
+              CircularProgressIndicator(
+                value: progress.clamp(0.0, 1.0).toDouble(),
+                strokeWidth: 8,
+                color: Colors.white,
+                backgroundColor: Colors.white24,
               ),
-            sliver: SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (ctx, i) => _adminCard(_visible[i]),
-                childCount: _visible.length,
-              ),
+              Center(
+                  child: _t('${(progress * 100).round()}%', 16, Colors.white,
+                      FontWeight.w900)),
+            ]),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _t('Your progress', 12, Colors.white70),
+                _t('$done of $total completed', 17, Colors.white,
+                    FontWeight.w800),
+                const SizedBox(height: 2),
+                _t(
+                    pending == 0
+                        ? 'You are all caught up'
+                        : '$pending still to do',
+                    12,
+                    Colors.white),
+              ],
             ),
           ),
-      ],
+        ]),
+      ]),
     );
   }
 
-  // ── Student widgets ────────────────────────────────────────────────
-
-  Widget _hero(int total) => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [AppColors.primary, AppColors.primary, AppColors.primaryLight],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(22),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.primary.withOpacity(0.28),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            if (Navigator.canPop(context)) ...[
-              InkWell(
-                onTap: () => Navigator.maybePop(context),
-                borderRadius: BorderRadius.circular(14),
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.16),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Icon(Icons.arrow_back_rounded,
-                      color: Colors.white, size: 22),
-                ),
-              ),
-              const SizedBox(width: 12),
-            ] else
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.16),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: const Icon(Icons.assignment_rounded,
-                    color: Colors.white, size: 26),
-              ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('My Homework',
-                      style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 3),
-                  Text('$total assignment${total == 1 ? '' : 's'}',
-                      style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600)),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-
-  Widget _overviewGrid(Map<String, int> c) {
+  Widget _statTiles(Map<String, int> c) {
     final items = [
-      ('Total', c['total'] ?? 0, AppColors.primary, Icons.assignment_rounded),
       ('Pending', c['pending'] ?? 0, AppColors.warning, Icons.schedule_rounded),
       ('Submitted', c['submitted'] ?? 0, _submittedGreen, Icons.upload_rounded),
       ('Overdue', c['overdue'] ?? 0, AppColors.danger, Icons.error_rounded),
       ('Evaluated', c['evaluated'] ?? 0, AppColors.purple, Icons.grade_rounded),
     ];
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      children: items
-          .map((e) => SizedBox(
-                width: (MediaQuery.of(context).size.width - 40 - 20) /
-                    (MediaQuery.of(context).size.width < 600 ? 2 : 5),
-                child: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(e.$4, color: e.$3, size: 20),
-                      const SizedBox(height: 6),
-                      Text('${e.$2}',
-                          style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w900,
-                              color: e.$3)),
-                      const SizedBox(height: 1),
-                      Text(e.$1,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textMuted)),
-                    ],
-                  ),
-                ),
-              ))
-          .toList(),
-    );
+    return Row(children: [
+      for (var i = 0; i < items.length; i++) ...[
+        if (i > 0) const SizedBox(width: 8),
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(
+              color: _tint(items[i].$3, .08),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: items[i].$3.withOpacity(.18)),
+            ),
+            child: Column(children: [
+              Icon(items[i].$4, color: items[i].$3, size: 20),
+              const SizedBox(height: 4),
+              _t('${items[i].$2}', 18, items[i].$3, FontWeight.w900),
+              _t(items[i].$1, 10.5, AppColors.textPrimary, FontWeight.w700),
+            ]),
+          ),
+        ),
+      ],
+    ]);
   }
 
   Widget _subjectFilterBar() {
     final opts = _subjectOptions;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: _cardDeco(),
       child: DropdownButtonFormField<String>(
         value: _subjectFilter,
         isExpanded: true,
         decoration: const InputDecoration(
           border: InputBorder.none,
-          prefixIcon: Icon(Icons.menu_book_rounded,
-              size: 18, color: AppColors.accent),
+          prefixIcon:
+              Icon(Icons.menu_book_rounded, size: 20, color: AppColors.primary),
           hintText: 'All subjects',
         ),
         items: [
           const DropdownMenuItem(value: null, child: Text('All subjects')),
           ...opts.map((o) => DropdownMenuItem(
                 value: o.$1,
-                child: Text(o.$2,
-                    maxLines: 1, overflow: TextOverflow.ellipsis),
+                child:
+                    Text(o.$2, maxLines: 1, overflow: TextOverflow.ellipsis),
               )),
         ],
         onChanged: (v) => setState(() => _subjectFilter = v),
@@ -441,34 +496,15 @@ class _HomeworkPageState extends ConsumerState<HomeworkPage> {
 
   Widget _statusChips() {
     return SizedBox(
-      height: 40,
+      height: 38,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: _studentFilters.length,
         separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (ctx, i) {
           final f = _studentFilters[i];
-          final active = _statusFilter == f.$1;
-          return InkWell(
-            onTap: () => setState(() => _statusFilter = f.$1),
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: active ? AppColors.primary : AppColors.surface,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                    color: active ? AppColors.primary : AppColors.border),
-              ),
-              child: Text(f.$2,
-                  style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: active
-                          ? AppColors.textOnPrimary
-                          : AppColors.textPrimary)),
-            ),
-          );
+          return _filterPill(
+              f.$2, _statusFilter == f.$1, () => setState(() => _statusFilter = f.$1));
         },
       ),
     );
@@ -476,31 +512,63 @@ class _HomeworkPageState extends ConsumerState<HomeworkPage> {
 
   Widget _dueChips() {
     final opts = [
-      ('all', 'Any due date'),
-      ('week', 'Next 7 days'),
-      ('overdue', 'Overdue'),
+      ('all', 'Any due date', Icons.all_inclusive_rounded),
+      ('week', 'Next 7 days', Icons.date_range_rounded),
+      ('overdue', 'Overdue', Icons.error_outline_rounded),
     ];
-    return Row(
-      children: opts
-          .map((o) => Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  label: Text(o.$2,
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: _dueFilter == o.$1
-                              ? AppColors.textOnPrimary
-                              : AppColors.textPrimary)),
-                  selected: _dueFilter == o.$1,
-                  selectedColor: AppColors.accent,
-                  backgroundColor: AppColors.surface,
-                  side: BorderSide(color: AppColors.border),
-                  onSelected: (_) => setState(() => _dueFilter = o.$1),
+    return Row(children: [
+      for (var i = 0; i < opts.length; i++) ...[
+        if (i > 0) const SizedBox(width: 8),
+        Expanded(
+          child: GestureDetector(
+            onTap: () => setState(() => _dueFilter = opts[i].$1),
+            child: Container(
+              height: 40,
+              decoration: BoxDecoration(
+                color: _dueFilter == opts[i].$1
+                    ? AppColors.accent
+                    : AppColors.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                    color: _dueFilter == opts[i].$1
+                        ? AppColors.accent
+                        : AppColors.border),
+              ),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(opts[i].$3,
+                    size: 15,
+                    color: _dueFilter == opts[i].$1
+                        ? AppColors.textOnPrimary
+                        : AppColors.textMuted),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: _t(
+                      opts[i].$2,
+                      11.5,
+                      _dueFilter == opts[i].$1
+                          ? AppColors.textOnPrimary
+                          : AppColors.textPrimary,
+                      FontWeight.w700),
                 ),
-              ))
-          .toList(),
+              ]),
+            ),
+          ),
+        ),
+      ],
+    ]);
+  }
+
+  Future<void> _openDetail(Homework h) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+          builder: (_) => HomeworkDetailPage(
+              homeworkId: h.id,
+              collegeId: widget.collegeId,
+              canGrade: _canGrade,
+              canSubmit: _canSubmit)),
     );
+    _load(showSpinner: false);
   }
 
   Widget _studentCard(Homework h) {
@@ -508,291 +576,264 @@ class _HomeworkPageState extends ConsumerState<HomeworkPage> {
     final color = _statusColor(status);
     final due = DateTime.tryParse(h.dueDate);
     final overdue = status == 'OVERDUE';
-    return InkWell(
-      onTap: () async {
-        await Navigator.push(
-          context,
-          MaterialPageRoute(
-              builder: (_) => HomeworkDetailPage(
-                  homeworkId: h.id,
-                  collegeId: widget.collegeId,
-                  canGrade: _canGrade,
-                  canSubmit: _canSubmit)),
-        );
-        _load(showSpinner: false);
-      },
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
+    final subject = [
+      if ((h.subjectName ?? '').isNotEmpty) h.subjectName!,
+      if ((h.subjectCode ?? '').isNotEmpty) '(${h.subjectCode})',
+    ].join(' ');
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-              color: overdue ? AppColors.danger.withOpacity(0.5) : AppColors.border,
-              width: overdue ? 1.4 : 1),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                _statusBadge(status, color),
-                const Spacer(),
-                if (h.attachmentUrls.isNotEmpty)
-                  const Icon(Icons.attach_file_rounded,
-                      size: 15, color: AppColors.textMuted),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(h.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary)),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                if ((h.subjectName ?? '').isNotEmpty) ...[
-                  Flexible(
-                    child: Text(
-                        [
-                          h.subjectName!,
-                          if ((h.subjectCode ?? '').isNotEmpty) '(${h.subjectCode})',
-                        ].join(' '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.accent)),
+          onTap: () => _openDetail(h),
+          child: Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: _cardDeco(border: overdue ? AppColors.danger : null),
+            child: IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Container(width: 5, color: color),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(children: [
+                            _pill(status, color),
+                            const Spacer(),
+                            if (h.attachmentUrls.isNotEmpty)
+                              const Icon(Icons.attach_file_rounded,
+                                  size: 16, color: AppColors.textMuted),
+                          ]),
+                          const SizedBox(height: 8),
+                          _t(h.title, 15, AppColors.textPrimary, FontWeight.w800, 2),
+                          const SizedBox(height: 6),
+                          if (subject.isNotEmpty)
+                            Row(children: [
+                              const Icon(Icons.menu_book_rounded,
+                                  size: 14, color: AppColors.accent),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                  child: _t(subject, 12, AppColors.accent)),
+                            ]),
+                          if ((h.teacherName ?? '').isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Row(children: [
+                              const Icon(Icons.person_rounded,
+                                  size: 14, color: AppColors.textMuted),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                  child: _t(h.teacherName!, 12,
+                                      AppColors.textMuted, FontWeight.w500)),
+                            ]),
+                          ],
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: _tint(
+                                  overdue
+                                      ? AppColors.danger
+                                      : AppColors.primary,
+                                  .08),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Row(children: [
+                              Icon(
+                                  overdue
+                                      ? Icons.error_rounded
+                                      : Icons.event_rounded,
+                                  size: 15,
+                                  color: overdue
+                                      ? AppColors.danger
+                                      : AppColors.primary),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: _t(
+                                    due == null
+                                        ? 'Due ${h.dueDate}'
+                                        : 'Due ${_fmt(due)}${overdue ? ' · Overdue' : ''}',
+                                    12,
+                                    overdue
+                                        ? AppColors.danger
+                                        : AppColors.textPrimary,
+                                    FontWeight.w700),
+                              ),
+                              const Icon(Icons.chevron_right_rounded,
+                                  size: 20, color: AppColors.textMuted),
+                            ]),
+                          ),
+                          if (h.isEvaluated && h.mySubmission != null) ...[
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: _tint(AppColors.purple, .08),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Row(children: [
+                                const Icon(Icons.grade_rounded,
+                                    size: 16, color: AppColors.purple),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: _t(
+                                      [
+                                        if ((h.mySubmission!.grade ?? '')
+                                            .isNotEmpty)
+                                          'Grade: ${h.mySubmission!.grade}',
+                                        if ((h.mySubmission!.feedback ?? '')
+                                            .isNotEmpty)
+                                          h.mySubmission!.feedback!,
+                                      ].join(' · '),
+                                      12,
+                                      AppColors.textPrimary,
+                                      FontWeight.w600,
+                                      2),
+                                ),
+                              ]),
+                            ),
+                          ],
+                        ]),
                   ),
-                  const SizedBox(width: 8),
-                ],
-                if ((h.teacherName ?? '').isNotEmpty)
-                  Flexible(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.person_rounded,
-                            size: 13, color: AppColors.textMuted),
-                        const SizedBox(width: 3),
-                        Flexible(
-                          child: Text(h.teacherName!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  fontSize: 11.5,
-                                  color: AppColors.textMuted)),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Icon(overdue ? Icons.error_rounded : Icons.event_rounded,
-                    size: 14,
-                    color: overdue ? AppColors.danger : AppColors.textMuted),
-                const SizedBox(width: 4),
-                Text(
-                    due == null
-                        ? 'Due ${h.dueDate}'
-                        : 'Due ${_fmt(due)}${overdue ? ' · Overdue' : ''}',
-                    style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: overdue ? AppColors.danger : AppColors.textPrimary)),
-              ],
-            ),
-            if (h.isEvaluated && h.mySubmission != null) ...[
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppColors.purple.withOpacity(0.07),
-                  borderRadius: BorderRadius.circular(10),
                 ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.grade_rounded,
-                        size: 16, color: AppColors.purple),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        [
-                          if ((h.mySubmission!.grade ?? '').isNotEmpty)
-                            'Grade: ${h.mySubmission!.grade}',
-                          if ((h.mySubmission!.feedback ?? '').isNotEmpty)
-                            h.mySubmission!.feedback!,
-                        ].join(' · '),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
+              ]),
+            ),
+          ),
         ),
       ),
     );
   }
 
-  // ── Admin widgets (unchanged behaviour) ────────────────────────────
+  // ── Admin / teacher ────────────────────────────────────────────────
+
+  Widget _adminBody() {
+    final visible = _visible;
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+          12, 10, 12, 96 + MediaQuery.of(context).padding.bottom),
+      children: [
+        if (_stats != null) ...[
+          _statsStrip(_stats!),
+          const SizedBox(height: 14),
+        ],
+        SizedBox(
+          height: 38,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: _adminFilters.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (ctx, i) {
+              final f = _adminFilters[i];
+              return _filterPill(f.$2, _statusFilter == f.$1, () {
+                setState(() => _statusFilter = f.$1);
+                _load(showSpinner: false);
+              });
+            },
+          ),
+        ),
+        const SizedBox(height: 14),
+        _tab('Assignments (${visible.length})', Icons.checklist_rounded),
+        const SizedBox(height: 10),
+        if (visible.isEmpty) _emptyState() else ...visible.map(_adminCard),
+      ],
+    );
+  }
 
   Widget _statsStrip(HomeworkStats s) {
     final items = [
-      ('Total', s.total, AppColors.accent),
-      ('Published', s.published, AppColors.success),
-      ('Submissions', s.submissions, AppColors.primary),
-      ('To Grade', s.pendingGrading, AppColors.warning),
+      ('Total', s.total, AppColors.accent, Icons.assignment_rounded),
+      ('Published', s.published, AppColors.success, Icons.public_rounded),
+      ('Submissions', s.submissions, AppColors.primary, Icons.upload_rounded),
+      ('To Grade', s.pendingGrading, AppColors.warning, Icons.grading_rounded),
     ];
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 4),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: items
-            .map((e) => Expanded(
-                  child: Column(
-                    children: [
-                      Text(e.$2.toString(),
-                          style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                              color: e.$3)),
-                      const SizedBox(height: 4),
-                      Text(e.$1,
-                          style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textMuted)),
-                    ],
-                  ),
-                ))
-            .toList(),
-      ),
-    );
-  }
-
-  Widget _adminFilterBar() {
-    return SizedBox(
-      height: 52,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        itemCount: _adminFilters.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (ctx, i) {
-          final f = _adminFilters[i];
-          final active = _statusFilter == f.$1;
-          return InkWell(
-            onTap: () {
-              setState(() => _statusFilter = f.$1);
-              _load(showSpinner: false);
-            },
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              decoration: BoxDecoration(
-                color: active ? AppColors.primary : AppColors.surface,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                    color: active ? AppColors.primary : AppColors.border),
-              ),
-              child: Text(f.$2,
-                  style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: active
-                          ? AppColors.textOnPrimary
-                          : AppColors.textPrimary)),
+    return Row(children: [
+      for (var i = 0; i < items.length; i++) ...[
+        if (i > 0) const SizedBox(width: 8),
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(
+              color: _tint(items[i].$3, .08),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: items[i].$3.withOpacity(.18)),
             ),
-          );
-        },
-      ),
-    );
+            child: Column(children: [
+              Icon(items[i].$4, color: items[i].$3, size: 20),
+              const SizedBox(height: 4),
+              _t(items[i].$2.toString(), 19, items[i].$3, FontWeight.w900),
+              _t(items[i].$1, 10.5, AppColors.textPrimary, FontWeight.w700),
+            ]),
+          ),
+        ),
+      ],
+    ]);
   }
 
   Widget _adminCard(Homework h) {
-    return InkWell(
-      onTap: () async {
-        await Navigator.push(
-          context,
-          MaterialPageRoute(
-              builder: (_) => HomeworkDetailPage(
-                  homeworkId: h.id,
-                  collegeId: widget.collegeId,
-                  canGrade: _canGrade,
-                  canSubmit: _canSubmit)),
-        );
-        _load(showSpinner: false);
-      },
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: _adminStatusColor(h.status).withOpacity(0.14),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(h.status,
-                  style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: _adminStatusColor(h.status))),
+    final color = _adminStatusColor(h.status);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => _openDetail(h),
+          child: Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: _cardDeco(),
+            child: IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Container(width: 5, color: color),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Row(children: [
+                      Expanded(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _pill(h.status, color),
+                              const SizedBox(height: 8),
+                              _t(h.title, 15, AppColors.textPrimary,
+                                  FontWeight.w800, 2),
+                              if ((h.subjectName ?? '').isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Row(children: [
+                                  const Icon(Icons.menu_book_rounded,
+                                      size: 14, color: AppColors.accent),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                      child: _t(h.subjectName!, 12.5,
+                                          AppColors.accent)),
+                                ]),
+                              ],
+                              const SizedBox(height: 6),
+                              Row(children: [
+                                const Icon(Icons.event_rounded,
+                                    size: 14, color: AppColors.textMuted),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                    child: _t('Due ${_fmtDate(h.dueDate)}',
+                                        12.5, AppColors.textPrimary)),
+                              ]),
+                            ]),
+                      ),
+                      const SizedBox(width: 8),
+                      CircleAvatar(
+                        radius: 15,
+                        backgroundColor: _tint(AppColors.primary, .14),
+                        child: const Icon(Icons.chevron_right_rounded,
+                            size: 20, color: AppColors.primary),
+                      ),
+                    ]),
+                  ),
+                ),
+              ]),
             ),
-            const SizedBox(height: 10),
-            Text(h.title,
-                style: const TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary)),
-            const SizedBox(height: 4),
-            if ((h.subjectName ?? '').isNotEmpty)
-              Text(h.subjectName!,
-                  style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.accent)),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                const Icon(Icons.event_rounded,
-                    size: 14, color: AppColors.textMuted),
-                const SizedBox(width: 4),
-                Text('Due ${_fmtDate(h.dueDate)}',
-                    style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary)),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -802,73 +843,64 @@ class _HomeworkPageState extends ConsumerState<HomeworkPage> {
 
   Widget _emptyState() => Center(
         child: Padding(
-          padding: const EdgeInsets.only(top: 40, left: 24, right: 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.08),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.assignment_rounded,
-                    color: AppColors.primary, size: 34),
-              ),
-              const SizedBox(height: 16),
-              const Text('No homework',
-                  style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary)),
-              const SizedBox(height: 6),
-              const Text('Assignments will appear here.',
-                  style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
-            ],
-          ),
+          padding: const EdgeInsets.only(top: 32, left: 24, right: 24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            CircleAvatar(
+              radius: 36,
+              backgroundColor: _tint(AppColors.primary, .10),
+              child: const Icon(Icons.assignment_rounded,
+                  color: AppColors.primary, size: 36),
+            ),
+            const SizedBox(height: 16),
+            _t('No homework', 16, AppColors.primary, FontWeight.w800),
+            const SizedBox(height: 4),
+            _t('Assignments will appear here.', 13, AppColors.textMuted),
+          ]),
         ),
       );
 
   Widget _errorState() => Center(
         child: Padding(
           padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.cloud_off_rounded,
-                  size: 46, color: AppColors.danger),
-              const SizedBox(height: 14),
-              const Text('Could not load homework',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary)),
-              const SizedBox(height: 6),
-              Text(_error ?? '',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textMuted)),
-              const SizedBox(height: 18),
-              FilledButton.icon(
-                onPressed: () => _load(),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                ),
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('Retry',
-                    style: TextStyle(fontWeight: FontWeight.w800)),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            CircleAvatar(
+              radius: 32,
+              backgroundColor: _tint(AppColors.danger, .10),
+              child: const Icon(Icons.cloud_off_rounded,
+                  size: 32, color: AppColors.danger),
+            ),
+            const SizedBox(height: 14),
+            const Text('Could not load homework',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary)),
+            const SizedBox(height: 6),
+            Text(_error ?? '',
+                textAlign: TextAlign.center,
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textMuted)),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              onPressed: () => _load(),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
               ),
-            ],
-          ),
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Retry',
+                  style: TextStyle(fontWeight: FontWeight.w800)),
+            ),
+          ]),
         ),
       );
 
@@ -906,20 +938,6 @@ class _HomeworkPageState extends ConsumerState<HomeworkPage> {
     }
   }
 
-  Widget _statusBadge(String label, Color color) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-        decoration: BoxDecoration(
-          color: color.withOpacity(0.12),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Text(label,
-            style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w900,
-                color: color,
-                letterSpacing: 0.3)),
-      );
-
   String _fmt(DateTime d) {
     const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     final hh = d.hour.toString().padLeft(2, '0');
@@ -933,4 +951,29 @@ class _HomeworkPageState extends ConsumerState<HomeworkPage> {
     const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return '${d.day} ${m[d.month - 1]} ${d.year}';
   }
+}
+
+class _WaveClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size s) => Path()
+    ..lineTo(0, s.height - 8)
+    ..quadraticBezierTo(s.width * .45, s.height + 4, s.width * .75, s.height - 3)
+    ..quadraticBezierTo(s.width * .9, s.height - 7, s.width, s.height - 18)
+    ..lineTo(s.width, 0)
+    ..close();
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+class _TabClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size s) => Path()
+    ..lineTo(s.width, 0)
+    ..quadraticBezierTo(s.width - 14, s.height, s.width - 40, s.height)
+    ..lineTo(0, s.height)
+    ..close();
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }

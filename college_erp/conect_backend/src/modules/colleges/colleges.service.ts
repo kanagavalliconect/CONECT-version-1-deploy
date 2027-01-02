@@ -38,6 +38,7 @@ const VALID_COLLEGE_MODULES = [
   'feed',
   'discipline',
   'hostel_management',
+  'lesson_plan',
 ];
 
 @Injectable()
@@ -596,7 +597,7 @@ export class CollegesService {
   // COLLEGE STATS (Per College — Student, Staff, Attendance, Fees)
   // ════════════════════════════════════════════════════════════════════════════
 
-  async getCollegeStats(actor: JwtUser, collegeId: string) {
+  async getCollegeStats(actor: JwtUser, collegeId: string, date?: string) {
     // Access control: College Admin can only view their own college stats
     if (actor.role !== 'SUPER_ADMIN' && actor.collegeId !== collegeId) {
       throw new ConflictException(
@@ -614,11 +615,24 @@ export class CollegesService {
     }
 
     const now = new Date();
-    const startOfToday = new Date(
-      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+    const reference = date ? new Date(date) : now;
+    if (isNaN(reference.getTime())) {
+      throw new ConflictException(`Invalid date: ${date ?? ''}`);
+    }
+    // Use a single UTC calendar date (midnight) for the lookup.
+    // studentAttendance.date is @db.Date (SQL DATE), so an exact date match is
+    // timezone-stable and consistent with how attendance is stored via
+    // normalizeDate in AttendanceService (markDaily, getStats, getOverallStats,
+    // getDaily, getPeriod all use exact date matching). This replaces the
+    // fragile gte/lt timestamp-range comparison on a DATE column that could
+    // exclude today's records across time zones / UTC date conversion.
+    const targetDate = new Date(
+      Date.UTC(
+        reference.getUTCFullYear(),
+        reference.getUTCMonth(),
+        reference.getUTCDate(),
+      ),
     );
-    const endOfToday = new Date(startOfToday);
-    endOfToday.setUTCDate(endOfToday.getUTCDate() + 1);
 
     // Current month boundaries (for monthly attendance %)
     const monthStart = new Date(
@@ -633,12 +647,12 @@ export class CollegesService {
       where: { collegeId, isCurrent: true },
       select: { id: true, name: true, startDate: true, endDate: true },
     });
-    const yearStart = currentYear?.startDate ?? startOfToday;
+    const yearStart = currentYear?.startDate ?? targetDate;
     const yearEnd = currentYear?.endDate
       ? new Date(currentYear.endDate.getTime() + 24 * 60 * 60 * 1000)
-      : endOfToday;
+      : new Date(targetDate.getTime() + 24 * 60 * 60 * 1000);
 
-    const [studentCount, staffCount, admissionCount, todayAttendanceStats, monthAttendanceStats, feeStats] =
+    const [studentCount, staffCount, admissionCount, monthAttendanceStats, feeStats] =
       await Promise.all([
         // Student count (permanent)
         this.prisma.student.count({ where: { collegeId } }),
@@ -651,19 +665,6 @@ export class CollegesService {
           where: currentYear
             ? { collegeId, academicYearId: currentYear.id }
             : { collegeId },
-        }),
-
-        // Today's attendance stats (unique students present/late today)
-        this.prisma.studentAttendance.groupBy({
-          by: ['studentId'],
-          where: {
-            collegeId,
-            date: {
-              gte: startOfToday,
-              lt: endOfToday,
-            },
-            status: { in: ['PRESENT', 'LATE'] },
-          },
         }),
 
         // Monthly attendance stats (for monthly trend if needed)
@@ -689,8 +690,36 @@ export class CollegesService {
         }),
       ]);
 
+    // Today's attendance stats (unique students present/late today).
+    // Counts unique students with PRESENT/LATE today across both the daily
+    // (studentAttendance) and period (periodAttendance) tables, deduplicated
+    // by student, so the dashboard is correct regardless of the college's
+    // attendance mode (DAILY / PERIOD / HYBRID).
+    const [dailyPresentStats, periodPresentStats] = await Promise.all([
+      this.prisma.studentAttendance.groupBy({
+        by: ['studentId'],
+        where: {
+          collegeId,
+          date: targetDate,
+          status: { in: ['PRESENT', 'LATE'] },
+        },
+      }),
+      this.prisma.periodAttendance.groupBy({
+        by: ['studentId'],
+        where: {
+          collegeId,
+          date: targetDate,
+          status: { in: ['PRESENT', 'LATE'] },
+        },
+      }),
+    ]);
+
+    const todayPresentStudents = new Set([
+      ...dailyPresentStats.map((r) => r.studentId),
+      ...periodPresentStats.map((r) => r.studentId),
+    ]).size;
+
     // Today's attendance percentage: unique students present/late today / total students
-    const todayPresentStudents = todayAttendanceStats.length;
     const attendancePercent =
       studentCount > 0 ? Math.round((todayPresentStudents / studentCount) * 100) : 0;
 

@@ -54,6 +54,7 @@ async function main() {
   { key: 'transport', name: 'GPS Bus Live Tracking', description: 'GPS bus tracking and route management', category: 'College', isCore: false, defaultPrice: 0, displayOrder: 20 },
   { key: 'discipline', name: 'Discipline Management', description: 'Disciplinary cases with admin approval and actions', category: 'College', isCore: false, defaultPrice: 0, displayOrder: 21 },
   { key: 'hostel_management', name: 'Hostel Management', description: 'Hostel buildings, rooms, beds, student allotment and applications', category: 'College', isCore: false, defaultPrice: 0, displayOrder: 22 },
+  { key: 'lesson_plan', name: 'Lesson Plan', description: 'Teacher lesson planning, review, approval and progress tracking', category: 'College', isCore: false, defaultPrice: 0, displayOrder: 25 },
   { key: 'admissions', name: 'Admission Management', description: 'Admission applications and applicant pipeline', category: 'College', isCore: false, defaultPrice: 0, displayOrder: 23 },
   { key: 'notifications', name: 'Notifications & Communication', description: 'In-app announcements, notifications and events', category: 'College', isCore: false, defaultPrice: 0, displayOrder: 24 },
 ];
