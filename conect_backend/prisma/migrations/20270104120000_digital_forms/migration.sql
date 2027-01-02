@@ -1,4 +1,4 @@
-﻿CREATE TABLE "digital_forms" (
+CREATE TABLE "digital_forms" (
   "id" TEXT NOT NULL,
   "schoolId" TEXT NOT NULL,
   "createdById" TEXT NOT NULL,
