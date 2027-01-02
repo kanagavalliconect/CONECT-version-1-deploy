@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { JwtUser } from '../../common/interfaces/jwt-user.interface';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -172,7 +173,28 @@ export class DigitalFormsService {
     if (next === 'DRAFT' && form.status === 'CLOSED') throw new BadRequestException('Create a duplicate to reopen a closed form.');
     return this.prisma.digitalForm.update({ where: { id }, data: { status: next } });
   }
-  async duplicate(user: JwtUser, id: string) { const form = await this.getVisible(user, id, true); return this.prisma.digitalForm.create({ data: { schoolId: user.schoolId, createdById: user.id, title: `${form.title} (copy)`.slice(0, 180), description: form.description, category: form.category, targetRoles: form.targetRoles, classRoomIds: form.classRoomIds, targetUserIds: form.targetUserIds, questions: form.questions, allowMultiple: form.allowMultiple, allowEdit: form.allowEdit, maxResponses: form.maxResponses, startsAt: form.startsAt, deadline: form.deadline, status: 'DRAFT' } }); }
+  async duplicate(user: JwtUser, id: string) {
+    const form = await this.getVisible(user, id, true);
+    return this.prisma.digitalForm.create({
+      data: {
+        schoolId: user.schoolId,
+        createdById: user.id,
+        title: `${form.title} (copy)`.slice(0, 180),
+        description: form.description,
+        category: form.category,
+        targetRoles: form.targetRoles,
+        classRoomIds: form.classRoomIds,
+        targetUserIds: form.targetUserIds,
+        questions: form.questions === null ? Prisma.JsonNull : (form.questions as Prisma.InputJsonValue),
+        allowMultiple: form.allowMultiple,
+        allowEdit: form.allowEdit,
+        maxResponses: form.maxResponses,
+        startsAt: form.startsAt,
+        deadline: form.deadline,
+        status: 'DRAFT',
+      },
+    });
+  }
   async remove(user: JwtUser, id: string) { await this.getVisible(user, id, true); await this.prisma.digitalForm.delete({ where: { id } }); return { success: true }; }
 
   private async validateAnswers(form: any, answers: any) {

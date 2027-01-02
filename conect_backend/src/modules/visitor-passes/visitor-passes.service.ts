@@ -83,7 +83,31 @@ export class VisitorPassesService implements OnModuleInit, OnModuleDestroy {
   async options(user: JwtUser) {
     const [staff, children, school] = await Promise.all([
       this.prisma.user.findMany({ where: { schoolId: user.schoolId, status: 'ACTIVE', role: { in: ['TEACHER', 'ADMIN'] } }, select: { id: true, name: true, role: true }, orderBy: { name: 'asc' }, take: 250 }),
-      user.role === 'PARENT' ? this.prisma.parentChild.findMany({ where: { parentId: user.id, child: { schoolId: user.schoolId, studentProfile: { is: { status: 'ACTIVE' } } } }, select: { child: { select: { id: true, name: true, studentProfile: { select: { admissionNo: true, classRoom: { select: { name: true, section: true } } } } } } }) : Promise.resolve([]),
+      user.role === 'PARENT'
+        ? this.prisma.parentChild.findMany({
+            where: {
+              parentId: user.id,
+              child: {
+                schoolId: user.schoolId,
+                studentProfile: { is: { status: 'ACTIVE' } },
+              },
+            },
+            select: {
+              child: {
+                select: {
+                  id: true,
+                  name: true,
+                  studentProfile: {
+                    select: {
+                      admissionNo: true,
+                      classRoom: { select: { name: true, section: true } },
+                    },
+                  },
+                },
+              },
+            },
+          })
+        : Promise.resolve([]),
       this.prisma.school.findUnique({ where: { id: user.schoolId }, select: { name: true, logoUrl: true, teacherVisitorApprovalEnabled: true } }),
     ]);
     return { currentUserId: user.id, school, teacherVisitorApprovalEnabled: school?.teacherVisitorApprovalEnabled ?? true, categories: CATEGORIES, staff, children: children.map(row => ({ id: row.child.id, name: row.child.name, admissionNo: row.child.studentProfile?.admissionNo, className: row.child.studentProfile?.classRoom?.name, section: row.child.studentProfile?.classRoom?.section })) };
