@@ -50,8 +50,10 @@ class FeedPost {
   });
 
   factory FeedPost.fromJson(Map<String, dynamic> j) {
-    final source = j['source']?.toString() ?? 'COLLEGE';
-    final mediaUrl = j['mediaUrl']?.toString();
+    final source = j['source']?.toString().toUpperCase() ?? 'COLLEGE';
+    final mediaUrl = j['mediaUrl']?.toString().trim();
+    final rawImageUrl = j['imageUrl']?.toString().trim();
+    final rawVideoUrl = j['videoUrl']?.toString().trim();
     final lowerMedia = mediaUrl?.toLowerCase() ?? '';
     final isVideoMedia = mediaUrl != null &&
         (lowerMedia.startsWith('data:video/') ||
@@ -66,10 +68,16 @@ class FeedPost {
         title: j['title']?.toString() ?? '',
         content: j['content']?.toString(),
         category: j['category']?.toString(),
-        imageUrl: j['imageUrl']?.toString() ??
-            (source == 'SCHOOL' && !isVideoMedia ? mediaUrl : null),
-        videoUrl: j['videoUrl']?.toString() ??
-            (source == 'SCHOOL' && isVideoMedia ? mediaUrl : null),
+        imageUrl: rawImageUrl != null && rawImageUrl.isNotEmpty
+            ? rawImageUrl
+            : (rawVideoUrl == null && !isVideoMedia &&
+                    mediaUrl != null &&
+                    mediaUrl.isNotEmpty
+                ? mediaUrl
+                : null),
+        videoUrl: rawVideoUrl != null && rawVideoUrl.isNotEmpty
+            ? rawVideoUrl
+            : (isVideoMedia ? mediaUrl : null),
         isBreaking: j['isBreaking'] == true,
         publishedAt: j['publishedAt'] != null
             ? DateTime.tryParse(j['publishedAt'].toString()) ?? DateTime.now()

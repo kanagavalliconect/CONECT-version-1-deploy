@@ -64,21 +64,6 @@ class _ErrorScreen extends StatelessWidget {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-<<<<<<< HEAD
-  // Firebase is configured for web only in this project. Do not let a missing
-  // platform configuration prevent the Flutter app (and its splash/login
-  // routes) from starting on Android or iOS.
-  try {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
-    await FirebaseAnalytics.instance.logAppOpen();
-  } catch (error, stackTrace) {
-    debugPrint('Firebase startup skipped: $error');
-    debugPrintStack(stackTrace: stackTrace);
-  }
-=======
-
   ErrorWidget.builder = (FlutterErrorDetails details) {
     return _ErrorScreen(
       message: details.exception.toString(),
@@ -92,8 +77,6 @@ Future<void> main() async {
   };
 
   await _initialize();
-
->>>>>>> 6a594c3c4bb7971e8a83334fa722e9a18ef8c5d5
   runApp(const ProviderScope(child: ConectApp()));
 }
 

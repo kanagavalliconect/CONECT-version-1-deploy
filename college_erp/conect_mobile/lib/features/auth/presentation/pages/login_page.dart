@@ -36,13 +36,17 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   void initState() {
     super.initState();
     _pwdFocus.addListener(() {
-      if (_pwdFocus.hasFocus) {
+      if (!_pwdFocus.hasFocus) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_pwdFocus.hasFocus || !_scrollController.hasClients) {
+          return;
+        }
         _scrollController.animateTo(
           _scrollController.position.maxScrollExtent,
           duration: const Duration(milliseconds: 300),
           curve: Curves.easeOut,
         );
-      }
+      });
     });
   }
 
@@ -308,6 +312,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             color: AppColors.background,
             child: Center(
               child: SingleChildScrollView(
+                controller: _scrollController,
                 padding: const EdgeInsets.all(48),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 440),

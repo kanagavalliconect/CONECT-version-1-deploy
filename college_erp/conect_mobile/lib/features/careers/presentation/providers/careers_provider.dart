@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show Options;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/network/community_client.dart';
@@ -14,6 +15,7 @@ class JobModel {
   final bool isSaved;
   final bool hasApplied;
   final String collegeName;
+  final String source;
   final DateTime createdAt;
 
   JobModel({
@@ -28,6 +30,7 @@ class JobModel {
     this.isSaved = false,
     this.hasApplied = false,
     this.collegeName = '',
+    this.source = 'COLLEGE',
     required this.createdAt,
   });
 
@@ -43,6 +46,7 @@ class JobModel {
         isSaved: json['isSaved'] == true,
         hasApplied: json['hasApplied'] == true,
         collegeName: (json['collegeName'] ?? json['schoolName'] ?? json['institutionName'])?.toString() ?? '',
+        source: json['source']?.toString().toUpperCase() ?? 'COLLEGE',
         createdAt: json['createdAt'] != null
             ? DateTime.parse(json['createdAt'].toString())
             : DateTime.now(),
@@ -61,8 +65,19 @@ class JobModel {
       isSaved: isSaved ?? this.isSaved,
       hasApplied: hasApplied ?? this.hasApplied,
       collegeName: collegeName,
+      source: source,
       createdAt: createdAt,
     );
+  }
+
+  String get sourceKey {
+    final separator = id.indexOf(':');
+    return separator > 0 ? id.substring(0, separator).toUpperCase() : source;
+  }
+
+  String get databaseId {
+    final separator = id.indexOf(':');
+    return separator > 0 ? id.substring(separator + 1) : id;
   }
 }
 
@@ -116,11 +131,44 @@ class CareersNotifier extends StateNotifier<AsyncValue<List<JobModel>>> {
   Future<void> refresh() async {
     if (state is! AsyncData) state = const AsyncValue.loading();
     try {
-      final res = await CommunityClient.instance.client.get(
-        '/community/careers',
-      );
-      final raw = (res.data as List?) ?? [];
-      final jobs = raw.map((e) => JobModel.fromJson(e as Map<String, dynamic>)).toList();
+      final results = await Future.wait<List<JobModel>?>([
+        () async {
+          try {
+            final res = await DioClient.instance.client.get('/careers');
+            return ((res.data as List?) ?? []).map((entry) {
+              final json = Map<String, dynamic>.from(entry as Map);
+              json['source'] = 'COLLEGE';
+              return JobModel.fromJson(json);
+            }).toList();
+          } catch (_) {
+            return null;
+          }
+        }(),
+        () async {
+          try {
+            final res = await CommunityClient.instance.client.get(
+              '/community/careers',
+              queryParameters: {'source': 'SCHOOL'},
+              options: Options(extra: {'skipCollegeFallback': true}),
+            );
+            return ((res.data as List?) ?? []).map((entry) {
+              final json = Map<String, dynamic>.from(entry as Map);
+              json['source'] = 'SCHOOL';
+              return JobModel.fromJson(json);
+            }).toList();
+          } catch (_) {
+            return null;
+          }
+        }(),
+      ]);
+      if (results.every((result) => result == null)) {
+        throw StateError('Could not load careers from either institution.');
+      }
+      final jobs = <JobModel>[
+        ...(results[0] ?? const <JobModel>[]),
+        ...(results[1] ?? const <JobModel>[]),
+      ]
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
       state = AsyncValue.data(jobs);
     } catch (e, st) {
       state = AsyncValue.error(e, st);
@@ -181,13 +229,17 @@ class CareersNotifier extends StateNotifier<AsyncValue<List<JobModel>>> {
     state = AsyncValue.data(list);
 
     try {
-      final nativeId = jobId.startsWith('COLLEGE:')
-          ? jobId.substring('COLLEGE:'.length)
-          : jobId;
-      await DioClient.instance.client.post(
-        '/careers/$nativeId/save',
-        queryParameters: {if (collegeId != null) 'collegeId': collegeId},
-      );
+      final job = current[idx];
+      if (job.sourceKey == 'SCHOOL') {
+        await CommunityClient.instance.client.post(
+          '/community/careers/SCHOOL/${Uri.encodeComponent(job.databaseId)}/save',
+        );
+      } else {
+        await DioClient.instance.client.post(
+          '/careers/${Uri.encodeComponent(job.databaseId)}/save',
+          queryParameters: {if (collegeId != null) 'collegeId': collegeId},
+        );
+      }
     } catch (e) {
       final rollback = [...current]..[idx] = original;
       state = AsyncValue.data(rollback);

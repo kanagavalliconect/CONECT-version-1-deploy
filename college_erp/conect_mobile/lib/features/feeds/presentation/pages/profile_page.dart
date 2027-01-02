@@ -895,11 +895,7 @@ class _ProfilePostCardState extends State<_ProfilePostCard> {
   }
 
   String _url(String path) {
-    if (path.startsWith('http') || path.startsWith('data:')) return path;
-    final origin = widget.post.source == 'SCHOOL'
-        ? CommunityClient.origin
-        : DioClient.origin;
-    return '$origin$path';
+    return resolveFeedMediaUrl(path, widget.post.source);
   }
 
   String _timeAgo(DateTime d) {

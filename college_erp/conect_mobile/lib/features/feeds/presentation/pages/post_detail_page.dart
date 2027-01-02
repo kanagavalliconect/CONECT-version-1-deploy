@@ -65,11 +65,8 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
   void _snack(String m) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
-  String _full(String path) => path.startsWith('http')
-      ? path
-      : path.startsWith('data:')
-          ? path
-      : '${_isCollegePost ? DioClient.origin : CommunityClient.origin}$path';
+  String _full(String path) =>
+      resolveFeedMediaUrl(path, _post.source);
 
   Widget _photo(String path, {BoxFit fit = BoxFit.cover, double? height, double? width}) {
     final url = _full(path);

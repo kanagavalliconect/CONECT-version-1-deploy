@@ -1574,11 +1574,7 @@ class _PostCardState extends State<_PostCard> {
   }
 
   String _imageUrl(String path) {
-    if (path.startsWith('http') || path.startsWith('data:')) return path;
-    final origin = widget.post.source == 'SCHOOL'
-        ? CommunityClient.origin
-        : DioClient.origin;
-    return '$origin$path';
+    return resolveFeedMediaUrl(path, widget.post.source);
   }
 
   Widget _postImage(String path, {required double height}) {

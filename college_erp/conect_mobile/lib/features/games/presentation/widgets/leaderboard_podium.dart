@@ -113,6 +113,14 @@ class LeaderboardPodium extends StatelessWidget {
               color: AppColors.textPrimary,
             ),
           ),
+          if (entry.institutionName.isNotEmpty)
+            Text(
+              entry.institutionName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 9, color: AppColors.textMuted),
+            ),
           const SizedBox(height: 2),
           Text(
             '${entry.totalScore}',
@@ -153,13 +161,27 @@ class LeaderboardPodium extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              entry.isMe ? '${entry.name} (You)' : entry.name,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: entry.isMe ? FontWeight.w800 : FontWeight.w600,
-                color: entry.isMe ? AppColors.primary : AppColors.textPrimary,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  entry.isMe ? '${entry.name} (You)' : entry.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: entry.isMe ? FontWeight.w800 : FontWeight.w600,
+                    color: entry.isMe ? AppColors.primary : AppColors.textPrimary,
+                  ),
+                ),
+                if (entry.institutionName.isNotEmpty)
+                  Text(
+                    entry.institutionName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 10, color: AppColors.textMuted),
+                  ),
+              ],
             ),
           ),
           Text(

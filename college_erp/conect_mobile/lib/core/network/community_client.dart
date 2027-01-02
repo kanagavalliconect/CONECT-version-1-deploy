@@ -1,7 +1,6 @@
-import 'dart:io' show Platform;
-
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show debugPrint, kDebugMode, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show debugPrint, kDebugMode;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dio_client.dart';
 
@@ -53,23 +52,100 @@ class CommunityClient {
             try {
               return handler.resolve(await dio.fetch(request));
             } on DioException catch (retryError) {
+              if (retryError.requestOptions.extra['skipCollegeFallback'] == true) {
+                return handler.next(retryError);
+              }
+              final fallback = await _collegeFallback(retryError.requestOptions);
+              if (fallback != null) return handler.resolve(fallback);
               return handler.next(retryError);
             }
           }
         }
+        if (error.requestOptions.extra['skipCollegeFallback'] == true) {
+          return handler.next(error);
+        }
+        final fallback = await _collegeFallback(error.requestOptions);
+        if (fallback != null) return handler.resolve(fallback);
         handler.next(error);
       },
     ));
 
   Dio get client => dio;
 
+  Future<Response<dynamic>?> _collegeFallback(RequestOptions request) async {
+    final method = request.method.toUpperCase();
+    final path = _collegeFallbackPath(request.path, method);
+    if (path == null) return null;
+
+    try {
+      final response = await DioClient.instance.client.request<dynamic>(
+        path,
+        queryParameters: request.queryParameters,
+        data: request.data,
+        options: Options(method: request.method),
+      );
+      if (kDebugMode) {
+        debugPrint('[Community API] College fallback served ${request.path}');
+      }
+      return response;
+    } on DioException catch (error) {
+      if (kDebugMode) {
+        debugPrint(
+          '[Community API] College fallback failed for ${request.path}: '
+          '${error.response?.statusCode ?? error.type.name}',
+        );
+      }
+      return null;
+    }
+  }
+
+  String? _collegeFallbackPath(String requestPath, String method) {
+    if (method == 'GET') {
+      if (requestPath == '/community/feed') return '/feed';
+      if (requestPath == '/community/careers') return '/careers';
+      if (requestPath == '/community/events') return '/events';
+      if (requestPath == '/community/games/leaderboard') {
+        return '/games/leaderboard';
+      }
+      if (requestPath == '/community/games/daily-leaderboard') {
+        return '/games/daily-leaderboard';
+      }
+      final event = RegExp(
+        r'^/community/events/COLLEGE/([^/]+)(?:/(attendees|registrations))?$',
+      ).firstMatch(requestPath);
+      if (event != null) {
+        final suffix = event.group(2) == null ? '' : '/attendees';
+        return '/events/${event.group(1)}$suffix';
+      }
+      final career = RegExp(r'^/community/careers/COLLEGE/([^/]+)$')
+          .firstMatch(requestPath);
+      if (career != null) return '/careers/${career.group(1)}';
+      return null;
+    }
+
+    if (method == 'POST') {
+      final eventRsvp =
+          RegExp(r'^/community/events/COLLEGE/([^/]+)/rsvp$')
+              .firstMatch(requestPath);
+      if (eventRsvp != null) return '/events/${eventRsvp.group(1)}/rsvp';
+      final careerAction = RegExp(
+        r'^/community/careers/COLLEGE/([^/]+)/(save|apply)$',
+      ).firstMatch(requestPath);
+      if (careerAction != null) {
+        return '/careers/${careerAction.group(1)}/${careerAction.group(2)}';
+      }
+    }
+    return null;
+  }
+
   static String get origin => _baseUrl.replaceFirst(RegExp(r'/api$'), '');
 
   static String get _baseUrl {
     const configured = String.fromEnvironment('COMMUNITY_API_BASE_URL');
     if (configured.isNotEmpty) return configured;
-    if (kIsWeb) return 'http://localhost:3001/api';
-    if (Platform.isAndroid) return 'https://pleasant-elegance-production-61b48141.up.railway.app/api';
-    return 'http://localhost:3001/api';
+    // The College API defaults to the production service too. Use its paired
+    // School community API in debug builds so both services verify the same
+    // College JWT. Local full-stack development can override this explicitly.
+    return 'https://conect-version-1-deploy-production.up.railway.app/api';
   }
 }

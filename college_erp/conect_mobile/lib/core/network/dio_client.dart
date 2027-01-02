@@ -14,13 +14,7 @@ class DioClient {
   static String get _baseUrl {
     const configured = String.fromEnvironment('COLLEGE_API_BASE_URL');
     if (configured.isNotEmpty) return configured;
-<<<<<<< HEAD
     return 'https://pleasant-elegance-production-61b48141.up.railway.app/api';
-=======
-    if (kIsWeb) return 'http://localhost:3001/api';
-    if (Platform.isAndroid) return 'https://pleasant-elegance-production-61b48141.up.railway.app/api';
-    return 'http://localhost:3001/api';
->>>>>>> 6a594c3c4bb7971e8a83334fa722e9a18ef8c5d5
   }
 
   /// Origin (scheme + host + port) without the `/api` suffix.

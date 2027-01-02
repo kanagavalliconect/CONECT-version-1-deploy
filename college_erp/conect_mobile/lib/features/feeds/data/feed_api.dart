@@ -6,6 +6,33 @@ import '../../../core/network/dio_client.dart';
 import '../../../core/network/community_client.dart';
 import 'feed_models.dart';
 
+String resolveFeedMediaUrl(String path, String source) {
+  final value = path.trim();
+  if (value.isEmpty || value.startsWith('data:')) return value;
+  if (value.startsWith('//')) return 'https:$value';
+
+  final parsed = Uri.tryParse(value);
+  if (parsed != null &&
+      (parsed.scheme == 'http' || parsed.scheme == 'https')) {
+    if (parsed.path.startsWith('/api/uploads/')) {
+      return parsed.replace(path: parsed.path.substring(4)).toString();
+    }
+    return value;
+  }
+
+  final origin = source.toUpperCase() == 'SCHOOL'
+      ? CommunityClient.origin
+      : DioClient.origin;
+  final uploadPath = value.replaceFirst(
+    RegExp(r'^/?api/uploads/'),
+    '/uploads/',
+  );
+  final normalizedPath = uploadPath.startsWith('/')
+      ? uploadPath
+      : '/$uploadPath';
+  return '$origin$normalizedPath';
+}
+
 class FeedApi {
   FeedApi._();
   static final FeedApi instance = FeedApi._();
@@ -39,19 +66,71 @@ class FeedApi {
     final (authorSource, normalizedAuthorId) = authorId == null
         ? (null, null)
         : _profileParts(authorId);
-    final res = await _communityDio.get(
-      '/community/feed',
-      queryParameters: {
-        'page': page,
-        'limit': take,
-        if (following) 'following': true,
-        if (category != null && category.isNotEmpty) 'category': category,
-        if (authorSource != null) 'authorSource': authorSource,
-        if (normalizedAuthorId != null && normalizedAuthorId.isNotEmpty)
-          'authorId': normalizedAuthorId,
-      },
+    final sourceTake = (page * take).clamp(take, 50).toInt();
+    final requests = await Future.wait<FeedListResponse?>([
+      () async {
+        try {
+          final res = await _dio.get('/feed', queryParameters: {
+            'page': 1,
+            'take': sourceTake,
+            if (following) 'following': true,
+            if (search != null && search.isNotEmpty) 'search': search,
+            if (category != null && category.isNotEmpty) 'category': category,
+            if (authorSource == 'COLLEGE') 'authorId': normalizedAuthorId,
+          });
+          return FeedListResponse.fromJson(
+            Map<String, dynamic>.from(res.data as Map),
+          );
+        } catch (_) {
+          return null;
+        }
+      }(),
+      () async {
+        try {
+          final res = await _communityDio.get(
+            '/community/feed',
+            queryParameters: {
+              'page': 1,
+              'limit': sourceTake,
+              'source': 'SCHOOL',
+              if (following) 'following': true,
+              if (category != null && category.isNotEmpty) 'category': category,
+              if (authorSource == 'SCHOOL') 'authorSource': authorSource,
+              if (authorSource == 'SCHOOL' && normalizedAuthorId != null)
+                'authorId': normalizedAuthorId,
+            },
+            options: Options(extra: {'skipCollegeFallback': true}),
+          );
+          return FeedListResponse.fromJson(
+            Map<String, dynamic>.from(res.data as Map),
+          );
+        } catch (_) {
+          return null;
+        }
+      }(),
+    ]);
+    final college = requests[0];
+    final school = requests[1];
+    if (college == null && school == null) {
+      throw StateError('Could not load feed posts from either institution.');
+    }
+    final all = <FeedPost>[
+      ...(college?.posts ?? const []),
+      ...(school?.posts ?? const []),
+    ]..sort((a, b) => b.publishedAt.compareTo(a.publishedAt));
+    final start = ((page - 1) * take).clamp(0, all.length).toInt();
+    final end = (start + take).clamp(start, all.length).toInt();
+    final total = (college?.total ?? 0) + (school?.total ?? 0);
+    final hasMore = all.length > end ||
+        (college?.totalPages ?? 1) > 1 ||
+        (school?.totalPages ?? 1) > 1;
+    return FeedListResponse(
+      posts: all.sublist(start, end),
+      page: page,
+      take: take,
+      total: total > 0 ? total : all.length,
+      totalPages: hasMore ? page + 1 : page,
     );
-    return FeedListResponse.fromJson(res.data as Map<String, dynamic>);
   }
 
   /// Follow / unfollow a user (Twitter/Instagram-style).

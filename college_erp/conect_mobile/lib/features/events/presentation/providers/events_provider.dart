@@ -1,4 +1,6 @@
+import 'package:dio/dio.dart' show Options;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/network/dio_client.dart';
 import '../../../../core/network/community_client.dart';
 
 String _eventPath(String eventId, [String suffix = '']) {
@@ -20,6 +22,7 @@ class EventModel {
   final bool rsvp;
   final bool isPast;
   final String collegeName;
+  final String source;
 
   EventModel({
     required this.id,
@@ -33,10 +36,12 @@ class EventModel {
     required this.rsvp,
     required this.isPast,
     this.collegeName = '',
+    this.source = 'COLLEGE',
   });
 
   factory EventModel.fromJson(Map<String, dynamic> json) => EventModel(
-        id: json['id']?.toString() ?? '',
+        id: _tagEventId(json['id']?.toString() ?? '',
+            json['source']?.toString().toUpperCase() ?? 'COLLEGE'),
         title: json['title']?.toString() ?? '',
         category: json['category']?.toString() ?? '',
         description: json['description']?.toString() ?? '',
@@ -55,7 +60,11 @@ class EventModel {
                     json['institutionName'])
                 ?.toString() ??
             '',
+        source: json['source']?.toString().toUpperCase() ?? 'COLLEGE',
       );
+
+  static String _tagEventId(String id, String source) =>
+      id.contains(':') ? id : '$source:$id';
 
   EventModel copyWith({bool? rsvp, int? attendees}) {
     return EventModel(
@@ -70,6 +79,7 @@ class EventModel {
       rsvp: rsvp ?? this.rsvp,
       isPast: isPast,
       collegeName: collegeName,
+      source: source,
     );
   }
 }
@@ -88,16 +98,50 @@ class EventsNotifier extends StateNotifier<AsyncValue<List<EventModel>>> {
     _category = category;
     if (state is! AsyncData) state = const AsyncValue.loading();
     try {
-      final res = await CommunityClient.instance.client.get(
-        '/community/events',
-        queryParameters: {
-          if (category != null && category != 'All') 'category': category,
-        },
-      );
-      final raw = (res.data as List?) ?? [];
-      final events = raw
-          .map((e) => EventModel.fromJson(e as Map<String, dynamic>))
-          .toList();
+      final query = {
+        if (category != null && category != 'All') 'category': category,
+      };
+      final results = await Future.wait<List<EventModel>?>([
+        () async {
+          try {
+            final res = await DioClient.instance.client.get(
+              '/events',
+              queryParameters: query,
+            );
+            return ((res.data as List?) ?? []).map((entry) {
+              final json = Map<String, dynamic>.from(entry as Map);
+              json['source'] = 'COLLEGE';
+              return EventModel.fromJson(json);
+            }).toList();
+          } catch (_) {
+            return null;
+          }
+        }(),
+        () async {
+          try {
+            final res = await CommunityClient.instance.client.get(
+              '/community/events',
+              queryParameters: {...query, 'source': 'SCHOOL'},
+              options: Options(extra: {'skipCollegeFallback': true}),
+            );
+            return ((res.data as List?) ?? []).map((entry) {
+              final json = Map<String, dynamic>.from(entry as Map);
+              json['source'] = 'SCHOOL';
+              return EventModel.fromJson(json);
+            }).toList();
+          } catch (_) {
+            return null;
+          }
+        }(),
+      ]);
+      if (results.every((result) => result == null)) {
+        throw StateError('Could not load events from either institution.');
+      }
+      final events = <EventModel>[
+        ...(results[0] ?? const <EventModel>[]),
+        ...(results[1] ?? const <EventModel>[]),
+      ]
+        ..sort((a, b) => a.startAt.compareTo(b.startAt));
       state = AsyncValue.data(events);
     } catch (e, st) {
       state = AsyncValue.error(e, st);
