@@ -87,8 +87,11 @@ class _FollowButtonState extends ConsumerState<FollowButton> {
           mainAxisSize: MainAxisSize.min,
           children: [
             OutlinedButton(
-              onPressed:
-                  _isProcessing ? null : () => _toggleFollow(stats.isFollowing),
+              onPressed: _isProcessing
+                  ? null
+                  : () => _toggleFollow(
+                        stats.isFollowing || stats.followStatus == 'PENDING',
+                      ),
               style: OutlinedButton.styleFrom(
                 foregroundColor: stats.isFollowing
                     ? Colors.grey.shade700
@@ -115,7 +118,11 @@ class _FollowButtonState extends ConsumerState<FollowButton> {
                       ),
                     )
                   : Text(
-                      stats.isFollowing ? 'Following' : 'Follow',
+                      stats.isFollowing
+                          ? 'Following'
+                          : stats.followStatus == 'PENDING'
+                              ? 'Requested'
+                              : 'Follow',
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,

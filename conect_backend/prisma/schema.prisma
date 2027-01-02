@@ -387,6 +387,7 @@ model CommunityFollow {
   id           String   @id @default(cuid())
   followerKey  String
   followingKey String
+  status       String   @default("ACCEPTED")
   createdAt    DateTime @default(now())
 
   @@unique([followerKey, followingKey])

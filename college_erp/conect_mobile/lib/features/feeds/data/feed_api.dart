@@ -139,6 +139,22 @@ class FeedApi {
     return (res.data as Map).cast<String, dynamic>();
   }
 
+  Future<List<FollowUser>> followRequests() async {
+    final res = await _communityDio.get('/community/follow-requests');
+    return (res.data as List)
+        .map((e) => FollowUser.fromJson((e as Map).cast<String, dynamic>()))
+        .toList();
+  }
+
+  Future<void> respondToFollowRequest(String profileId, {required bool accept}) async {
+    final parts = _profileParts(profileId);
+    if (parts.$1.isEmpty) throw ArgumentError.value(profileId, 'profileId');
+    await _communityDio.patch(
+      '/community/follow-requests/${Uri.encodeComponent(parts.$1)}/${Uri.encodeComponent(parts.$2)}',
+      data: {'accept': accept},
+    );
+  }
+
   Future<Map<String, dynamic>> clap(String id, bool on, {String source = 'COLLEGE'}) async {
     if (source == 'SCHOOL') {
       final res = await _communityDio.post(

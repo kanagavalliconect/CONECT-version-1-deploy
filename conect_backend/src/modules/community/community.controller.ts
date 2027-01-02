@@ -71,6 +71,21 @@ export class CommunityController {
     return this.community.searchProfiles(search, req.communityActor);
   }
 
+  @Get('follow-requests')
+  followRequests(@Req() req: CommunityRequest) {
+    return this.community.followRequests(req.communityActor);
+  }
+
+  @Patch('follow-requests/:source/:id')
+  respondToFollowRequest(
+    @Req() req: CommunityRequest,
+    @Param('source') source: CommunitySource,
+    @Param('id') id: string,
+    @Body('accept') accept?: boolean,
+  ) {
+    return this.community.respondToFollowRequest(req.communityActor, source, id, accept === true);
+  }
+
   @Get('careers')
   careers(@Req() req: CommunityRequest, @Query('source') source?: CommunitySource) {
     return this.community.discoveryCareers(req.communityActor, source);

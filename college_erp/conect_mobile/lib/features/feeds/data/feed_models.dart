@@ -20,6 +20,7 @@ class FeedPost {
   final bool clapped;
   final bool reposted;
   final bool isFollowing;
+  final String? followStatus;
   final bool isMe;
   final String? replyContent;
 
@@ -45,6 +46,7 @@ class FeedPost {
     this.clapped = false,
     this.reposted = false,
     this.isFollowing = false,
+    this.followStatus,
     this.isMe = false,
     this.replyContent,
   });
@@ -100,6 +102,7 @@ class FeedPost {
         clapped: j['clapped'] == true,
         reposted: j['reposted'] == true,
         isFollowing: j['isFollowing'] == true,
+        followStatus: j['followStatus']?.toString(),
         isMe: j['isMe'] == true,
         replyContent: j['replyContent']?.toString(),
       );
@@ -185,6 +188,7 @@ class FeedProfile {
   final int followers;
   final int following;
   final bool isFollowing;
+  final String? followStatus;
   final bool isMe;
 
   FeedProfile({
@@ -201,6 +205,7 @@ class FeedProfile {
     this.followers = 0,
     this.following = 0,
     this.isFollowing = false,
+    this.followStatus,
     this.isMe = false,
   });
 
@@ -220,6 +225,7 @@ class FeedProfile {
       followers: (stats['followers'] as num?)?.toInt() ?? (j['followersCount'] as num?)?.toInt() ?? 0,
       following: (stats['following'] as num?)?.toInt() ?? (j['followingCount'] as num?)?.toInt() ?? 0,
       isFollowing: j['isFollowing'] == true,
+      followStatus: j['followStatus']?.toString(),
       isMe: j['isMe'] == true,
     );
   }
@@ -237,6 +243,7 @@ class FeedProfile {
     int? followers,
     int? following,
     bool? isFollowing,
+    String? followStatus,
     bool? isMe,
   }) =>
       FeedProfile(
@@ -253,6 +260,7 @@ class FeedProfile {
         followers: followers ?? this.followers,
         following: following ?? this.following,
         isFollowing: isFollowing ?? this.isFollowing,
+        followStatus: followStatus ?? this.followStatus,
         isMe: isMe ?? this.isMe,
       );
 }

@@ -64,7 +64,7 @@ class _MemberSearchPageState extends State<MemberSearchPage> {
 
   Future<void> _toggleFollow(FeedProfile profile) async {
     if (_busyProfiles.contains(profile.id) || profile.isMe) return;
-    final next = !profile.isFollowing;
+    final next = !(profile.isFollowing || profile.followStatus == 'PENDING');
     setState(() {
       _busyProfiles.add(profile.id);
       _replace(profile.copyWith(isFollowing: next));
@@ -75,12 +75,16 @@ class _MemberSearchPageState extends State<MemberSearchPage> {
       setState(() {
         _replace(profile.copyWith(
           isFollowing: result['isFollowing'] == true,
+          followStatus: result['followStatus']?.toString() ?? '',
           followers: (result['followersCount'] as num?)?.toInt() ?? profile.followers,
         ));
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() => _replace(profile.copyWith(isFollowing: !next)));
+      setState(() => _replace(profile.copyWith(
+            isFollowing: profile.isFollowing,
+            followStatus: profile.followStatus ?? '',
+          )));
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not ${next ? 'follow' : 'unfollow'} member: $error')),
       );

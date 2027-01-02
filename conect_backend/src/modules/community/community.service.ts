@@ -35,6 +35,15 @@ export class CommunityService {
     return `${source}:${id}`;
   }
 
+  private collegeMediaUrl(value: unknown): string | null {
+    if (typeof value !== 'string' || !value.trim()) return null;
+    const url = value.trim();
+    if (/^(https?:|data:|blob:)/i.test(url)) return url;
+    const base = (process.env.COLLEGE_PUBLIC_URL || 'https://pleasant-elegance-production-61b48141.up.railway.app')
+      .replace(/\/+$/, '');
+    return `${base}/${url.replace(/^\/+/, '').replace(/^api\//i, '')}`;
+  }
+
   private canManageEventRegistrations(actor: CommunityActor, source: CommunitySource, event: any) {
     if (actor.role === 'SUPER_ADMIN') return true;
     if (actor.source === source && event.createdById === actor.id) return true;
@@ -96,7 +105,7 @@ export class CommunityService {
     const followingKeys = following
       ? (
           await this.prisma.communityFollow.findMany({
-            where: { followerKey: actor.key },
+            where: { followerKey: actor.key, status: 'ACCEPTED' },
             select: { followingKey: true },
           })
         ).map((item) => item.followingKey)
@@ -239,14 +248,14 @@ export class CommunityService {
         },
         authorName: post.authorName,
         authorRole: post.authorRole,
-        authorAvatarUrl: post.authorAvatarUrl,
+        authorAvatarUrl: this.collegeMediaUrl(post.authorAvatarUrl),
         title: post.title,
         content: post.content ?? '',
         category: post.category ?? 'ALL',
         hashtags: null,
-        mediaUrl: post.imageUrl ?? post.videoUrl,
-        imageUrl: post.imageUrl,
-        videoUrl: post.videoUrl,
+        mediaUrl: this.collegeMediaUrl(post.imageUrl ?? post.videoUrl),
+        imageUrl: this.collegeMediaUrl(post.imageUrl),
+        videoUrl: this.collegeMediaUrl(post.videoUrl),
         reactionsCount: Number(post.reactionsCount ?? 0),
         commentsCount: Number(post.commentsCount ?? 0),
         clapCount: Number(post.reactionsCount ?? 0),
@@ -266,7 +275,7 @@ export class CommunityService {
       String(a.id).localeCompare(String(b.id)),
     );
 
-    const posts = normalized.slice(skip, skip + take);
+    const posts: any[] = normalized.slice(skip, skip + take);
     const schoolPostKeys = posts
       .filter((post) => post.source === 'SCHOOL')
       .map((post) => this.key('SCHOOL', String(post.id)));
@@ -314,12 +323,14 @@ export class CommunityService {
     if (profileKeys.length) {
       const edges = await this.prisma.communityFollow.findMany({
         where: { followerKey: actor.key, followingKey: { in: profileKeys } },
-        select: { followingKey: true },
+        select: { followingKey: true, status: true },
       });
-      const followed = new Set(edges.map((edge) => edge.followingKey));
+      const follows = new Map(edges.map((edge) => [edge.followingKey, edge.status]));
       for (const post of posts) {
         post.isMe = post.communityId === actor.key;
-        post.isFollowing = post.communityId ? followed.has(post.communityId) : false;
+        const status = post.communityId ? follows.get(post.communityId) : undefined;
+        post.isFollowing = status === 'ACCEPTED';
+        post.followStatus = status ?? null;
       }
     }
 
@@ -1091,13 +1102,14 @@ export class CommunityService {
     const edges = keys.length
       ? await this.prisma.communityFollow.findMany({
           where: { followerKey: viewer.key, followingKey: { in: keys } },
-          select: { followingKey: true },
+          select: { followingKey: true, status: true },
         })
       : [];
-    const followed = new Set(edges.map((edge) => edge.followingKey));
+    const follows = new Map(edges.map((edge) => [edge.followingKey, edge.status]));
     return profiles.map((profile) => ({
       ...profile,
-      isFollowing: followed.has(profile.communityId),
+      isFollowing: follows.get(profile.communityId) === 'ACCEPTED',
+      followStatus: follows.get(profile.communityId) ?? null,
       isMe: viewer.key === profile.communityId,
     }));
   }
@@ -1108,11 +1120,11 @@ export class CommunityService {
     if (source === 'SCHOOL') await this.importLegacySchoolFollows(id);
     const key = this.key(source, id);
     const [followersCount, followingCount, following] = await Promise.all([
-      this.prisma.communityFollow.count({ where: { followingKey: key } }),
-      this.prisma.communityFollow.count({ where: { followerKey: key } }),
-      this.prisma.communityFollow.findUnique({ where: { followerKey_followingKey: { followerKey: viewer.key, followingKey: key } }, select: { id: true } }),
+      this.prisma.communityFollow.count({ where: { followingKey: key, status: 'ACCEPTED' } }),
+      this.prisma.communityFollow.count({ where: { followerKey: key, status: 'ACCEPTED' } }),
+      this.prisma.communityFollow.findUnique({ where: { followerKey_followingKey: { followerKey: viewer.key, followingKey: key } }, select: { id: true, status: true } }),
     ]);
-    return { ...profile, communityId: key, followersCount, followingCount, isFollowing: Boolean(following), isMe: viewer.key === key };
+    return { ...profile, communityId: key, followersCount, followingCount, isFollowing: following?.status === 'ACCEPTED', followStatus: following?.status ?? null, isMe: viewer.key === key };
   }
 
   async setFollow(actor: CommunityActor, source: CommunitySource, targetId: string, on: boolean) {
@@ -1121,17 +1133,20 @@ export class CommunityService {
     const target = await this.resolveProfile(source, targetId);
     if (!target) throw new NotFoundException('Profile not found');
     if (on) {
+      const status = source === 'COLLEGE' ? 'PENDING' : 'ACCEPTED';
       const created = await this.prisma.communityFollow.createMany({
-        data: [{ followerKey: actor.key, followingKey }],
+        data: [{ followerKey: actor.key, followingKey, status }],
         skipDuplicates: true,
       });
       if (created.count > 0) {
         await this.institutionContext.run(source, () =>
           this.notifications.createNotification({
             recipientId: targetId,
-            type: 'FOLLOW',
-            title: 'New follower',
-            message: `${actor.name} started following you.`,
+            type: status === 'PENDING' ? 'FOLLOW_REQUEST' : 'FOLLOW',
+            title: status === 'PENDING' ? 'New follow request' : 'New follower',
+            message: status === 'PENDING'
+              ? `${actor.name} requested to follow you.`
+              : `${actor.name} started following you.`,
             entityId: actor.key,
             entityType: 'USER',
           }),
@@ -1154,7 +1169,9 @@ export class CommunityService {
     if (source === 'SCHOOL') await this.importLegacySchoolFollows(id);
     const profileKey = this.key(source, id);
     const edges = await this.prisma.communityFollow.findMany({
-      where: direction === 'followers' ? { followingKey: profileKey } : { followerKey: profileKey },
+      where: direction === 'followers'
+        ? { followingKey: profileKey, status: 'ACCEPTED' }
+        : { followerKey: profileKey, status: 'ACCEPTED' },
       orderBy: { createdAt: 'desc' },
     });
     const keys = edges.map((edge) => direction === 'followers' ? edge.followerKey : edge.followingKey);
@@ -1164,6 +1181,63 @@ export class CommunityService {
       const profile = await this.resolveProfile(profileSource, parts.join(':'));
       return profile ? { ...profile, communityId: key, source: profileSource } : null;
     })).then((profiles) => profiles.filter(Boolean));
+  }
+
+  async followRequests(actor: CommunityActor) {
+    if (actor.source !== 'COLLEGE') {
+      throw new ForbiddenException('Only college members can manage college follow requests');
+    }
+    const requests = await this.prisma.communityFollow.findMany({
+      where: { followingKey: actor.key, status: 'PENDING' },
+      orderBy: { createdAt: 'desc' },
+    });
+    return Promise.all(requests.map(async (request) => {
+      const [source, ...idParts] = request.followerKey.split(':');
+      if ((source !== 'SCHOOL' && source !== 'COLLEGE') || !idParts.length) return null;
+      const profile = await this.resolveProfile(source, idParts.join(':'));
+      return profile
+        ? { ...profile, communityId: request.followerKey, source, requestedAt: request.createdAt }
+        : null;
+    })).then((profiles) => profiles.filter(Boolean));
+  }
+
+  async respondToFollowRequest(
+    actor: CommunityActor,
+    followerSource: CommunitySource,
+    followerId: string,
+    accept: boolean,
+  ) {
+    if (actor.source !== 'COLLEGE') {
+      throw new ForbiddenException('Only college members can manage college follow requests');
+    }
+    const followerKey = this.key(followerSource, followerId);
+    const request = await this.prisma.communityFollow.findUnique({
+      where: { followerKey_followingKey: { followerKey, followingKey: actor.key } },
+    });
+    if (!request || request.status !== 'PENDING') {
+      throw new NotFoundException('Follow request not found');
+    }
+    if (accept) {
+      await this.prisma.communityFollow.update({
+        where: { id: request.id },
+        data: { status: 'ACCEPTED' },
+      });
+      if (followerSource === 'SCHOOL') {
+        await this.institutionContext.run('SCHOOL', () =>
+          this.notifications.createNotification({
+            recipientId: followerId,
+            type: 'FOLLOW_ACCEPTED',
+            title: 'Follow request accepted',
+            message: `${actor.name} accepted your follow request.`,
+            entityId: actor.key,
+            entityType: 'USER',
+          }),
+        );
+      }
+    } else {
+      await this.prisma.communityFollow.delete({ where: { id: request.id } });
+    }
+    return { success: true, accepted: accept };
   }
 
   async chatThreads(actor: CommunityActor) {

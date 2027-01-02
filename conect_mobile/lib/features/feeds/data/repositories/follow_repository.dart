@@ -8,12 +8,14 @@ class FollowStats {
   final int followersCount;
   final int followingCount;
   final bool isFollowing;
+  final String? followStatus;
 
   const FollowStats({
     required this.userId,
     required this.followersCount,
     required this.followingCount,
     required this.isFollowing,
+    this.followStatus,
   });
 
   factory FollowStats.fromJson(Map<String, dynamic> json) {
@@ -24,6 +26,7 @@ class FollowStats {
       followingCount:
           (json['followingCount'] as num?)?.toInt() ?? 0,
       isFollowing: json['isFollowing'] == true,
+      followStatus: json['followStatus']?.toString(),
     );
   }
 }

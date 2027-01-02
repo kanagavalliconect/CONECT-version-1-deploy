@@ -75,3 +75,11 @@ Thumbs.db
 # Exclude all environment files
 .env
 .env.*
+
+# Local Dart cache
+conect_mobile/.dart-cache-local/
+conect_mobile/.tmp-dart-local/
+conect_mobile/.dart-cache/
+
+# Java heap dumps
+conect_mobile/android/*.hprof

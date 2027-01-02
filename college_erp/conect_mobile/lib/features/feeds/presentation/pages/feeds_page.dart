@@ -22,6 +22,7 @@ import '../../data/feed_models.dart';
 import 'post_detail_page.dart';
 import 'profile_page.dart';
 import 'member_search_page.dart';
+import 'follow_requests_page.dart';
 
 // ═══════════════════════════════════════════════════════════
 //  DESIGN TOKENS (UI only)
@@ -491,6 +492,15 @@ class _FeedsPageState extends ConsumerState<FeedsPage> {
             'Search posts',
           ),
           const SizedBox(width: _s8),
+          _roundButton(
+            Icons.person_add_alt_1_rounded,
+            () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const FollowRequestsPage()),
+            ),
+            'Follow requests',
+          ),
+          const SizedBox(width: _s8),
           if (widget.topBarTrailing != null) ...[
             widget.topBarTrailing!, // notification bell
             const SizedBox(width: _s8),
@@ -944,7 +954,7 @@ class _FeedsPageState extends ConsumerState<FeedsPage> {
                   currentUserName: currentUserName,
                   isActiveVideo: index == activeIndex,
                   isFollowing: authorId != null &&
-                      _followedAuthorIds.contains(authorId),
+                      (_followedAuthorIds.contains(authorId) || p.isFollowing),
                 ),
               ),
             );
@@ -1530,6 +1540,7 @@ class _PostCardState extends State<_PostCard> {
   bool _liked = false;
   bool _reposted = false;
   bool _isFollowing = false;
+  bool _followPending = false;
   bool _followBusy = false;
   int _clapCount = 0;
   int _repostCount = 0;
@@ -1541,6 +1552,7 @@ class _PostCardState extends State<_PostCard> {
     _liked = widget.post.clapped;
     _reposted = widget.post.reposted;
     _isFollowing = widget.isFollowing;
+    _followPending = widget.post.followStatus == 'PENDING';
     _clapCount = widget.post.clapCount;
     _repostCount = widget.post.repostCount;
     _commentCount = widget.post.commentCount;
@@ -1555,6 +1567,7 @@ class _PostCardState extends State<_PostCard> {
       _liked = widget.post.clapped;
       _reposted = widget.post.reposted;
       _isFollowing = widget.isFollowing;
+      _followPending = widget.post.followStatus == 'PENDING';
       _clapCount = widget.post.clapCount;
       _repostCount = widget.post.repostCount;
       _commentCount = widget.post.commentCount;
@@ -1569,6 +1582,10 @@ class _PostCardState extends State<_PostCard> {
       }
       if (old.post.commentCount != widget.post.commentCount) {
         _commentCount = widget.post.commentCount;
+      }
+      if (old.post.followStatus != widget.post.followStatus) {
+        _isFollowing = widget.post.isFollowing;
+        _followPending = widget.post.followStatus == 'PENDING';
       }
     }
   }
@@ -1606,23 +1623,30 @@ class _PostCardState extends State<_PostCard> {
   Future<void> _toggleFollow() async {
     final authorId = widget.post.author?.id;
     if (_followBusy || authorId == null || authorId.isEmpty) return;
-    final next = !_isFollowing;
+    final next = !(_isFollowing || _followPending);
     setState(() {
       _followBusy = true;
       _isFollowing = next;
+      _followPending = false;
     });
     try {
       final result = await FeedApi.instance.follow(authorId, next);
       if (mounted) {
-        setState(() => _isFollowing = result['following'] == true);
-        widget.onSetFollowing?.call(authorId, next);
+        setState(() {
+          _isFollowing = result['isFollowing'] == true;
+          _followPending = result['followStatus'] == 'PENDING';
+        });
+        widget.onSetFollowing?.call(authorId, _isFollowing);
         // Refresh feed so newly followed accounts' posts appear on Following tab.
         widget.onReload?.call();
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _isFollowing = !next);
-        widget.onSetFollowing?.call(authorId, !next);
+        setState(() {
+          _isFollowing = widget.post.isFollowing;
+          _followPending = widget.post.followStatus == 'PENDING';
+        });
+        widget.onSetFollowing?.call(authorId, _isFollowing);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
               content: Text(
@@ -1758,7 +1782,11 @@ class _PostCardState extends State<_PostCard> {
                           height: 14,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : Text(_isFollowing ? 'Following' : 'Follow',
+                      : Text(_isFollowing
+                          ? 'Following'
+                          : _followPending
+                              ? 'Requested'
+                              : 'Follow',
                           style: const TextStyle(
                               fontSize: 12, fontWeight: FontWeight.w800)),
                 ),
